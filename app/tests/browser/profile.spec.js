@@ -411,6 +411,37 @@ test('account creation offers an official provider handoff and preserves the ret
   expect(errors).toEqual([]);
 });
 
+test('a failed provider handoff leaves the draft in another tab intact', async ({ page, context }) => {
+  // The new tab's first request is routed by the context, not by the guide page.
+  await context.route('https://**/*', (route) => route.abort('internetdisconnected'));
+  const guide = await context.newPage();
+  await guide.goto('/edit#account-creation');
+  const signup = guide.getByRole('link', { name: 'Create an account on Bluesky', exact: true });
+  await expect(signup).toBeVisible();
+
+  // The guide was already open when the fictional builder signed in in this tab.
+  const state = await fixture(page);
+  await page.goto('/edit');
+  const summary = page.getByLabel('What are you working on?');
+  const draft = 'An unsaved editor draft that must survive account guidance.';
+  await summary.fill(draft);
+
+  const popupPromise = guide.waitForEvent('popup');
+  const failurePromise = context.waitForEvent('requestfailed', {
+    predicate: (request) => request.isNavigationRequest() && request.url() === 'https://bsky.app/',
+  });
+  await signup.press('Enter');
+  const [popup, failedRequest] = await Promise.all([popupPromise, failurePromise]);
+  expect(failedRequest.failure()?.errorText).toBe('net::ERR_INTERNET_DISCONNECTED');
+  await popup.close();
+  await expect(guide.getByRole('button', { name: 'Continue with Bluesky / ATProto' })).toBeVisible();
+  await guide.close();
+  await expect(summary).toHaveValue(draft);
+  await expect(page.getByRole('button', { name: 'Review before publishing' })).toBeEnabled();
+  expect(state.writes()).toBe(0);
+  expect(state.errors).toEqual([]);
+});
+
 test('desktop and mobile render the editor, review and public profile without overflow', async ({ page }) => {
   const state = await fixture(page);
   const directory = process.env.ITF_SCREENSHOTS;

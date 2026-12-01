@@ -51,7 +51,7 @@ Live OAuth and real PDS writes remain untested.
 
 ## Account creation
 
-Direct sign-in accepts an existing Bluesky handle or ATProto DID. The optional **Need an account?** section links to Bluesky's official sign-up in a new tab. The person returns with their new handle and approves only the `org.itfti.profile` collection. Creating an account or signing in publishes nothing.
+Direct sign-in accepts an existing Bluesky handle or ATProto DID. The optional **Need an account?** section opens Bluesky in a new tab. The person chooses **Create account**, then returns with their new handle and approves only the `org.itfti.profile` collection. Creating an account or signing in does not publish an ItFtI impact record.
 
 This is a provider handoff, not native account provisioning or an ItFtI-operated PDS. The provider's own terms and privacy policy cover sign-up. The live new-account verification remains a separate approval in [website #58](https://github.com/zhiganov/itfti-website/issues/58).
 
