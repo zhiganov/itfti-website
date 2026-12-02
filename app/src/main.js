@@ -12,6 +12,18 @@ import { el, link, field, notice } from './dom.js';
 import { identityView, recordView } from './views.js';
 import { suppressedDids } from './moderation.js';
 
+// Whether the person's last input was a key press, for focus moved by the app.
+// Kept in this tab's session storage, because links with a # load a fresh page.
+const INPUT_KEY = 'itfti:last-input-keyboard';
+let lastInputWasKeyboard = (() => { try { return sessionStorage.getItem(INPUT_KEY) === '1'; } catch { return false; } })();
+function noteInput(keyboard) {
+  if (lastInputWasKeyboard === keyboard) return;
+  lastInputWasKeyboard = keyboard;
+  try { sessionStorage.setItem(INPUT_KEY, keyboard ? '1' : '0'); } catch { /* Storage can be unavailable; the flag then lasts for this page only. */ }
+}
+document.addEventListener('keydown', () => noteInput(true), true);
+document.addEventListener('pointerdown', () => noteInput(false), true);
+
 const api = createApi();
 const root = document.querySelector('#app');
 let routeVersion = 0;
@@ -177,7 +189,8 @@ function loginView(main, message = '') {
       el('p', {}, 'Bluesky details are read publicly. Signing in alone publishes nothing.'),
       link('/privacy', 'Read about browser sessions and public records'),
     ));
-  if (window.location.hash === '#account-creation') main.querySelector('#account-creation')?.focus();
+  // Keep focus moving for everyone, but show the outline only to keyboard users.
+  if (window.location.hash === '#account-creation') main.querySelector('#account-creation')?.focus({ focusVisible: lastInputWasKeyboard });
 }
 
 function fieldsFrom(record) {

@@ -411,6 +411,29 @@ test('account creation offers an official provider handoff and preserves the ret
   expect(errors).toEqual([]);
 });
 
+test('the account guide heading shows a focus outline only after keyboard navigation', async ({ page }) => {
+  const heading = page.locator('#account-creation');
+  const outlined = () => heading.evaluate((el) => document.activeElement === el && el.matches(':focus-visible'));
+
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Create an account', exact: true }).click();
+  await expect(heading).toBeFocused();
+  expect(await outlined()).toBe(false);
+
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Create an account', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(heading).toBeFocused();
+  expect(await outlined()).toBe(true);
+
+  // A fresh tab arriving straight at the link has no keyboard history.
+  const fresh = await page.context().newPage();
+  await fresh.goto('/edit#account-creation');
+  const freshHeading = fresh.locator('#account-creation');
+  await expect(freshHeading).toBeFocused();
+  expect(await freshHeading.evaluate((el) => el.matches(':focus-visible'))).toBe(false);
+});
+
 test('a failed provider handoff leaves the draft in another tab intact', async ({ page, context }) => {
   // The new tab's first request is routed by the context, not by the guide page.
   await context.route('https://**/*', (route) => route.abort('internetdisconnected'));
