@@ -396,6 +396,99 @@ test('official SDK initializes a signed-out loopback session without live accoun
   expect(errors).toEqual([]);
 });
 
+test('account creation offers an official provider handoff and preserves the return form', async ({ page, context }) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await context.route('https://**/*', (route) => route.abort());
+  const directory = process.env.ITF_SCREENSHOTS;
+  if (directory) await mkdir(directory, { recursive: true });
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Create an account', exact: true })).toHaveAttribute('href', '/edit#account-creation');
+  await page.getByRole('link', { name: 'Create an account', exact: true }).press('Enter');
+  const heading = page.getByRole('heading', { name: 'Need an account?', exact: true });
+  await expect(heading).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Continue with Bluesky / ATProto' })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goForward();
+  await expect(heading).toBeVisible();
+  for (const [name, width, height] of [['desktop', 1440, 1000], ['mobile', 390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/edit#account-creation');
+    await expect(heading).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    if (directory) await page.screenshot({ path: `${directory}/account-creation-${name}.png`, fullPage: true });
+  }
+  const handle = page.getByLabel('Bluesky handle or ATProto DID');
+  await handle.fill('new-builder.example.org');
+  const signup = page.getByRole('link', { name: 'Create an account on Bluesky', exact: true });
+  await expect(signup).toHaveAttribute('href', 'https://bsky.app/');
+  await expect(signup).toHaveAttribute('target', '_blank');
+  await expect(signup).toHaveAttribute('rel', /noopener/);
+  await expect(signup).toHaveAttribute('rel', /noreferrer/);
+  const popupPromise = page.waitForEvent('popup');
+  await signup.press('Enter');
+  const popup = await popupPromise;
+  await popup.close();
+  await expect(handle).toHaveValue('new-builder.example.org');
+  await expect(page.getByRole('button', { name: 'Continue with Bluesky / ATProto' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the account guide heading shows a focus outline only after keyboard navigation', async ({ page }) => {
+  const heading = page.locator('#account-creation');
+  const outlined = () => heading.evaluate((el) => document.activeElement === el && el.matches(':focus-visible'));
+
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Create an account', exact: true }).click();
+  await expect(heading).toBeFocused();
+  expect(await outlined()).toBe(false);
+
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Create an account', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(heading).toBeFocused();
+  expect(await outlined()).toBe(true);
+
+  // A fresh tab arriving straight at the link has no keyboard history.
+  const fresh = await page.context().newPage();
+  await fresh.goto('/edit#account-creation');
+  const freshHeading = fresh.locator('#account-creation');
+  await expect(freshHeading).toBeFocused();
+  expect(await freshHeading.evaluate((el) => el.matches(':focus-visible'))).toBe(false);
+});
+
+test('a failed provider handoff leaves the draft in another tab intact', async ({ page, context }) => {
+  // The new tab's first request is routed by the context, not by the guide page.
+  await context.route('https://**/*', (route) => route.abort('internetdisconnected'));
+  const guide = await context.newPage();
+  await guide.goto('/edit#account-creation');
+  const signup = guide.getByRole('link', { name: 'Create an account on Bluesky', exact: true });
+  await expect(signup).toBeVisible();
+
+  // The guide was already open when the fictional builder signed in in this tab.
+  const state = await fixture(page);
+  await page.goto('/edit');
+  const summary = page.getByLabel('What are you working on?');
+  const draft = 'An unsaved editor draft that must survive account guidance.';
+  await summary.fill(draft);
+
+  const popupPromise = guide.waitForEvent('popup');
+  const failurePromise = context.waitForEvent('requestfailed', {
+    predicate: (request) => request.isNavigationRequest() && request.url() === 'https://bsky.app/',
+  });
+  await signup.press('Enter');
+  const [popup, failedRequest] = await Promise.all([popupPromise, failurePromise]);
+  expect(failedRequest.failure()?.errorText).toBe('net::ERR_INTERNET_DISCONNECTED');
+  await popup.close();
+  await expect(guide.getByRole('button', { name: 'Continue with Bluesky / ATProto' })).toBeVisible();
+  await guide.close();
+  await expect(summary).toHaveValue(draft);
+  await expect(page.getByRole('button', { name: 'Review before publishing' })).toBeEnabled();
+  expect(state.writes()).toBe(0);
+  expect(state.errors).toEqual([]);
+});
+
 test('desktop and mobile render the editor, review and public profile without overflow', async ({ page }) => {
   const state = await fixture(page);
   const directory = process.env.ITF_SCREENSHOTS;
