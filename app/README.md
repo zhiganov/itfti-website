@@ -4,11 +4,10 @@ A browser app for public personal profiles stored in the author's ATProto
 account. It reads Bluesky identity details separately. The existing Astro site
 has its own build and stays unchanged.
 
-**Status: implementation integrated; real-account publication is not yet verified.**
-See [website #22](https://github.com/zhiganov/itfti-website/issues/22) for current
-hosting and release-verification evidence.
-The collection name is proposed. Before enabling publication on the public
-host, verify control of its namespace and actual PDS write/read behavior.
+**Status: live at https://app.itfti.org.** Real-account publication, editing,
+unpublishing and republishing were verified on 26 November 2026 in
+[website #22](https://github.com/zhiganov/itfti-website/issues/22).
+Control of the namespace and actual PDS write/read behavior were verified.
 Network Lexicon publication is a recommended interoperability step, not a
 technical prerequisite for the first profile.
 
@@ -37,7 +36,7 @@ All nine browser tests passed on 2026-11-17. They intercept account reads and
 writes with fictional data. One initializes the real OAuth SDK signed out
 without account requests. The suite covers the corrected SDK lifecycle hook,
 history/cancel draft preservation and stale lookup completion.
-Live OAuth and real PDS writes remain untested.
+Those fictional checks are separate from the real-account evidence in #22.
 
 ## App and record
 
@@ -94,6 +93,33 @@ The wrapper accepts no account identifiers, record-managed timestamps, credentia
 
 See the [fictional JSON example](public/examples/profile-draft-fictional.json). It is also available at `/examples/profile-draft-fictional.json` on the running app.
 
+## Optional hosted profile MCP
+
+Agents can also connect to `https://mcp.itfti.org/mcp`. This is a separate
+[AGPL-3.0 server](https://github.com/zhiganov/itfti-server), hosted on Railway.
+It provides public reads and search, authenticated preparation, publish and
+unpublish requests, and sign-out.
+
+The source record stays in its author's PDS. The server also keeps a public
+index, encrypted account sessions, client registrations and pending
+confirmations. The static app still reads the PDS directly; it does not use
+that index as its source.
+
+Each MCP publish or unpublish returns a short-lived confirmation link. The
+person opens it, checks the account and exact action, and confirms in their
+browser. The agent cannot approve it. This hosted sign-in is separate from the
+browser app's session.
+
+MCP `2025-11-25` is deployed and verified with OpenCode 2.4.3. On the earlier
+`9b24501` deployment, live checks covered timestamp-only confirmed updates,
+restart persistence, wrong-account refusal and the anonymous rate limit.
+On migrated `822469a`, 15 HTTPS checks and OpenCode public reading and
+authenticated preparation passed; nothing was published or removed in those
+checks. New-profile creation, unpublishing and some lifecycle cases remain
+unverified through the MCP; the browser app's checks do not cover that route.
+See the [server verification record](https://github.com/zhiganov/itfti-server/blob/main/docs/verification-2026-12-02.md)
+and the [client setup guide](https://github.com/zhiganov/impact-to-funding/blob/main/docs/hosted-profile-mcp.md).
+
 ## Security and privacy
 
 The official `@atproto/oauth-client-browser` SDK handles discovery, PKCE, PAR,
@@ -101,10 +127,19 @@ DPoP, identity verification and refresh. The app requests
 `atproto repo:org.itfti.profile`. It never requests access to Bluesky posts,
 follows, profile edits or private messages.
 
-Sessions and keys are stored by the SDK in this browser's IndexedDB. Drafts
-exist only in tab memory. No application backend or central profile database
-is required. This app cannot centrally invalidate every browser session;
-the account provider controls its grants.
+This app's sessions and keys are stored by the SDK in the browser's IndexedDB.
+Drafts exist only in tab memory. The app works independently of the hosted MCP.
+This app cannot centrally invalidate every browser session; the account
+provider controls its grants.
+
+Using the optional MCP sends requests to the hosted service and stores its
+sign-in state there. `profile_sign_out` ends the account's access across that
+server's clients, removes its stored account/browser sessions and pending
+confirmations, and attempts revocation at the account provider. It reports if
+remote revocation fails. Signing out of this app or removing an agent's MCP
+configuration does not perform that server-side sign-out.
+Unbound client registrations and a sign-out timestamp remain for access
+control; sign-out is not deletion of every server record about the account.
 
 The app requests records without a persistent application cache, so a refresh
 reads the current source. Other services may retain copies of public records.
@@ -157,7 +192,8 @@ required Netlify acknowledgement.
 
 ## Host separately on Netlify
 
-No site or DNS record is provisioned by this code. When hosting is approved:
+The existing app host is a separate Netlify site, `itfti-app`. No site or DNS
+record is provisioned by this code. For a new host:
 
 1. Verify the intended Netlify account, site, costs and domain control.
    If using its Open Source plan, confirm that this hosted app qualifies under
@@ -195,7 +231,8 @@ their licence files emitted under `/licenses/`.
 
 ## Release gates
 
-The local browser gate has passed. The initial-launch dependency exception
-is recorded. Release still needs a verified host/namespace and an approved
-real-account write/read/edit/delete check. The broader mentor and
-community-module work in #7 remains separate.
+The original browser-app launch checks are complete in #22. The dependency
+exception remains recorded, with the upstream fix tracked in #23. New
+publication or deletion checks still need the account owner's approval.
+Hosted-MCP coverage is recorded separately in the server verification record.
+The broader mentor and community-module work in ItF #7 remains separate.

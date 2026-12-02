@@ -519,7 +519,29 @@ test('desktop and mobile render the editor, review and public profile without ov
 
 test('policy links and distributed app licence are available without signing in', async ({ page, request }) => {
   await page.route('https://**/*', (route) => route.abort());
-  await page.goto('/privacy');
+  await page.goto('/');
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy & publication', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Privacy & publication', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Public indexing', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'If you connect an agent', exact: true })).toBeVisible();
+  await expect(page.getByText('Your impact record is public. Your sign-in stays in this browser.', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'profile MCP setup guide', exact: true }))
+    .toHaveAttribute('href', 'https://github.com/zhiganov/impact-to-funding/blob/main/docs/hosted-profile-mcp.md');
+  await expect(page.getByText(/These stores are encrypted at rest; the running service can use them/)).toBeVisible();
+  await expect(page.getByText(/even if their authors never connect an agent/)).toBeVisible();
+  await expect(page.getByText(/The server keeps unbound client registrations and a sign-out timestamp/)).toBeVisible();
+  for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 720 }]) {
+    await page.setViewportSize(viewport);
+    await page.evaluate(() => document.fonts.ready);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.getByRole('heading', { name: 'Claims, corrections and takedowns', exact: true }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole('link', { name: 'hello@citizeninfra.org', exact: true })).toBeVisible();
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.evaluate(() => { document.documentElement.style.zoom = '2'; });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('link', { name: 'Back to impact profiles', exact: true }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('link', { name: 'Back to impact profiles', exact: true })).toBeVisible();
   const footer = page.getByRole('contentinfo');
   await expect(footer.getByRole('link', { name: 'Code of Conduct', exact: true })).toHaveAttribute('href', 'https://github.com/zhiganov/itfti-website/blob/main/app/CODE_OF_CONDUCT.md');
   await expect(footer.getByRole('link', { name: 'App licence', exact: true })).toHaveAttribute('target', '_blank');
