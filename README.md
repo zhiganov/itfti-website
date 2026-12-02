@@ -22,6 +22,13 @@ details and stores impact content in the author's account. See
 hosting and real-account verification, and [app/README.md](app/README.md)
 for development, the dependency advisory and the separate hosting gates.
 
+An optional [hosted profile MCP](https://github.com/zhiganov/itfti-server) runs
+at `https://mcp.itfti.org/mcp`, separately from both static sites. It keeps a
+public profile index and encrypted sign-in sessions. Agents can prepare changes;
+each publish or unpublish still needs the person to confirm the exact action in
+their browser. The [client setup guide](https://github.com/zhiganov/impact-to-funding/blob/main/docs/hosted-profile-mcp.md)
+explains the connection and its verification limits.
+
 ## Logo
 
 `logo/itfti-seal.jpg` is the chosen mark: a red seal stamp whose letters I, t, F, t, I form the walls of a maze, with an entrance at the bottom and an exit at the top. The maze stands for the search for support, where many projects get lost before they find their way to funding. It is an AI-generated draft. `logo/itfti-seal.svg` is a Potrace trace of it, and `logo/itfti-seal-2048.png` a large PNG render.
