@@ -530,6 +530,10 @@ test('policy links and distributed app licence are available without signing in'
   await expect(page.getByText(/These stores are encrypted at rest; the running service can use them/)).toBeVisible();
   await expect(page.getByText(/even if their authors never connect an agent/)).toBeVisible();
   await expect(page.getByText(/The server keeps unbound client registrations and a sign-out timestamp/)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Analytics and performance', exact: true })).toBeVisible();
+  await expect(page.getByText(/hosting logs to report page views and referral sources/)).toContainText('Real User Monitoring');
+  await expect(page.getByRole('link', { name: 'Netlify’s privacy notice', exact: true })).toHaveAttribute('href', 'https://www.netlify.com/privacy/');
+  await expect(page.getByText(/ItFtI adds no analytics/)).toHaveCount(0);
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 720 }]) {
     await page.setViewportSize(viewport);
     await page.evaluate(() => document.fonts.ready);
