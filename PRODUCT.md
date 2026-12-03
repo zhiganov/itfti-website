@@ -8,7 +8,13 @@ web
 
 ## Stack
 
-Astro, static output. Deployed to Netlify (the workspace default for non-Harmonica static sites); the domain `itfti.org` has its DNS on Cloudflare, so the site record there must be DNS-only, not proxied, so Netlify owns the certificate.
+This repository has two static web frontends. The Astro site runs at
+`itfti.org`; the independently built Vite app in `app/` runs at
+`app.itfti.org`. Both use Netlify. DNS is on Cloudflare; keep the site records
+DNS-only so Netlify owns TLS.
+
+The optional profile MCP and public index run separately at `mcp.itfti.org`,
+on Railway. Their AGPL-3.0 implementation lives in `zhiganov/itfti-server`.
 
 ## Users
 
@@ -34,27 +40,42 @@ One loop from both ends. ItF works from the builder's side (impact → funding);
 
 ## Operating Context
 
-- ItF is installed into the agent the person already uses and invoked there (`$impact-to-funding` in Codex, `/impact-to-funding` in Claude Code, `@impact-to-funding` in OpenCode). Installation guide: `docs/install.md` in the ItF repo.
+- ItF is installed into the agent the person already uses. The Claude Code plugin is invoked with `/itf:impact-to-funding`; skill-folder installs use `$impact-to-funding` in Codex and `@impact-to-funding` in OpenCode. Installation guide: `docs/install.md` in the ItF repo.
 - ItF releases are prereleases; updates are announced on its GitHub releases page.
 - Funders can contact the project through the Netlify form on `/fti` and `/fti/publish#contact`, or by email at `hello@citizeninfra.org`. End-to-end form submission and email delivery remain unverified; [website #6](https://github.com/zhiganov/itfti-website/issues/6) tracks the test.
+- People read public impact profiles without signing in. Authors use an existing Bluesky handle or ATProto DID to edit their own record. The app can hand someone to Bluesky account creation; ItFtI does not operate that account provider.
 
 ## Capabilities and Constraints
 
 - **ItF is experimental; its latest release is v0.7.0.** It offers conversation, optional templates, reference material and optional local tools. It does not find collaborators, provide funding or certify impact. Its usefulness and its effect on raising money have not been tested. The site must not claim otherwise.
-- **ItF's social side is mostly planned.** Public profiles at app.itfti.org are running, and real-account publishing is being verified (#22); say so wherever profiles appear (2026-11-22). ItF helps people find mentors, including people they don't know yet (from v0.7.0, ItF #145), and draft a request they send themselves; a shared mentor pool, guild views in community dashboards and matchmaking between organisations' needs and builders are designed or planned, not built. Label each as live or planned wherever it appears (2026-11-21).
+- **Profiles and conversational mentor support are live.** Real-account profile publication, editing, unpublishing and republishing were verified on 26 November 2026 ([website #22](https://github.com/zhiganov/itfti-website/issues/22)). ItF helps people find mentors and draft a request they send themselves. A shared mentor pool, guild views in community dashboards and matchmaking between organisations' needs and builders remain planned. The site's Together section may describe them with that status.
 - **FtI is at draft 0.1.** The funding format, schemas, publishing guide and fictional examples are public under CC0. Validator and MCP server code stay private. The local `fti-discovery` MCP server exposes four funding tools (`find_funders`, `search_opportunities`, `get_entry`, `registry_info`); enabling a separate needs snapshot adds three needs tools (`search_needs`, `get_need`, `needs_registry_info`). All are read-only and have fictional-data checks. An experimental local import adapter has been checked against source profiles; maintained live acquisition and current-call interpretation remain unimplemented. The installed catalogue remains fictional. No hosted service, and no funder has adopted it yet. Describe FtI as a format looking for its first funders, never as just an idea (Artem, 2026-11-11), and never claim adoption.
 - **ItF has an optional local MCP server** over its reference library: `search_references`, `get_reference`, `library_info`; Node.js 22+. Three ways to set it up: the Claude Code plugin bundles it (from v0.6.0; checked on macOS and Windows), `itf setup` registers it for OpenCode V2 project scope or Claude Code local scope (macOS and Linux only), or by hand.
-- **Claude Code plugin** (from v0.6.0): an optional install route that bundles the skill and the library MCP; the skill appears as `/itf:impact-to-funding`. The folder install stays the default.
+- **Agent-specific installation:** the site's Claude Code instructions use the plugin, which bundles the skill and local library MCP. Codex and OpenCode instructions use the skills CLI, with a pinned-release clone as the fallback. Installed copies can lag the source; do not imply that a source change updates them.
 - **Organisation-needs publication:** a separate draft JSON format supports requester-owned needs and budgets. Local validation and discovery have fictional-data checks. The needs publication format is public under CC0; the MCP implementation stays private. Publishing a file does not automatically add it to a catalogue.
 - ItF code is MIT; ItF's original written content is CC BY-SA 4.0.
 - **Personal impact-profile app:** `app/` is an independently built browser
   implementation of public profile viewing and OAuth-based authoring. It reads
   public Bluesky identity details and writes impact content to the author's PDS.
-  It is not deployed or real-account tested. All nine local browser checks
-  pass. A scoped initial-launch exception for the upstream dependency advisory
-  is recorded in `docs/reviews/impact-profiles/security-assessment.md`.
-  Host/namespace and real-account verification remain release gates.
-- Undecided: whether the site covers the guilds concept (draft note in the ItF repo); analytics.
+  It is live at `app.itfti.org`. Local JSON import prepares a draft for the
+  person's review; importing or signing in does not publish it. Writes check the
+  source revision and read the saved public record back. A scoped open-launch
+  exception for the upstream dependency advisory is recorded in
+  `docs/reviews/impact-profiles/security-assessment.md`; website #23 tracks a
+  compatible fix.
+- **Hosted profile MCP:** the optional service at `https://mcp.itfti.org/mcp`
+  exposes eight tools for public reads/search, drafting, browser-confirmed
+  publication/removal, opt-in chat publishing, connection-only publishing
+  revocation and account-wide sign-out. Browser confirmation is the default and
+  remains mandatory for first publication and removal. Chat publishing delegates
+  update authority to the client, which must obtain approval of each exact
+  draft. The server keeps an index and sign-in sessions; the source profile
+  stays in its author's PDS. The planned hosted library/guidance connector stays
+  separate from this profile service.
+- **Monitoring:** Netlify uses hosting logs for page views and referral sources.
+  Its Real User Monitoring script measures loading, responsiveness and layout
+  stability. Both are disclosed in the site footer and app privacy page.
+  Neither uses cookies.
 
 ## Brand Commitments
 
@@ -66,8 +87,16 @@ One loop from both ends. ItF works from the builder's side (impact → funding);
 
 ## Evidence on Hand
 
-- The two READMEs above, the ItF install guide and examples (synthetic and illustrative only, never evidence about real people).
-- No users, testimonials, metrics, funder partners or case studies exist. Do not fabricate any.
+- [Repository README](README.md), [app README](app/README.md) and the ItF
+  installation guide describe the current product surfaces and install routes.
+- [Website #22](https://github.com/zhiganov/itfti-website/issues/22) records the
+  real-account profile cycle. That is technical verification, not evidence of
+  usefulness or fundraising outcomes.
+- [The hosted profile guide](https://github.com/zhiganov/impact-to-funding/blob/main/docs/hosted-profile-mcp.md)
+  records setup, consent, storage and the remaining live-client/lifecycle gaps.
+- Format examples and homepage exhibits are fictional. They are not evidence
+  about real people. No testimonials, user-outcome metrics or funder-adoption
+  evidence is supplied here; do not invent any.
 
 ## Product Principles
 
