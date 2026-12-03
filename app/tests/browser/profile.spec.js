@@ -518,6 +518,12 @@ test('desktop and mobile render the editor, review and public profile without ov
 });
 
 test('policy links and distributed app licence are available without signing in', async ({ page, request }) => {
+  const errors = [];
+  const nonReadRequests = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('request', (entry) => {
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(entry.method())) nonReadRequests.push(entry.method());
+  });
   await page.route('https://**/*', (route) => route.abort());
   await page.goto('/');
   await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy & publication', exact: true }).click();
@@ -530,6 +536,11 @@ test('policy links and distributed app licence are available without signing in'
   await expect(page.getByText(/These stores are encrypted at rest; the running service can use them/)).toBeVisible();
   await expect(page.getByText(/even if their authors never connect an agent/)).toBeVisible();
   await expect(page.getByText(/The server keeps unbound client registrations and a sign-out timestamp/)).toBeVisible();
+  await expect(page.getByText(/Chat-publishing drafts are held in server memory/)).toContainText('lost on restart');
+  await expect(page.getByText(/To stop chat publishing for this connection/)).toContainText('profile_revoke_publishing');
+  await expect(page.getByText(/Browser confirmation is the default for agent writes/)).toContainText('First publication and removal require confirmation');
+  await expect(page.getByText(/At sign-in, Allow updates in this connection/)).toContainText('it relies on the client for chat approval');
+  await expect(page.getByText(/each publish or unpublish needs confirmation of the exact action/)).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 2, name: 'Analytics and performance', exact: true })).toBeVisible();
   await expect(page.getByText(/hosting logs to report page views and referral sources/)).toContainText('Real User Monitoring');
   await expect(page.getByRole('link', { name: 'Netlify’s privacy notice', exact: true })).toHaveAttribute('href', 'https://www.netlify.com/privacy/');
@@ -555,6 +566,8 @@ test('policy links and distributed app licence are available without signing in'
   expect(response.headers()['content-type']).toContain('text/plain');
   expect(await response.text()).toContain('MIT License');
   expect(await response.text()).toContain('It does not relicense profile records');
+  expect(errors).toEqual([]);
+  expect(nonReadRequests).toEqual([]);
 });
 
 test('history cancellation preserves the draft, and cancel-unpublish keeps intervening edits', async ({ page }) => {

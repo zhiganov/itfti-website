@@ -31,9 +31,10 @@ record. Copies elsewhere stay where they are.
    - In [itfti-server](https://github.com/zhiganov/itfti-server), run
      `node scripts/sync-rules.mjs <full website commit SHA>` to copy the approved
      rules and record their source. Do not edit the server's vendored rules by hand.
-   - Run the server tests and review its diff. Deploy the approved server commit;
-     Railway auto-deploy was verified disabled on 2 December 2026, so pushing
-     alone is not the deployment step.
+   - Run the server tests and review its diff. After the approved merge, verify
+     that the active Railway production deployment matches the approved server
+     commit. Check the current GitHub source, revision pin and auto-deploy
+     settings before deciding whether a manual deployment is needed.
    - Check that the server's list/search results omit the DID,
      `/api/profiles/<DID>` returns 404 and `profile_get` returns no profile.
      Check the app and hosted service separately; one deployment covers only
