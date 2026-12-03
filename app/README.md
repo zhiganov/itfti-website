@@ -97,18 +97,25 @@ See the [fictional JSON example](public/examples/profile-draft-fictional.json). 
 
 Agents can also connect to `https://mcp.itfti.org/mcp`. This is a separate
 [AGPL-3.0 server](https://github.com/zhiganov/itfti-server), hosted on Railway.
-It provides public reads and search, authenticated preparation, publish and
-unpublish requests, and sign-out.
+Its eight tools cover public reads and search, authenticated preparation,
+browser-confirmed publication and removal, opt-in chat publishing, revoking that
+publishing permission, and sign-out.
 
 The source record stays in its author's PDS. The server also keeps a public
 index, encrypted account sessions, client registrations and pending
 confirmations. The static app still reads the PDS directly; it does not use
 that index as its source.
 
-Each MCP publish or unpublish returns a short-lived confirmation link. The
-person opens it, checks the account and exact action, and confirms in their
-browser. The agent cannot approve it. This hosted sign-in is separate from the
-browser app's session.
+Browser confirmation is the default. First publication and removal always
+return a short-lived confirmation link. The person opens it, checks the account
+and exact action, and confirms in their browser.
+
+At sign-in, **Allow updates in this connection** lets an existing profile's
+updates be approved in chat. The client must show the signed-in handle and exact
+diff and wait for approval of that draft. The server checks the connection's
+grant, one-use draft ID and record revision; it relies on the client for chat
+approval. Existing connections keep browser confirmation until they opt in.
+This hosted sign-in is separate from the browser app's session.
 
 MCP `2025-11-25` is deployed and verified with OpenCode 2.4.3. On the earlier
 `9b24501` deployment, live checks covered timestamp-only confirmed updates,
@@ -133,7 +140,13 @@ This app cannot centrally invalidate every browser session; the account
 provider controls its grants.
 
 Using the optional MCP sends requests to the hosted service and stores its
-sign-in state there. `profile_sign_out` ends the account's access across that
+sign-in state there. Chat-publishing drafts are held in server memory and lost
+on restart. Their IDs expire after ten minutes; expired content can remain
+until cleanup.
+
+`profile_revoke_publishing` removes chat-publishing permission for the current
+connection while keeping it signed in for reads, drafts and browser-confirmed
+updates. `profile_sign_out` ends the account's access across that
 server's clients, removes its stored account/browser sessions and pending
 confirmations, and attempts revocation at the account provider. It reports if
 remote revocation fails. Signing out of this app or removing an agent's MCP
