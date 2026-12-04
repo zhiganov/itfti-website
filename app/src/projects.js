@@ -29,21 +29,24 @@ export class InvalidProjectRecord extends Error {}
 
 export function validateProjectRecord(collection, record) {
   try {
-    if (record?.$type !== collection || !lexicons.validate(collection, record).success) throw new Error();
+    if (record?.$type !== collection) throw new Error('The record has the wrong type.');
+    if (collection === PROJECT && typeof record.name === 'string' && !record.name.trim()) throw new Error('Enter a project name.');
+    const checked = lexicons.validate(collection, record);
+    if (!checked.success) throw checked.error;
     if (collection === PROJECT) {
-      if (!record.name.trim() || (record.movedTo && !recordRef(record.movedTo, PROJECT))) throw new Error();
-      if (record.supportProfile) httpsUrl(record.supportProfile);
-      for (const entry of record.links || []) httpsUrl(entry.url);
+      if (record.movedTo && !recordRef(record.movedTo, PROJECT)) throw new Error('The replacement project address is invalid.');
+      if (record.supportProfile) httpsUrl(record.supportProfile, 'Support profile');
+      for (const entry of record.links || []) httpsUrl(entry.url, 'Project link');
       for (const report of record.reports || []) {
-        httpsUrl(report.url);
-        if (report.statusUrl) httpsUrl(report.statusUrl);
+        httpsUrl(report.url, 'Report link');
+        if (report.statusUrl) httpsUrl(report.statusUrl, 'Report status link');
       }
     } else {
       // Lexicon validation checks the fields; the generator checks the graph.
       tocToText(record);
     }
     return record;
-  } catch {
-    throw new InvalidProjectRecord();
+  } catch (error) {
+    throw new InvalidProjectRecord(error.message);
   }
 }

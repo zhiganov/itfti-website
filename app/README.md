@@ -24,7 +24,7 @@ npm run dev
 ```
 
 Open `http://127.0.0.1:4175`. Local OAuth uses the protocol's special loopback
-client and the same collection-scoped permission as production.
+client and the same collection-scoped permissions as production.
 
 ```sh
 npm run test:browser
@@ -42,6 +42,8 @@ Those fictional checks are separate from the real-account evidence in #22.
 
 - `/`: account lookup and the authoring entry point.
 - `/edit`: sign in, load the existing record, draft, review and publish.
+- `/projects/edit`: manage your own projects. Open one to edit it, or choose **New project**.
+- `/projects/edit/<rkey>`: edit, preview and publish a project; import and manage its theory versions.
 - `/profile/<encoded DID>`: anonymous public page, keyed by stable DID.
 - `/project/<handle or DID>/<rkey>`: anonymous page for a project in its owner's account.
 - `/project/<handle or DID>/<rkey>/toc/<rkey>`: a specific stated theory of change for the project.
@@ -53,10 +55,12 @@ Those fictional checks are separate from the real-account evidence in #22.
 The project and theory-of-change lexicons, their two referenced lexicons,
 `src/toc-mermaid.mjs` and the Maple Desk diagram fixture are copied from
 [ItF commit `c8cee8f`](https://github.com/zhiganov/impact-to-funding/commit/c8cee8f31a8bab34ba2195ed7c3aed5df654a097).
+The [Maple Desk project draft](https://github.com/zhiganov/impact-to-funding/blob/61f503a048d2176f0fdc1cbfa07357f4eee37557/tools/itfti-records/examples/maple-desk-draft.json)
+test fixture is copied unchanged from ItF commit `61f503a`.
 
 ## Account creation
 
-Direct sign-in accepts an existing Bluesky handle or ATProto DID. The optional **Need an account?** section opens Bluesky in a new tab. The person chooses **Create account**, then returns with their new handle and approves only the `org.itfti.profile` collection. Creating an account or signing in does not publish an ItFtI impact record.
+Direct sign-in accepts an existing Bluesky handle or ATProto DID. The optional **Need an account?** section opens Bluesky in a new tab. The person chooses **Create account**, then returns with their new handle and approves access to the app's three record collections. Creating an account or signing in does not publish a record.
 
 This is a provider handoff, not native account provisioning or an ItFtI-operated PDS. The provider's own terms and privacy policy cover sign-up. The live new-account verification remains a separate approval in [website #58](https://github.com/zhiganov/itfti-website/issues/58).
 
@@ -99,6 +103,12 @@ The wrapper accepts no account identifiers, record-managed timestamps, credentia
 
 See the [fictional JSON example](public/examples/profile-draft-fictional.json). It is also available at `/examples/profile-draft-fictional.json` on the running app.
 
+The project editor accepts `itf.project-draft/0.1-local` by paste or file. A
+draft can fill project fields, supply a stated theory of change, or do both.
+If it supplies a `projectUri`, that project must belong to the signed-in
+account. Import stays in the tab until the person reviews and publishes it.
+Each theory is a new record, so earlier versions stay available until removed.
+
 ## Optional hosted profile MCP
 
 Agents can also connect to `https://mcp.itfti.org/mcp`. This is a separate
@@ -137,8 +147,10 @@ and the [client setup guide](https://github.com/zhiganov/impact-to-funding/blob/
 
 The official `@atproto/oauth-client-browser` SDK handles discovery, PKCE, PAR,
 DPoP, identity verification and refresh. The app requests
-`atproto repo:org.itfti.profile`. It never requests access to Bluesky posts,
-follows, profile edits or private messages.
+`atproto` and `repo:` access to `org.itfti.profile`, `org.itfti.project` and
+`org.itfti.theoryOfChange`. Older sessions can still edit profiles. They need a
+new approval to write projects. The app never requests access to Bluesky
+posts, follows, profile edits or private messages.
 
 This app's sessions and keys are stored by the SDK in the browser's IndexedDB.
 Drafts exist only in tab memory. The app works independently of the hosted MCP.

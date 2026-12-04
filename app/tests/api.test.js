@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createApi } from '../src/api.js';
+import mapleDesk from './fixtures/maple-desk.json' with { type: 'json' };
+import { createApi, hasProjectScope, newProjectKey, ProjectPermissionError, ProjectWriteError } from '../src/api.js';
+import { COLLECTION, SCOPE } from '../src/config.js';
 import { makeRecord, recordUri } from '../src/profile.js';
+import { InvalidProjectRecord, PROJECT, THEORY } from '../src/projects.js';
 import { boundedFetch, hasLongArray, MAX_ARRAY_ITEMS } from '../src/transport.js';
 
 const DID = 'did:plc:abcdefghijklmnopqrstuvwx';
@@ -67,6 +70,173 @@ test('conflicts, malformed success and uncertain writes lock further changes wit
     await assert.rejects(createApi().publish(session, record, null), (error) => error.mustReload === true);
     assert.equal(count, 1);
   }
+});
+
+const project = mapleDesk.project;
+const projectKey = '3mwcj3b6uak2f';
+const theoryKey = '3mwcj3b6uak3a';
+const uriFor = (collection, key, did = DID) => `at://${did}/${collection}/${key}`;
+const cid = mapleDesk.theory.project.cid;
+const theory = { ...mapleDesk.theory, project: { uri: uriFor(PROJECT, projectKey), cid } };
+const oldScope = `atproto repo:${COLLECTION}`;
+
+test('project scope uses the current token, and needs full grants for both collections', async () => {
+  const has = (scope, token = {}) => hasProjectScope({ sub: DID, async getTokenInfo() { return { scope, sub: DID, ...token }; } });
+  assert.equal(await has(SCOPE), true);
+  assert.equal(await has(`atproto repo?collection=${PROJECT}&collection=${THEORY}`), true);
+  assert.equal(await has(`${oldScope} repo:${PROJECT}?action=create&action=update repo:${PROJECT}?action=delete repo:${THEORY}`), true);
+  for (const scope of [oldScope, `${oldScope} repo:${PROJECT}`, `atproto repo:${THEORY}`,
+    `atproto repo:${PROJECT}.other repo:${THEORY}`, `atproto repo:${PROJECT}?action=create repo:${THEORY}`,
+    `atproto repo:${PROJECT}?unknown=restriction repo:${THEORY}`, ['atproto', `repo:${PROJECT}`, `repo:${THEORY}`]]) {
+    assert.equal(await has(scope), false);
+  }
+  assert.equal(await has(SCOPE, { sub: other }), false);
+  assert.equal(await has(SCOPE, { expired: true }), false);
+  assert.equal(await hasProjectScope({ async getTokenInfo() { throw new Error('Session not available'); } }), false);
+});
+
+test('project and theory writes use exact generated keys, owner, collections, CAS and strong refs', async () => {
+  const keys = Array.from({ length: 25 }, () => newProjectKey());
+  assert.ok(keys.every(key => /^[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$/.test(key)));
+  assert.equal(new Set(keys).size, keys.length);
+  assert.deepEqual(keys, [...keys].sort());
+
+  const api = createApi();
+  const events = [];
+  const session = {
+    sub: DID,
+    async getTokenInfo() {
+      events.push('token');
+      return { scope: SCOPE, sub: DID };
+    },
+    async fetchHandler(url, options) {
+      assert.equal(options.method, 'POST');
+      const body = JSON.parse(options.body);
+      events.push([url, body]);
+      return json(url.endsWith('deleteRecord') ? {} :
+        { uri: uriFor(body.collection, body.rkey), cid, validationStatus: 'unknown' });
+    },
+  };
+  const created = await api.createProject(session, project, projectKey);
+  assert.deepEqual(created, { uri: uriFor(PROJECT, projectKey), cid });
+  const publishedTheory = { ...theory, project: created };
+  assert.deepEqual(await api.createTheory(session, publishedTheory, theoryKey), { uri: uriFor(THEORY, theoryKey), cid });
+  assert.deepEqual(await api.updateProject(session, 'existing-key', project, cid), { uri: uriFor(PROJECT, 'existing-key'), cid });
+  assert.deepEqual(await api.deleteTheory(session, theoryKey, cid), {});
+  assert.deepEqual(await api.deleteProject(session, 'existing-key', cid), {});
+  assert.deepEqual(events, [
+    'token',
+    ['/xrpc/com.atproto.repo.createRecord', { repo: DID, collection: PROJECT, rkey: projectKey, record: project }],
+    'token',
+    ['/xrpc/com.atproto.repo.createRecord', { repo: DID, collection: THEORY, rkey: theoryKey, record: publishedTheory }],
+    'token',
+    ['/xrpc/com.atproto.repo.putRecord', { repo: DID, collection: PROJECT, rkey: 'existing-key', record: project, swapRecord: cid }],
+    'token',
+    ['/xrpc/com.atproto.repo.deleteRecord', { repo: DID, collection: THEORY, rkey: theoryKey, swapRecord: cid }],
+    'token',
+    ['/xrpc/com.atproto.repo.deleteRecord', { repo: DID, collection: PROJECT, rkey: 'existing-key', swapRecord: cid }],
+  ]);
+});
+
+test('each project write checks granted scope again and the old grant still publishes profiles', async () => {
+  let checks = 0;
+  let scope = SCOPE;
+  const writes = [];
+  const session = {
+    sub: DID,
+    async getTokenInfo() { checks++; return { scope }; },
+    async fetchHandler(url, options) {
+      const body = JSON.parse(options.body);
+      writes.push(body);
+      return json({ uri: uriFor(body.collection, body.rkey), cid });
+    },
+  };
+  const api = createApi();
+  await api.createProject(session, project, projectKey);
+  scope = oldScope;
+  for (const write of [
+    () => api.createProject(session, project, projectKey),
+    () => api.updateProject(session, projectKey, project, cid),
+    () => api.createTheory(session, theory, theoryKey),
+    () => api.deleteProject(session, projectKey, cid),
+    () => api.deleteTheory(session, theoryKey, cid),
+  ]) {
+    await assert.rejects(write, error => error instanceof ProjectPermissionError && !error.mustReload && !error.uncertain);
+  }
+  await api.publish(session, record, null);
+  assert.equal(checks, 6);
+  assert.deepEqual(writes.map(({ collection }) => collection), [PROJECT, COLLECTION]);
+});
+
+test('invalid authoring records, keys, ownership and CAS never reach the PDS', async () => {
+  const api = createApi();
+  const session = {
+    sub: DID,
+    async getTokenInfo() { return { scope: SCOPE }; },
+    async fetchHandler() { assert.fail('Unexpected write'); },
+  };
+  await assert.rejects(api.createProject(session, project, 'kmwcj3b6uak2f'), InvalidProjectRecord);
+  await assert.rejects(api.createProject(session, { ...project, createdAt: undefined }, projectKey), InvalidProjectRecord);
+  await assert.rejects(api.updateProject(session, projectKey, { ...project, updatedAt: undefined }, cid), InvalidProjectRecord);
+  await assert.rejects(api.deleteProject(session, '../wrong', cid), InvalidProjectRecord);
+  await assert.rejects(api.deleteTheory(session, theoryKey, undefined), ProjectWriteError);
+  await assert.rejects(api.updateProject(session, projectKey, project, 'not-a-cid'), ProjectWriteError);
+  await assert.rejects(api.createTheory(session, { ...theory, view: 'inferred' }, theoryKey), InvalidProjectRecord);
+  await assert.rejects(api.createTheory(session, { ...theory, nodes: [] }, theoryKey), InvalidProjectRecord);
+  for (const uri of [uriFor(PROJECT, projectKey, other), uriFor(THEORY, theoryKey)]) {
+    await assert.rejects(api.createTheory(session, { ...theory, project: { uri, cid } }, theoryKey), InvalidProjectRecord);
+  }
+});
+
+test('project writes distinguish a refused change, stale CAS and an uncertain outcome without replay', async () => {
+  const uri = uriFor(PROJECT, projectKey);
+  for (const [reply, code, mustReload, uncertain] of [
+    [() => json({ error: 'InvalidSwap' }, 400), 'InvalidSwap', true, false],
+    [() => json({ error: 'InvalidRequest' }, 400), 'WriteRefused', false, false],
+    [() => new Response('Forbidden', { status: 403, headers: { 'WWW-Authenticate': 'DPoP error="insufficient_scope"' } }), 'ProjectPermissionRequired', false, false],
+    [() => new Response('Refused', { status: 400 }), 'WriteRefused', false, false],
+    [() => json({ error: 'InternalError' }, 500), 'WriteUncertain', true, true],
+    [() => json({ uri: uriFor(PROJECT, projectKey, other), cid }), 'WriteUncertain', true, true],
+    [() => json({ uri, cid: 'not-a-cid' }), 'WriteUncertain', true, true],
+    [() => new Response('Unreadable'), 'WriteUncertain', true, true],
+    [() => { throw new Error('network'); }, 'WriteUncertain', true, true],
+  ]) {
+    let calls = 0;
+    const session = { sub: DID, getTokenInfo: async () => ({ scope: SCOPE }), fetchHandler: async () => { calls++; return reply(); } };
+    await assert.rejects(createApi().updateProject(session, projectKey, project, cid), error =>
+      error instanceof ProjectWriteError && error.code === code && error.mustReload === mustReload && error.uncertain === uncertain);
+    assert.equal(calls, 1);
+  }
+});
+
+test('public project and theory lists retain validated records and expose CAS CIDs when present', async () => {
+  const api = createApi(async (url) => {
+    if (url.includes('plc.directory')) return json(doc);
+    const query = new URL(url).searchParams;
+    const collection = query.get('collection');
+    const value = collection === PROJECT ? project : theory;
+    const key = collection === PROJECT ? projectKey : theoryKey;
+    if (!query.has('cursor')) return json({ records: [
+      { uri: uriFor(collection, key), cid, value },
+      { uri: uriFor(collection, 'wrong-did', other), cid, value },
+      { uri: uriFor(collection, 'wrong-record-type'), cid, value: {} },
+    ], cursor: 'next' });
+    return json({ records: [
+      { uri: uriFor(collection, key), cid, value },
+      { uri: uriFor(collection, 'old-key'), value },
+      { uri: uriFor(collection, 'malformed-cid'), cid: 'not-a-cid', value },
+    ] });
+  });
+  assert.deepEqual(await api.listProjects(DID), [
+    { key: projectKey, cid, record: project },
+    { key: 'old-key', cid: null, record: project },
+    { key: 'malformed-cid', cid: null, record: project },
+  ]);
+  assert.deepEqual(await api.listTheories(DID), [
+    { key: theoryKey, cid, record: theory },
+    { key: 'old-key', cid: null, record: theory },
+    { key: 'malformed-cid', cid: null, record: theory },
+  ]);
 });
 
 test('bounded transport rejects declared and streamed oversize bodies and preserves discovery URLs', async () => {

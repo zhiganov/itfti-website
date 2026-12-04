@@ -1,0 +1,105 @@
+import { el, field } from './dom.js';
+import { collectReports, reportEditor, reportFieldValues } from './report-fields.js';
+import { PROJECT, validateProjectRecord } from './projects.js';
+
+const statuses = ['', 'active', 'paused', 'ended'];
+const lines = (text) => text.split('\n').map((value) => value.trim()).filter(Boolean);
+
+export function fieldsFromProject(record = {}) {
+  return {
+    name: record.name || '',
+    summary: record.summary || '',
+    status: record.status || '',
+    areas: (record.areas || []).join('\n'),
+    contributors: (record.contributors || []).join('\n'),
+    links: structuredClone(record.links || []),
+    reports: structuredClone(record.reports || []).map(reportFieldValues),
+    supportProfile: record.supportProfile || '',
+  };
+}
+
+export function collectProjectFields(form, fields) {
+  const data = new FormData(form);
+  return {
+    name: data.get('name'), summary: data.get('summary'), areas: data.get('areas'),
+    status: data.get('status'), contributors: data.get('contributors'), supportProfile: data.get('supportProfile'),
+    links: fields.links.map((entry, index) => ({
+      ...entry, label: data.get(`links.${index}.label`), url: data.get(`links.${index}.url`),
+    })),
+    reports: collectReports(data, fields.reports),
+  };
+}
+
+export async function makeProjectRecord(fields, previous, resolveDid, now = new Date().toISOString()) {
+  const inputs = [...new Set(lines(fields.contributors))];
+  if (inputs.length > 50) throw new Error('Name up to 50 contributors.');
+  // Keep the exact stored DID when somebody edits a project without changing its contributors.
+  const stored = new Set(previous?.contributors);
+  const responses = await Promise.allSettled(inputs.map((input) => stored.has(input) ? input : resolveDid(input)));
+  const unknown = inputs.filter((_, index) => responses[index].status === 'rejected');
+  if (unknown.length) throw new Error(unknown.map((input) => `Could not resolve contributor ${input}.`).join('\n'));
+  const contributors = [...new Set(responses.map(({ value }) => value))];
+  const record = {
+    ...previous,
+    $type: PROJECT,
+    name: fields.name.trim(),
+    createdAt: previous?.createdAt || now,
+    ...(previous && { updatedAt: now }),
+  };
+  const optional = {
+    summary: fields.summary.trim(), status: fields.status, supportProfile: fields.supportProfile.trim(),
+    areas: lines(fields.areas), contributors,
+    links: fields.links.map((entry) => ({ ...entry, label: entry.label.trim(), url: entry.url.trim() })),
+    reports: fields.reports.map((entry) => Object.fromEntries(Object.entries(entry)
+      .map(([name, value]) => [name, typeof value === 'string' ? value.trim() : value])
+      .filter(([, value]) => value !== ''))),
+  };
+  for (const [name, value] of Object.entries(optional)) {
+    if (value.length > 0) record[name] = value;
+    else delete record[name];
+  }
+  return validateProjectRecord(PROJECT, record);
+}
+
+export function projectForm(fields, { onInput, onSubmit, changeRows, hasTheory }) {
+  const options = statuses.includes(fields.status) ? statuses : [...statuses, fields.status];
+  return el('form', { onInput, onSubmit },
+    el('fieldset', {},
+      el('legend', { className: 'sr-only' }, 'Project details'),
+      field('Project name', 'name', fields.name, { required: true, maxlength: '1200', help: 'Up to 120 characters.' }),
+      field('Summary', 'summary', fields.summary, { multiline: true, rows: '4', maxlength: '3000', help: 'Up to 300 characters.' }),
+      field('Areas of work', 'areas', fields.areas, { multiline: true, rows: '3', help: 'One per line, up to eight.' }),
+      field('Project status', 'status', fields.status, { options, optionLabel: (value) => value || 'No status' }),
+      field('Contributors', 'contributors', fields.contributors, {
+        multiline: true, rows: '3', help: 'Only name people who agreed to be listed. Enter one handle or DID per line.',
+        spellcheck: 'false', autocapitalize: 'none',
+      }),
+      el('section', { className: 'editor-section' },
+        el('h2', {}, 'Project links'),
+        fields.links.map((entry, index) => el('fieldset', { className: 'report-editor' },
+          el('legend', {}, `Link ${index + 1}`),
+          field('Link label', `links.${index}.label`, entry.label, { required: true, maxlength: '600' }),
+          field('Link URL', `links.${index}.url`, entry.url, { type: 'url', required: true, maxlength: '2048' }),
+          el('button', { type: 'button', className: 'text-button', onClick: () => changeRows('links', index) }, `Remove link ${index + 1}`),
+        )),
+        fields.links.length < 8 && el('button', {
+          type: 'button', className: 'button secondary small', onClick: () => changeRows('links'),
+        }, 'Add a project link'),
+      ),
+      el('section', { className: 'editor-section' },
+        el('h2', {}, 'Reports & learning'),
+        el('p', {}, 'Link only reports that are approved for public sharing.'),
+        fields.reports.map((report, index) => reportEditor(report, index, () => changeRows('reports', index))),
+        fields.reports.length < 10 && el('button', {
+          type: 'button', className: 'button secondary small', onClick: () => changeRows('reports'),
+        }, 'Add a report link'),
+      ),
+      el('section', { className: 'editor-section' },
+        el('h2', {}, 'Support'),
+        field('Support-profile URL', 'supportProfile', fields.supportProfile, { type: 'url', maxlength: '2048' }),
+      ),
+      hasTheory && el('p', { className: 'hint' }, 'Your next theory of change will be included in the preview.'),
+      el('button', { type: 'submit', className: 'button' }, 'Review before publishing'),
+    ),
+  );
+}

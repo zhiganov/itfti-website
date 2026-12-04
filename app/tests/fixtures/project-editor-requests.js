@@ -1,0 +1,159 @@
+import mapleDesk from './maple-desk.json' with { type: 'json' };
+import { earlierKeys, movedKey, owner, projectCollection, projectKey, recentKey, theoryCollection } from './project-requests.js';
+
+export const oldProjectScope = 'atproto repo:org.itfti.profile';
+export const editorProjectUrl = `/projects/edit/${projectKey}`;
+export const otherProjectTheoryKey = '3mwcj3b6uak36';
+export const inferredTheoryKey = '3mwcj3b6uak35';
+export const reader = 'did:web:reader.example';
+export const readerTheoryKey = '3mwcj3b6uak3a';
+export const contributor = 'did:web:mira.example';
+
+const pds = 'https://pds.example.org';
+const appView = 'https://public.api.bsky.app';
+const collections = [projectCollection, theoryCollection];
+const fullScope = `${oldProjectScope} repo:${projectCollection} repo:${theoryCollection}`;
+const sdkModule = /\/(?:\.vite\/deps\/@atproto_oauth-client-browser|assets\/dist-[\w-]+)\.js$/;
+const fixtureCid = mapleDesk.theory.project.cid;
+const base32 = 'abcdefghijklmnopqrstuvwxyz234567';
+const uriFor = (repo, collection, rkey) => `at://${repo}/${collection}/${rkey}`;
+const identities = new Map([owner, contributor, reader].map(did => [did.substring('did:web:'.length), did]));
+
+export async function mockProjectEditorRequests(page, {
+  siteOrigin = 'http://127.0.0.1:4175',
+  oauthModule = sdkModule,
+  scope = fullScope,
+  existing = false,
+  withTheories = false,
+  failFirstTheory = false,
+} = {}) {
+  const records = new Map();
+  const writes = [];
+  const errors = [];
+  const unexpected = [];
+  let sequence = 0;
+  let theoryWillFail = failFirstTheory;
+  const getRecord = (collection, rkey, repo = owner) => records.get(uriFor(repo, collection, rkey));
+  const listRecords = (collection, repo = owner) => {
+    const prefix = uriFor(repo, collection, '');
+    return [...records.values()].filter(entry => entry.uri.startsWith(prefix));
+  };
+
+  function store(collection, rkey, value, repo = owner) {
+    const uri = uriFor(repo, collection, rkey);
+    // Distinct, well-formed fictional CIDs so that a stale swap fails.
+    const cid = `${fixtureCid.slice(0, -3)}${base32[(sequence >> 5) & 31]}${base32[sequence & 31]}q`;
+    sequence++;
+    const entry = { uri, cid, value };
+    records.set(uri, entry);
+    return entry;
+  }
+
+  if (existing) {
+    const { cid } = store(projectCollection, projectKey, {
+      ...mapleDesk.project, contributors: [],
+      readings: withTheories ? mapleDesk.project.readings : [],
+    });
+    if (withTheories) {
+      const theory = { ...mapleDesk.theory, project: { ...mapleDesk.theory.project, cid } };
+      store(theoryCollection, recentKey, theory);
+      store(theoryCollection, earlierKeys[0], {
+        ...theory, title: 'Earlier Maple theory', createdAt: '2026-11-19T12:00:00Z',
+      });
+      store(theoryCollection, inferredTheoryKey, { ...theory, view: 'inferred', title: 'Inferred Maple theory' });
+      const other = store(projectCollection, movedKey, { ...mapleDesk.project, name: 'Other project', readings: [] });
+      store(theoryCollection, otherProjectTheoryKey, {
+        ...theory, title: 'Other project theory', project: { uri: other.uri, cid: other.cid },
+      });
+      store(theoryCollection, readerTheoryKey, { ...theory, view: 'inferred', title: 'External Maple reading' }, reader);
+    }
+  }
+
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/*', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin === siteOrigin) return route.continue();
+
+    const method = request.method();
+    const headers = {
+      'access-control-allow-origin': siteOrigin,
+      'access-control-allow-methods': 'GET, POST, OPTIONS',
+      'access-control-allow-headers': 'content-type',
+    };
+    const reply = (json, status = 200) => route.fulfill({ status, headers, json });
+    const query = url.searchParams;
+    const action = url.pathname.split('.').at(-1);
+    const did = identities.get(url.hostname);
+    if (method === 'GET' && did && url.pathname === '/.well-known/did.json') {
+      return reply({
+        id: did, alsoKnownAs: [`at://${url.hostname}`],
+        service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: pds }],
+      });
+    }
+    if (method === 'GET' && url.origin === appView) {
+      if (action === 'resolveHandle') {
+        const resolved = identities.get(query.get('handle'));
+        return resolved ? reply({ did: resolved }) : reply({ error: 'HandleNotFound' }, 400);
+      }
+      if (action === 'getProfile') {
+        const actor = query.get('actor');
+        const handle = [...identities].find(([, identity]) => actor === identity)?.[0];
+        return handle ? reply({ did: actor, handle }) : reply({ error: 'ProfileNotFound' }, 400);
+      }
+    }
+    if (url.origin === pds) {
+      if (method === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      if (method === 'GET' && action === 'listRecords') {
+        return reply({ records: listRecords(query.get('collection'), query.get('repo')) });
+      }
+      if (method === 'GET' && action === 'getRecord') {
+        const entry = getRecord(query.get('collection'), query.get('rkey'), query.get('repo'));
+        return entry ? reply(entry) : reply({ error: 'RecordNotFound' }, 400);
+      }
+      if (method === 'POST' && ['createRecord', 'putRecord', 'deleteRecord'].includes(action)) {
+        const body = request.postDataJSON();
+        const { collection, repo, rkey, record, swapRecord } = body;
+        writes.push({ action, body });
+        if (repo !== owner || !collections.includes(collection) || !rkey) return reply({ error: 'InvalidRequest' }, 400);
+        const previous = getRecord(collection, rkey);
+        if (swapRecord !== undefined && swapRecord !== (previous?.cid ?? null)) {
+          return reply({ error: 'InvalidSwap' }, 400);
+        }
+        if (action === 'deleteRecord') {
+          if (!previous) return reply({ error: 'RecordNotFound' }, 400);
+          records.delete(previous.uri);
+          return reply({});
+        }
+        if (action === 'createRecord' && previous) return reply({ error: 'RecordAlreadyExists' }, 400);
+        if (action === 'createRecord' && collection === theoryCollection && theoryWillFail) {
+          theoryWillFail = false;
+          return reply({ error: 'InvalidRequest', message: 'Fictional failure before saving the theory.' }, 400);
+        }
+        const { uri, cid } = store(collection, rkey, record);
+        return reply({ uri, cid });
+      }
+    }
+    unexpected.push(`${method} ${url.origin}${url.pathname}`);
+    return route.abort();
+  });
+  // Replace Vite's OAuth SDK module; leave the app's auth wrapper and routing in use.
+  await page.route(url => oauthModule.test(url.pathname), route => route.fulfill({
+    contentType: 'text/javascript',
+    body: `
+      let signedIn = true;
+      const session = {
+        sub: ${JSON.stringify(owner)},
+        async getTokenInfo() { return { scope: ${JSON.stringify(scope)} }; },
+        async fetchHandler(path, options) { return fetch(${JSON.stringify(pds)} + path, options); },
+        async signOut() { signedIn = false; },
+      };
+      export class BrowserOAuthClient {
+        static async load() { return new BrowserOAuthClient(); }
+        async init() { return signedIn ? { session } : {}; }
+        async signInRedirect() { throw new Error('Fictional OAuth fixture: no provider sign-in.'); }
+      }
+    `,
+  }));
+  return { writes, errors, unexpected, getRecord, listRecords, store };
+}

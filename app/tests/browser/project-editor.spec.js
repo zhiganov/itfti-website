@@ -1,0 +1,342 @@
+import { expect, test as base } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+import mapleDraft from '../fixtures/maple-desk-draft.json' with { type: 'json' };
+import { earlierKeys, movedKey, owner, projectCollection, projectKey, recentKey, theoryCollection } from '../fixtures/project-requests.js';
+import {
+  contributor, editorProjectUrl, inferredTheoryKey, mockProjectEditorRequests, oldProjectScope,
+  otherProjectTheoryKey, reader, readerTheoryKey,
+} from '../fixtures/project-editor-requests.js';
+
+const test = base.extend({
+  mockAccount: async ({ page, baseURL }, use) => {
+    let account;
+    await use(async options => {
+      account = await mockProjectEditorRequests(page, { siteOrigin: baseURL, ...options });
+      return account;
+    });
+    expect(account?.errors).toEqual([]);
+    expect(account?.unexpected).toEqual([]);
+  },
+});
+
+const draftFile = fileURLToPath(new URL('../fixtures/maple-desk-draft.json', import.meta.url));
+const newEditorUrl = '/projects/edit/new';
+const tid = /^[234567abcdefghijklmnopqrstuvwxyz]{13}$/;
+const namedButton = (page, name) => page.getByRole('button', { name, exact: true });
+const projectName = (page) => page.getByLabel('Project name', { exact: true });
+const summary = (page) => page.getByLabel('Summary', { exact: true });
+const publicLink = (page) => page.getByRole('link', { name: 'Open public project', exact: true });
+
+async function review(page) {
+  await namedButton(page, 'Review before publishing').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Preview your project' })).toBeVisible();
+}
+
+async function approveAndPublish(page, name) {
+  const button = namedButton(page, name);
+  await expect(button).toBeDisabled();
+  await page.getByRole('checkbox', { name: 'I approve this content for anyone to read.', exact: true }).check();
+  await button.click();
+}
+
+async function pasteDraft(page, draft = mapleDraft) {
+  await page.getByLabel('Project draft JSON', { exact: true }).fill(JSON.stringify(draft));
+  await namedButton(page, 'Import draft').click();
+}
+
+async function expectNoOverflow(page, width) {
+  await page.evaluate(() => document.fonts.ready);
+  const sizes = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth }));
+  expect(sizes.width).toBe(width);
+  expect(sizes.scrollWidth, JSON.stringify(sizes)).toBeLessThanOrEqual(sizes.width);
+}
+
+async function expectMaplePreview(page, direction) {
+  const claims = page.getByRole('list', { name: 'Theory of change in words' });
+  const diagram = page.getByRole('region', { name: 'Theory of change diagram' });
+  await expect(page.getByRole('heading', { name: mapleDraft.project.name, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: mapleDraft.theoryOfChange.title, exact: true })).toBeVisible();
+  await expect(claims.getByRole('listitem')).toHaveCount(7);
+  await expect(diagram.locator('svg')).toBeVisible();
+  await expect(diagram).toHaveAttribute('data-direction', direction);
+  expect(await claims.evaluate(list => {
+    const diagram = document.querySelector('[aria-label="Theory of change diagram"]');
+    return Boolean(list.compareDocumentPosition(diagram) & Node.DOCUMENT_POSITION_FOLLOWING);
+  })).toBe(true);
+}
+
+async function publishedKey(page) {
+  await expect(publicLink(page)).toBeVisible();
+  const href = await publicLink(page).getAttribute('href');
+  expect(href).toMatch(/^\/project\/[^/]+\//);
+  const key = href.split('/').at(-1);
+  expect(key).toMatch(tid);
+  return key;
+}
+
+function expectWrites(account, ...actions) {
+  expect(account.writes.map(({ action, body }) => [action, body.collection])).toEqual(actions);
+}
+
+test('an old grant asks for sign-in again without writing; profile editing still opens', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ scope: oldProjectScope });
+  await page.goto(newEditorUrl);
+  await expect(namedButton(page, 'Sign in again')).toBeVisible();
+  await expect(page.getByText(/Projects need a new approval/i)).toBeVisible();
+  await expect(namedButton(page, 'Publish project')).toHaveCount(0);
+  expect(account.writes).toEqual([]);
+  await page.getByRole('link', { name: 'Edit your profile', exact: true }).click();
+  await expect(page.getByLabel('What are you working on?')).toBeVisible();
+  expect(account.writes).toEqual([]);
+});
+
+test('a project created from the list publishes only after review and resolves a contributor', async ({ page, mockAccount }) => {
+  const account = await mockAccount();
+  await page.goto('/projects/edit');
+  const newLink = page.getByRole('link', { name: 'New project', exact: true });
+  await expect(newLink).toHaveAttribute('href', newEditorUrl);
+  await newLink.click();
+  await expect(page).toHaveURL(newEditorUrl);
+  await projectName(page).fill('Fictional Repair Desk');
+  await summary(page).fill('Neighbours learn to repair common household items.');
+  const contributors = page.getByLabel('Contributors', { exact: true });
+  await expect(contributors).toHaveAccessibleDescription(/Only name people who agreed to be listed\./);
+  await contributors.fill('@mira.example');
+  await review(page);
+  await expect(page.getByRole('link', { name: '@mira.example', exact: true })).toBeVisible();
+  expect(account.writes).toEqual([]);
+  await approveAndPublish(page, 'Publish project');
+  const key = await publishedKey(page);
+  expectWrites(account, ['createRecord', projectCollection]);
+  expect(account.writes[0].body).toMatchObject({
+    repo: owner,
+    record: {
+      $type: projectCollection, name: 'Fictional Repair Desk',
+      summary: 'Neighbours learn to repair common household items.', contributors: [contributor],
+    },
+  });
+  expect(Date.parse(account.getRecord(projectCollection, key).value.createdAt)).not.toBeNaN();
+  await publicLink(page).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Fictional Repair Desk' })).toBeVisible();
+});
+
+test('an edit uses the loaded CID; a conflict requires a fresh read before saving', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  const previous = account.getRecord(projectCollection, projectKey);
+  await page.goto(editorProjectUrl);
+  await expect(summary(page)).toHaveValue(previous.value.summary);
+  await summary(page).fill('This stale edit must not overwrite a newer record.');
+  const changed = account.store(projectCollection, projectKey, {
+    ...previous.value, summary: 'A fictional update from another tab.',
+  });
+
+  await review(page);
+  await approveAndPublish(page, 'Publish changes');
+  const reload = namedButton(page, 'Reload from account');
+  await expect(reload).toBeVisible();
+  expectWrites(account, ['putRecord', projectCollection]);
+  expect(account.writes[0].body).toMatchObject({ repo: owner, rkey: projectKey, swapRecord: previous.cid });
+  expect(account.getRecord(projectCollection, projectKey)).toEqual(changed);
+  await reload.click();
+  await expect(summary(page)).toHaveValue(changed.value.summary);
+  expect(account.writes).toHaveLength(1);
+
+  await summary(page).fill('A revised summary based on the fresh record.');
+  await review(page);
+  await approveAndPublish(page, 'Publish changes');
+  await expect(publicLink(page)).toBeVisible();
+  expectWrites(account, ['putRecord', projectCollection], ['putRecord', projectCollection]);
+  expect(account.writes[1].body).toMatchObject({
+    repo: owner, rkey: projectKey, swapRecord: changed.cid,
+    record: { summary: 'A revised summary based on the fresh record.', createdAt: previous.value.createdAt },
+  });
+  expect(Date.parse(account.getRecord(projectCollection, projectKey).value.updatedAt)).not.toBeNaN();
+});
+
+test('at 390px a Maple file previews and publishes project first, and a second import creates a new version', async ({ page, mockAccount }) => {
+  const account = await mockAccount();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(newEditorUrl);
+  await page.getByLabel('Choose a project draft', { exact: true }).setInputFiles(draftFile);
+  await namedButton(page, 'Import draft').click();
+  await expect(projectName(page)).toHaveValue(mapleDraft.project.name);
+  await expect(summary(page)).toHaveValue(mapleDraft.project.summary);
+  await expect(page.getByLabel('Project draft JSON', { exact: true })).toBeHidden();
+  await expect(page.locator('.project-import-result')).toBeFocused();
+  await expectNoOverflow(page, 390);
+  await review(page);
+  await expectMaplePreview(page, 'TD');
+  await expect(namedButton(page.locator('.project-preview-intro'), 'Back to editing')).toBeVisible();
+  await expectNoOverflow(page, 390);
+  expect(account.writes).toEqual([]);
+
+  await approveAndPublish(page, 'Publish project');
+  const key = await publishedKey(page);
+  const project = account.getRecord(projectCollection, key);
+  expectWrites(account, ['createRecord', projectCollection], ['createRecord', theoryCollection]);
+  expect(account.writes[1].body).toMatchObject({
+    repo: owner,
+    record: {
+      $type: theoryCollection, title: mapleDraft.theoryOfChange.title,
+      project: { uri: project.uri, cid: project.cid },
+    },
+  });
+  const [firstVersion] = account.listRecords(theoryCollection);
+  expect(Date.parse(firstVersion.value.createdAt)).not.toBeNaN();
+
+  await page.goto(`/projects/edit/${key}`);
+  const newTitle = 'Maple Desk’s second theory';
+  await pasteDraft(page, {
+    ...mapleDraft, projectUri: project.uri,
+    project: { ...mapleDraft.project, summary: 'A newer account of the same fictional project.' },
+    theoryOfChange: { ...mapleDraft.theoryOfChange, title: newTitle },
+  });
+  await expect(summary(page)).toHaveValue('A newer account of the same fictional project.');
+  await review(page);
+  await expect(page.getByRole('heading', { name: newTitle, exact: true })).toBeVisible();
+  expect(account.writes).toHaveLength(2);
+  await approveAndPublish(page, 'Publish changes');
+  await expect(publicLink(page)).toBeVisible();
+  expectWrites(account, ['createRecord', projectCollection], ['createRecord', theoryCollection],
+    ['putRecord', projectCollection], ['createRecord', theoryCollection]);
+  const updated = account.getRecord(projectCollection, key);
+  expect(account.writes[2].body.swapRecord).toBe(project.cid);
+  expect(updated.cid).not.toBe(project.cid);
+  expect(account.writes[3].body.record).toMatchObject({
+    title: newTitle, project: { uri: updated.uri, cid: updated.cid },
+  });
+  const versions = account.listRecords(theoryCollection);
+  expect(versions).toHaveLength(2);
+  expect(versions).toContainEqual(firstVersion);
+  await publicLink(page).click();
+  await expect(page.getByRole('heading', { name: 'Earlier versions', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: new RegExp(mapleDraft.theoryOfChange.title) })).toBeVisible();
+});
+
+test('a theory-only draft leaves existing project fields and CID untouched', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  const project = account.getRecord(projectCollection, projectKey);
+  await page.goto(editorProjectUrl);
+  await pasteDraft(page, {
+    format: mapleDraft.format, projectUri: project.uri, theoryOfChange: mapleDraft.theoryOfChange,
+  });
+  await expect(page.locator('.project-import-result')).toBeFocused();
+  await review(page);
+  await approveAndPublish(page, 'Publish changes');
+  await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
+  expectWrites(account, ['createRecord', theoryCollection]);
+  expect(account.getRecord(projectCollection, projectKey)).toEqual(project);
+  expect(account.writes[0].body.record.project).toEqual({ uri: project.uri, cid: project.cid });
+});
+
+test('at 1280px the pasted Maple draft and its preview fit without a write', async ({ page, mockAccount }) => {
+  const account = await mockAccount();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(newEditorUrl);
+  await pasteDraft(page);
+  await expect(projectName(page)).toHaveValue(mapleDraft.project.name);
+  const draft = page.getByLabel('Project draft JSON', { exact: true });
+  await expect(draft).toBeHidden();
+  await page.getByText('Import a project draft', { exact: true }).click();
+  await expect(draft).toBeVisible();
+  await expectNoOverflow(page, 1280);
+  await review(page);
+  await expectMaplePreview(page, 'LR');
+  await expectNoOverflow(page, 1280);
+  expect(account.writes).toEqual([]);
+});
+
+test('a draft for a project in another repo is refused without changing the form', async ({ page, mockAccount }) => {
+  const account = await mockAccount();
+  await page.goto(newEditorUrl);
+  await projectName(page).fill('Keep this fictional project');
+  await pasteDraft(page, {
+    ...mapleDraft, projectUri: `at://${reader}/${projectCollection}/${projectKey}`,
+  });
+  await expect(page.getByRole('alert')).toContainText(/your signed-in account/i);
+  await expect(projectName(page)).toHaveValue('Keep this fictional project');
+  expect(account.writes).toEqual([]);
+});
+
+test('a failed theory write keeps the project and retry only writes the theory', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ failFirstTheory: true });
+  await page.goto(newEditorUrl);
+  await pasteDraft(page);
+  await expect(projectName(page)).toHaveValue(mapleDraft.project.name);
+  await review(page);
+  await approveAndPublish(page, 'Publish project');
+  const retry = namedButton(page, 'Retry theory only');
+  await expect(retry).toBeVisible();
+  await expect(page.getByText(/project (?:was|is) published without/i)).toBeVisible();
+  expectWrites(account, ['createRecord', projectCollection], ['createRecord', theoryCollection]);
+  const [project] = account.listRecords(projectCollection);
+  expect(account.listRecords(theoryCollection)).toEqual([]);
+  expect(account.writes[1].body.record.project).toEqual({ uri: project.uri, cid: project.cid });
+
+  await retry.click();
+  await expect(page.getByRole('status')).toHaveText('Published to your account.');
+  await expect(publicLink(page)).toBeVisible();
+  expectWrites(account, ['createRecord', projectCollection], ['createRecord', theoryCollection], ['createRecord', theoryCollection]);
+  expect(account.listRecords(projectCollection)).toEqual([project]);
+  expect(account.listRecords(theoryCollection)).toHaveLength(1);
+  expect(account.writes[2].body.rkey).toBe(account.writes[1].body.rkey);
+  expect(account.writes[2].body.record.project).toEqual({ uri: project.uri, cid: project.cid });
+});
+
+test('removing one version uses its CID and preserves the project and other versions', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, withTheories: true });
+  const selected = account.getRecord(theoryCollection, earlierKeys[0]);
+  const remaining = account.getRecord(theoryCollection, recentKey);
+  const project = account.getRecord(projectCollection, projectKey);
+  await page.goto(editorProjectUrl);
+  await expect(page.getByRole('heading', { name: 'Theory of change versions', exact: true })).toBeVisible();
+  const row = page.getByRole('listitem').filter({ hasText: selected.value.title });
+  await namedButton(row, 'Remove version').click();
+  expect(account.writes).toEqual([]);
+  await namedButton(page, 'Delete this version').click();
+  await expect(row).toHaveCount(0);
+  await expect(page.getByRole('listitem').filter({ hasText: remaining.value.title })).toBeVisible();
+  expectWrites(account, ['deleteRecord', theoryCollection]);
+  expect(account.writes[0].body).toMatchObject({ repo: owner, rkey: earlierKeys[0], swapRecord: selected.cid });
+  expect(account.getRecord(theoryCollection, earlierKeys[0])).toBeUndefined();
+  expect(account.getRecord(theoryCollection, recentKey)).toEqual(remaining);
+  expect(account.getRecord(projectCollection, projectKey)).toEqual(project);
+});
+
+for (const deleteTheories of [false, true]) {
+  test(`removing a project ${deleteTheories ? 'with' : 'without'} its stated theories`, async ({ page, mockAccount }) => {
+    const account = await mockAccount({ existing: true, withTheories: true });
+    const stated = [recentKey, earlierKeys[0]];
+    const selected = [[projectCollection, projectKey], ...(deleteTheories ? stated.map(key => [theoryCollection, key]) : [])];
+    const deletions = selected.map(([collection, rkey]) => ({
+      repo: owner, collection, rkey, swapRecord: account.getRecord(collection, rkey).cid,
+    }));
+    const preserved = [
+      [projectCollection, movedKey], [theoryCollection, otherProjectTheoryKey],
+      [theoryCollection, inferredTheoryKey], [theoryCollection, readerTheoryKey, reader],
+      ...(deleteTheories ? [] : stated.map(key => [theoryCollection, key])),
+    ].map(args => ({ args, record: account.getRecord(...args) }));
+
+    await page.goto(editorProjectUrl);
+    await namedButton(page, 'Remove project').click();
+    const includeTheories = page.getByRole('checkbox', { name: 'Also delete the stated theories for this project', exact: true });
+    await expect(includeTheories).not.toBeChecked();
+    await expect(page.getByText(/Readings in other people’s accounts stay theirs\./)).toBeVisible();
+    if (deleteTheories) await includeTheories.check();
+    expect(account.writes).toEqual([]);
+    await namedButton(page, 'Delete this project').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Project removed' })).toBeVisible();
+    await page.getByRole('link', { name: 'Back to your projects', exact: true }).click();
+    await expect(page).toHaveURL('/projects/edit');
+    await expect(page.getByRole('link', { name: 'New project', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Maple Desk', exact: true })).toHaveCount(0);
+    expect(account.writes).toHaveLength(deletions.length);
+    for (const body of deletions) {
+      expect(account.writes).toContainEqual({ action: 'deleteRecord', body: expect.objectContaining(body) });
+      expect(account.getRecord(body.collection, body.rkey)).toBeUndefined();
+    }
+    for (const { args, record } of preserved) {
+      expect(account.getRecord(...args)).toEqual(record);
+    }
+  });
+}

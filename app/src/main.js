@@ -4,14 +4,17 @@ import '@fontsource/libre-franklin/400.css';
 import '@fontsource/libre-franklin/600.css';
 import './styles.css';
 import { auth } from './auth.js';
-import { createApi } from './api.js';
+import { createApi, hasProjectScope } from './api.js';
 import { APP_ORIGIN } from './config.js';
-import { makeRecord, profilePath, recordUri, validDid, graphemes, recordsEqual, PROVENANCE, REPORT_STATES, provenanceLabel, stateLabel } from './profile.js';
+import { makeRecord, profilePath, recordUri, validDid, graphemes, recordsEqual } from './profile.js';
 import { applyProfileDraft, DRAFT_MAX_BYTES, parseProfileDraft } from './draft.js';
 import { el, link, field, notice } from './dom.js';
 import { identityView, recordView } from './views.js';
 import { suppressedDids } from './moderation.js';
 import { publicProject, showProfileProjects } from './project-view.js';
+import { editProject, listEditableProjects, PROJECTS_PATH, projectEditorPath } from './project-editor.js';
+import { validRkey } from './projects.js';
+import { collectReports, reportEditor } from './report-fields.js';
 
 // Whether the person's last input was a key press, for focus moved by the app.
 // Kept in this tab's session storage, because links with a # load a fresh page.
@@ -34,12 +37,34 @@ let writing = false;
 let currentMain;
 let activeUrl = window.location.pathname + window.location.search + window.location.hash;
 
-const isProjectPage = (path) => path.startsWith('/project/');
+const relaxedStyles = (path) => path.startsWith('/project/') || path.startsWith('/projects/');
+const AUTH_RETURN_KEY = 'itfti:oauth-project-return';
+
+function projectEditRoute(path) {
+  if (path === PROJECTS_PATH) return { list: true };
+  if (!path.startsWith(`${PROJECTS_PATH}/`)) return null;
+  try {
+    const key = decodeURIComponent(path.slice(PROJECTS_PATH.length + 1));
+    return validRkey(key) ? { key: key === 'new' ? null : key } : null;
+  } catch {
+    return null;
+  }
+}
+
+function replacePath(path) {
+  history.replaceState(null, '', path);
+  activeUrl = path;
+}
 
 function navigate(path, { replace = false } = {}) {
   if (writing) return;
   if (dirty && !window.confirm('Leave without saving your draft?')) return;
   dirty = false;
+  if (relaxedStyles(path) !== relaxedStyles(location.pathname)) {
+    if (replace) location.replace(path);
+    else location.assign(path);
+    return;
+  }
   history[replace ? 'replaceState' : 'pushState'](null, '', path);
   render();
 }
@@ -52,7 +77,7 @@ function shell() {
         className: 'brand', 'aria-label': 'ItFtI impact profiles home',
       }),
       el('nav', { 'aria-label': 'Main navigation' },
-        link('/edit', 'Your profile'), link('https://itfti.org', 'About ItFtI'),
+        link('/edit', 'Your profile'), link(PROJECTS_PATH, 'Your projects'), link('https://itfti.org', 'About ItFtI'),
       ),
     ),
     currentMain = el('main', { id: 'main', tabindex: '-1' }),
@@ -152,11 +177,12 @@ async function publicProfile(main, did, version) {
   void showProfileProjects(main, api, did);
 }
 
-function loginView(main, message = '') {
+function loginView(main, message = '', { returnTo, account = '' } = {}) {
   document.title = 'Sign in — ItFtI';
-  main.replaceChildren(el('h1', {}, 'Your impact profile'),
+  main.replaceChildren(el('h1', {}, returnTo ? 'Your projects' : 'Your impact profile'),
     el('p', { className: 'lede' }, 'Sign in with the account that will hold your record.'),
     el('p', {}, 'You’ll approve access on your account provider’s own page. ItFtI never asks for your password.'),
+    el('p', {}, 'The app asks to write profile, project and theory-of-change records. If you signed in before, approve the new access to use projects.'),
   );
   const status = el('div', { 'aria-live': 'polite' });
   if (message) status.append(notice(message, true));
@@ -166,13 +192,17 @@ function loginView(main, message = '') {
     button.disabled = true;
     status.replaceChildren(notice('Opening your account provider…'));
     try {
+      try {
+        if (returnTo) sessionStorage.setItem(AUTH_RETURN_KEY, returnTo);
+        else sessionStorage.removeItem(AUTH_RETURN_KEY);
+      } catch { /* The profile remains the default destination. */ }
       await auth.signIn(new FormData(form).get('account'));
     } catch {
       status.replaceChildren(notice('Sign-in could not start. Check your handle and network connection, then try again. This address must also be configured for OAuth.', true));
       button.disabled = false;
     }
   } },
-  field('Bluesky handle or ATProto DID', 'account', '', {
+  field('Bluesky handle or ATProto DID', 'account', account, {
     placeholder: 'name.bsky.social', required: true, autocomplete: 'username', spellcheck: 'false',
     autocapitalize: 'none', maxlength: '2048',
   }), button);
@@ -184,14 +214,14 @@ function loginView(main, message = '') {
       el('ol', {},
         el('li', {}, 'Open Bluesky in a new tab, choose Create account and follow the steps.'),
         el('li', {}, 'Return here and enter your new handle, such as name.bsky.social.'),
-        el('li', {}, 'Approve access only to your ItFtI profile record.'),
+        el('li', {}, 'Approve access to your ItFtI records.'),
       ),
       link('https://bsky.app/', 'Create an account on Bluesky'),
       el('p', { className: 'hint' }, 'Bluesky handles sign-up and your password. Creating an account or signing in does not publish an ItFtI impact record. Existing accounts on compatible ATProto providers can sign in directly above.'),
     ),
     el('section', { className: 'explainer' },
-      el('h2', {}, 'Only your impact record'),
-      el('p', {}, 'The app asks to create, edit and delete its own profile record. Your Bluesky posts, follows, messages and profile are outside that permission.'),
+      el('h2', {}, 'Only your ItFtI records'),
+      el('p', {}, 'Your Bluesky posts, follows, messages and profile are outside that permission.'),
       el('p', {}, 'Bluesky details are read publicly. Signing in alone publishes nothing.'),
       link('/privacy', 'Read about browser sessions and public records'),
     ));
@@ -217,8 +247,16 @@ async function editor(main, version) {
   }
   if (version !== routeVersion) return;
   if (window.location.pathname === '/oauth/callback') {
-    history.replaceState(null, '', '/edit');
-    activeUrl = '/edit';
+    let returnTo;
+    try {
+      returnTo = sessionStorage.getItem(AUTH_RETURN_KEY);
+      sessionStorage.removeItem(AUTH_RETURN_KEY);
+    } catch { /* The profile remains the default destination. */ }
+    if (session && returnTo && projectEditRoute(returnTo)) {
+      navigate(returnTo, { replace: true });
+      return;
+    }
+    replacePath('/edit');
   }
   if (!session) { loginView(main); return; }
   const signedIn = session;
@@ -266,13 +304,7 @@ async function editor(main, version) {
     fields = {
       summary: data.get('summary') || '', areas: data.get('areas') || '',
       supportProfile: data.get('supportProfile') || '', badge: data.get('badge') || '',
-      reports: fields.reports.map((report, index) => {
-        const result = { ...report };
-        for (const name of ['id', 'title', 'url', 'revision', 'period', 'published', 'provenance', 'state', 'statusUrl']) {
-          result[name] = data.get(`reports.${index}.${name}`) || '';
-        }
-        return result;
-      }),
+      reports: collectReports(data, fields.reports),
     };
   }
 
@@ -336,33 +368,6 @@ async function editor(main, version) {
       writing = false;
       if (version === routeVersion && session === signedIn) draw();
     }
-  }
-
-  function reportEditor(report, index) {
-    const prefix = `reports.${index}.`;
-    return el('fieldset', { className: 'report-editor' },
-      el('legend', {}, `Report ${index + 1}`),
-      field('Report title (optional)', prefix + 'title', report.title, { maxlength: '1200' }),
-      field('Public report URL', prefix + 'url', report.url, { type: 'url', required: true, maxlength: '2048' }),
-      el('div', { className: 'field-pair' },
-        field('Report ID', prefix + 'id', report.id, { required: true, maxlength: '128', help: 'A stable name, such as learning-2026.' }),
-        field('Revision', prefix + 'revision', report.revision, { required: true, maxlength: '64', help: 'The exact version this link describes.' }),
-      ),
-      el('div', { className: 'field-pair' },
-        field('Report basis', prefix + 'provenance', report.provenance || 'self-report', { options: PROVENANCE, optionLabel: provenanceLabel }),
-        field('Report status', prefix + 'state', report.state || 'current', { options: REPORT_STATES, optionLabel: stateLabel }),
-      ),
-      el('p', { className: 'hint' }, 'Describe the report’s actual review basis. Linking it here adds no review or certification.'),
-      el('details', {},
-        el('summary', {}, 'Period, publication date and status link'),
-        field('Period (optional)', prefix + 'period', report.period, { maxlength: '64' }),
-        field('Publication timestamp (optional)', prefix + 'published', report.published, { placeholder: '2026-11-16T12:00:00Z' }),
-        field('Status URL (optional)', prefix + 'statusUrl', report.statusUrl, { type: 'url', maxlength: '2048' }),
-      ),
-      el('button', { type: 'button', className: 'text-button', onClick: () => {
-        collect(); fields.reports.splice(index, 1); candidate = null; dirty = true; draw();
-      } }, `Remove report ${index + 1}`),
-    );
   }
 
   function draw() {
@@ -454,7 +459,9 @@ async function editor(main, version) {
       el('section', { className: 'editor-section' },
         el('h2', {}, 'Reports & learning'),
         el('p', {}, 'Link only reports you have approved for public sharing.'),
-        fields.reports.map(reportEditor),
+        fields.reports.map((report, index) => reportEditor(report, index, () => {
+          collect(); fields.reports.splice(index, 1); candidate = null; dirty = true; draw();
+        })),
         fields.reports.length < 10 && el('button', { type: 'button', className: 'button secondary small', onClick: () => {
           collect(); fields.reports.push({ provenance: 'self-report', state: 'current' });
           candidate = null; dirty = true; draw();
@@ -492,6 +499,58 @@ async function editor(main, version) {
   draw();
 }
 
+async function projectEditor(main, path, route, version) {
+  document.title = 'Your projects · ItFtI';
+  main.classList.add('project-page');
+  main.append(notice('Checking your sign-in…'));
+  let signedIn;
+  try {
+    signedIn = await auth.init();
+  } catch {
+    if (version === routeVersion) loginView(main, 'Your sign-in could not be restored. Sign in again.', { returnTo: path });
+    return;
+  }
+  if (version !== routeVersion) return;
+  if (!validDid(signedIn?.sub)) {
+    loginView(main, '', { returnTo: path });
+    return;
+  }
+  session = signedIn;
+  const ownsRoute = () => version === routeVersion && session === signedIn;
+  const loginAgain = () => loginView(main, '', { returnTo: location.pathname, account: signedIn.sub });
+  const permitted = await hasProjectScope(signedIn);
+  if (!ownsRoute()) return;
+  if (!permitted) {
+    main.replaceChildren(el('h1', {}, 'Your projects'),
+      el('p', {}, 'Projects need a new approval. You can still edit your profile with your current access.'),
+      el('div', { className: 'actions' },
+        el('button', { className: 'button', onClick: loginAgain }, 'Sign in again'),
+        link('/edit', 'Edit your profile')));
+    return;
+  }
+  const context = {
+    api, signedIn, navigate, ownsRoute, loginAgain,
+    reload: () => { dirty = false; render(); },
+    replaceEditorKey: (key) => replacePath(projectEditorPath(key)),
+    setDirty: (value) => { dirty = value; },
+    setWorking: (value) => { writing = value; },
+    signOut: async () => {
+      if (dirty && !window.confirm('Discard this draft and sign out?')) return;
+      try {
+        await auth.signOut(signedIn);
+        if (!ownsRoute()) return;
+        session = null;
+        dirty = false;
+        navigate(PROJECTS_PATH, { replace: true });
+      } catch {
+        if (ownsRoute()) main.append(notice('Sign-out could not be confirmed. Try again.', true));
+      }
+    },
+  };
+  if (route.list) await listEditableProjects(main, context);
+  else await editProject(main, context, route.key);
+}
+
 function privacy(main) {
   document.title = 'Privacy & publication — ItFtI';
   main.append(el('article', { className: 'policy' },
@@ -499,6 +558,7 @@ function privacy(main) {
     el('p', { className: 'lede' }, 'Your impact record is public. Where sign-in is stored depends on whether you use this app or the optional profile MCP.'),
     el('h2', {}, 'What is stored where'),
     el('p', {}, 'Your source profile record is stored in your ATProto account’s personal data server (PDS). In this app, draft text stays in the current tab’s memory and is lost when you leave or reload.'),
+    el('p', {}, 'Published projects and theories of change are public records in the same account. Naming a contributor publishes their DID on the project.'),
     el('p', {}, 'This app’s OAuth library stores session credentials and signing keys in this browser’s IndexedDB. Sign out when you finish on a shared device. Clearing site data removes these local credentials; your account provider controls its grants. A small session-storage flag remembers whether you last used a keyboard, so links can move focus appropriately.'),
     el('h2', {}, 'Public indexing'),
     el('p', {}, 'The service at mcp.itfti.org discovers eligible published profiles from ATProto, even if their authors never connect an agent. Anyone can list and search its public index without signing in. It runs on Railway and stores the index without encryption, separate from source records in people’s accounts. This app still reads profiles directly from their PDS.'),
@@ -517,7 +577,7 @@ function privacy(main) {
     el('h2', {}, 'What publication means'),
     el('p', {}, 'Preview and approve the impact content before it is written. Browser confirmation is the default for agent writes. First publication and removal require confirmation of the exact action on mcp.itfti.org, signed in as the same account.'),
     el('p', {}, 'At sign-in, Allow updates in this connection gives that client authority to update your existing profile. The client must show the account and exact changes and wait for your explicit approval of that draft in chat. The server checks the grant, draft and record revision; it relies on the client for chat approval. Existing connections keep browser confirmation until you opt in.'),
-    el('p', {}, 'The app and MCP request access only to org.itfti.profile, not your Bluesky bio, posts, follows or private messages. Names and bios shown alongside your impact record reflect the account’s current public Bluesky profile.'),
+    el('p', {}, 'The app requests access to your ItFtI profile, project and theory-of-change records. The profile MCP requests access only to your ItFtI profile. Neither gets access to your Bluesky bio, posts, follows or private messages. The app reads public names and bios from Bluesky.'),
     el('p', {}, 'Unpublishing deletes the ItFtI record from your PDS. Refreshing this app then reads its absence. A successful MCP removal also removes the index entry after verifying the source is gone. Changes made elsewhere reach the index through network updates and may take longer. Other services may already have copied the public record; deletion cannot recall those copies.'),
     el('h2', {}, 'Claims, corrections and takedowns'),
     el('p', {}, 'Profiles are accounts of work published by their authors. ItFtI does not certify impact or verify linked claims. Authors can correct their record or unpublish it.'),
@@ -531,10 +591,12 @@ function render() {
   activeUrl = window.location.pathname + window.location.search + window.location.hash;
   const main = shell();
   const path = window.location.pathname;
+  const projectRoute = projectEditRoute(path);
   if (path === '/') home(main, version);
   else if (['/edit', '/oauth/callback'].includes(path)) editor(main, version);
   else if (path === '/privacy') privacy(main);
-  else if (isProjectPage(path)) void publicProject(main, api, path);
+  else if (projectRoute) void projectEditor(main, path, projectRoute, version);
+  else if (path.startsWith('/project/')) void publicProject(main, api, path);
   else if (path.startsWith('/profile/')) {
     let did = '';
     try { did = decodeURIComponent(path.slice('/profile/'.length)); } catch { /* Show the invalid-address state. */ }
@@ -547,7 +609,7 @@ document.addEventListener('click', (event) => {
   if (!anchor || anchor.target || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
   const url = new URL(anchor.href);
   // A document's CSP doesn't change during client-side history navigation.
-  if (isProjectPage(url.pathname) !== isProjectPage(location.pathname)) return;
+  if (relaxedStyles(url.pathname) !== relaxedStyles(location.pathname)) return;
   if (url.origin === location.origin && !url.hash && ['http:', 'https:'].includes(url.protocol)) {
     event.preventDefault();
     navigate(url.pathname + url.search);
@@ -570,6 +632,8 @@ auth.onDeleted((did) => {
   session = null;
   dirty = false;
   routeVersion++;
-  loginView(currentMain, 'Your session expired or was revoked. Sign in again before editing.');
+  const path = window.location.pathname;
+  loginView(currentMain, 'Your session expired or was revoked. Sign in again before editing.',
+    { returnTo: projectEditRoute(path) ? path : undefined });
 });
 render();

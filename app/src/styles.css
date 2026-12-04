@@ -136,6 +136,14 @@ main > .record, .record-source { max-width: 850px; }
 .toc-claims { padding-inline-start: 1.5em; margin-block: 16px; max-width: 72ch; }
 .toc-claims li + li { margin-top: 12px; }
 .project-page { overflow-wrap: anywhere; }
+.project-editor-layout .editor-context h2 { margin-bottom: 12px; }
+.project-draft-import { margin-top: 0; }
+.project-draft-import summary h2 { display: inline; }
+.project-draft-import form > p { margin-bottom: 16px; }
+.project-preview-intro .text-button { font-weight: 600; }
+.project-preview-name { font-size: clamp(2rem, 1.5rem + 1.75vw, 3.5rem); margin-bottom: 20px; }
+.project-editor-status .notice { white-space: pre-line; }
+.project-versions time { display: block; }
 .toc-figure { margin: 20px 0 0; min-width: 0; }
 .toc-figure > p:empty { margin: 0; }
 .toc-figure figcaption { margin-top: 8px; }
