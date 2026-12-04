@@ -1,0 +1,22 @@
+flowchart LR
+  accTitle: How Maple Desk helps residents
+  accDescr: A theory of change. The list below the diagram gives every link in words.
+  n0["Weekly drop-in workshops"]:::activity
+  n1["Plain-language application guide"]:::activity
+  n2["Residents get help with council forms"]:::output
+  n3["Council keeps the same application process"]:::condition
+  n4["Residents complete applications on their own"]:::outcome
+  n5["Fewer missed deadlines"]:::outcome
+  n6["Residents get the support they are entitled to"]:::impact
+  n0 ==>|"supported"| n2
+  n1 -->|"partly supported"| n2
+  n2 -.->|"insufficient"| n4
+  n2 -.->|"conflicting"| n5
+  n3 -.->|"condition, not assessed"| n4
+  n4 -.->|"not assessed"| n6
+  n5 -.->|"not assessed"| n6
+  classDef activity fill:#fff,stroke:#8a0000
+  classDef output fill:#fff,stroke:#8a0000
+  classDef outcome fill:#fbeaea,stroke:#8a0000
+  classDef impact fill:#f3d0d0,stroke:#8a0000,stroke-width:3px
+  classDef condition fill:#fff,stroke:#8a0000,stroke-dasharray:4 3

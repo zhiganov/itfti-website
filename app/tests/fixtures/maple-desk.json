@@ -1,0 +1,145 @@
+{
+  "project": {
+    "$type": "org.itfti.project",
+    "name": "Maple Desk",
+    "summary": "Residents help each other understand council forms.",
+    "areas": [
+      "access to services",
+      "plain-language guides"
+    ],
+    "links": [
+      {
+        "label": "Project website",
+        "url": "https://example.org/maple-desk"
+      }
+    ],
+    "status": "active",
+    "contributors": [
+      "did:plc:fictionalmira000000000000"
+    ],
+    "reports": [
+      {
+        "id": "maple-january-june",
+        "url": "https://example.org/maple-desk/report",
+        "title": "Attendance log, January to June",
+        "revision": "1",
+        "provenance": "self-report",
+        "state": "current"
+      }
+    ],
+    "supportProfile": "https://example.org/maple-desk/itf-manifest.json",
+    "readings": [
+      {
+        "uri": "at://did:web:reader.example/org.itfti.theoryOfChange/3mwcj3b6uak3a",
+        "cid": "bafkreifoetmfh2grx6ewkt4yojsikrgywjy3ruhph3hxf5w3bozatxwg3q"
+      }
+    ],
+    "createdAt": "2026-12-04T10:00:00Z",
+    "updatedAt": "2026-12-04T12:00:00Z"
+  },
+  "theory": {
+    "$type": "org.itfti.theoryOfChange",
+    "project": {
+      "uri": "at://did:web:maple-desk.example/org.itfti.project/3mwcj3b6uak2f",
+      "cid": "bafkreifoetmfh2grx6ewkt4yojsikrgywjy3ruhph3hxf5w3bozatxwg3q"
+    },
+    "view": "stated",
+    "title": "How Maple Desk helps residents",
+    "period": "January to June 2026",
+    "nodes": [
+      {
+        "id": "workshops",
+        "kind": "activity",
+        "label": "Weekly drop-in workshops",
+        "note": "Residents can bring council forms to a workshop."
+      },
+      {
+        "id": "guide",
+        "kind": "activity",
+        "label": "Plain-language application guide"
+      },
+      {
+        "id": "help",
+        "kind": "output",
+        "label": "Residents get help with council forms"
+      },
+      {
+        "id": "same-process",
+        "kind": "condition",
+        "label": "Council keeps the same application process"
+      },
+      {
+        "id": "independent-applications",
+        "kind": "outcome",
+        "label": "Residents complete applications on their own"
+      },
+      {
+        "id": "deadlines",
+        "kind": "outcome",
+        "label": "Fewer missed deadlines"
+      },
+      {
+        "id": "entitled-support",
+        "kind": "impact",
+        "label": "Residents get the support they are entitled to"
+      }
+    ],
+    "links": [
+      {
+        "from": "workshops",
+        "to": "help",
+        "support": "supported",
+        "mechanism": "people bring forms and get help on the spot",
+        "assumptions": [
+          "people can reach the workshops",
+          "volunteers know the forms"
+        ],
+        "evidence": [
+          {
+            "title": "Attendance log (January to June)",
+            "url": "https://example.org/maple-desk/attendance"
+          },
+          {
+            "title": "Workshop notes",
+            "url": "https://example.org/maple-desk/workshop-notes"
+          }
+        ]
+      },
+      {
+        "from": "guide",
+        "to": "help",
+        "support": "partly-supported",
+        "mechanism": "the guide explains the steps using an example form"
+      },
+      {
+        "from": "help",
+        "to": "independent-applications",
+        "support": "insufficient"
+      },
+      {
+        "from": "help",
+        "to": "deadlines",
+        "support": "conflicting"
+      },
+      {
+        "from": "same-process",
+        "to": "independent-applications",
+        "support": "not-assessed",
+        "relation": "condition"
+      },
+      {
+        "from": "independent-applications",
+        "to": "entitled-support",
+        "support": "not-assessed"
+      },
+      {
+        "from": "deadlines",
+        "to": "entitled-support",
+        "support": "not-assessed"
+      }
+    ],
+    "uncertainty": "We do not know whether workshop participants later apply on their own.",
+    "createdAt": "2026-12-04T10:00:00Z",
+    "updatedAt": "2026-12-04T11:00:00Z"
+  }
+}

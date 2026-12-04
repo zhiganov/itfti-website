@@ -43,10 +43,16 @@ Those fictional checks are separate from the real-account evidence in #22.
 - `/`: account lookup and the authoring entry point.
 - `/edit`: sign in, load the existing record, draft, review and publish.
 - `/profile/<encoded DID>`: anonymous public page, keyed by stable DID.
+- `/project/<handle or DID>/<rkey>`: anonymous page for a project in its owner's account.
+- `/project/<handle or DID>/<rkey>/toc/<rkey>`: a specific stated theory of change for the project.
 - `/oauth/callback`: the SDK's authorization callback.
 - `/privacy`: storage, public disclosure, third parties and takedown contact.
 - `/client-metadata.json`: generated OAuth metadata for the exact build origin.
 - `/lexicons/org.itfti.profile.json`: proposed profile schema for inspection.
+
+The project and theory-of-change lexicons, their two referenced lexicons,
+`src/toc-mermaid.mjs` and the Maple Desk diagram fixture are copied from
+[ItF commit `c8cee8f`](https://github.com/zhiganov/impact-to-funding/commit/c8cee8f31a8bab34ba2195ed7c3aed5df654a097).
 
 ## Account creation
 

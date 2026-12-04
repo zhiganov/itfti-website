@@ -28,6 +28,7 @@ async function fixture(page, { published = true, signedIn = true, failSave = fal
       description: description || 'Fictional person used only for interface tests.',
     };
     else if (url.includes('resolveHandle')) data = { did: DID };
+    else if (url.includes('listRecords')) data = { records: [] };
     else if (url.includes('getRecord')) {
       if (failRead) { data = { error: 'InternalError' }; status = 500; }
       else if (!record) { data = { error: 'RecordNotFound' }; status = 400; }

@@ -11,6 +11,7 @@ import { applyProfileDraft, DRAFT_MAX_BYTES, parseProfileDraft } from './draft.j
 import { el, link, field, notice } from './dom.js';
 import { identityView, recordView } from './views.js';
 import { suppressedDids } from './moderation.js';
+import { publicProject, showProfileProjects } from './project-view.js';
 
 // Whether the person's last input was a key press, for focus moved by the app.
 // Kept in this tab's session storage, because links with a # load a fresh page.
@@ -32,6 +33,8 @@ let dirty = false;
 let writing = false;
 let currentMain;
 let activeUrl = window.location.pathname + window.location.search + window.location.hash;
+
+const isProjectPage = (path) => path.startsWith('/project/');
 
 function navigate(path, { replace = false } = {}) {
   if (writing) return;
@@ -130,6 +133,7 @@ async function publicProfile(main, did, version) {
       el('p', {}, 'This account has no ItFtI profile record. It may not have been published, or its owner may have removed it.'),
       link(`https://bsky.app/profile/${encodeURIComponent(did)}`, 'View the account on Bluesky'),
       link('/', 'Find another profile', { className: 'next-link' }));
+    void showProfileProjects(main, api, did);
     return;
   }
   const identity = identityResult.status === 'fulfilled' ? identityResult.value : null;
@@ -145,6 +149,7 @@ async function publicProfile(main, did, version) {
       el('p', { className: 'record-uri' }, recordUri(did)),
       el('button', { className: 'text-button', onClick: () => render() }, 'Refresh from source'),
     ));
+  void showProfileProjects(main, api, did);
 }
 
 function loginView(main, message = '') {
@@ -529,6 +534,7 @@ function render() {
   if (path === '/') home(main, version);
   else if (['/edit', '/oauth/callback'].includes(path)) editor(main, version);
   else if (path === '/privacy') privacy(main);
+  else if (isProjectPage(path)) void publicProject(main, api, path);
   else if (path.startsWith('/profile/')) {
     let did = '';
     try { did = decodeURIComponent(path.slice('/profile/'.length)); } catch { /* Show the invalid-address state. */ }
@@ -540,6 +546,8 @@ document.addEventListener('click', (event) => {
   const anchor = event.target.closest?.('a[href]');
   if (!anchor || anchor.target || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
   const url = new URL(anchor.href);
+  // A document's CSP doesn't change during client-side history navigation.
+  if (isProjectPage(url.pathname) !== isProjectPage(location.pathname)) return;
   if (url.origin === location.origin && !url.hash && ['http:', 'https:'].includes(url.protocol)) {
     event.preventDefault();
     navigate(url.pathname + url.search);
