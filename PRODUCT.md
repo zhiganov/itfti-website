@@ -83,6 +83,8 @@ One loop from both ends. ItF works from the builder's side (impact → funding);
 - Logo: `logo/itfti-seal.svg` (and `logo/itfti-seal-2048.png`): a hand-stamped red seal whose letters I, t, F, t, I form the walls of a maze, with an entrance at the bottom and an exit at the top. Ink red `#890405`. Binding style reference for the site (Artem, 2026-11-10).
 - The maze is the metaphor: the search for support is a maze, and many projects get lost before they find their way to funding.
 - Voice: short, plain sentences; state limits honestly; no hype.
+- Features: describe each one by the job it gets done for the person, in line with jobs-to-be-done (Artem, 2026-12-04). Name it as a job ("Ask for support", not "Support briefs"), then say when someone needs it and what they get. Benefits stay within what's verified: say what ItF produces, not outcomes like winning funding.
+- Playbooks: ItF's playbooks are among its most important features. The ItF page should describe every one (Artem, 2026-12-04).
 - The shared footer includes Citizen Infrastructure Builders Club (CIBC), its [website](https://citizeninfra.org/) and an invitation to [support the club on Open Collective](https://opencollective.com/citizen-infra), without a personal byline. This is club support, not a claimed dedicated ItFtI fund or a service-payment arrangement.
 
 ## Evidence on Hand
