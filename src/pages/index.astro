@@ -4,13 +4,13 @@ import InstallCommands from "../components/InstallCommands.astro";
 
 const repo = "https://github.com/zhiganov/impact-to-funding";
 const makes = [
-  ["Claim checks", "what you did, kept apart from what it caused, and what counts against it."],
-  ["Lessons", "how others' theories of change held up, null results included."],
-  ["Support briefs", "funders that fit, with open or closed status checked."],
-  ["Theories of change", "rebuilt from what you already have."],
-  ["Sponsorship", "GitHub Sponsors profiles and tiers."],
-  ["A way in", "skills for existing organisations."],
-  ["Impact cards", "a badge and card for a public report."],
+  ["Ask for support", "a request built from your evidence, with funders' calls checked open or closed."],
+  ["Check a claim", "before it goes public, with what counts against it."],
+  ["Explain your impact", "a theory of change, from scratch or from records you have."],
+  ["Learn from others", "how their work held up, null results included."],
+  ["Get sponsored", "GitHub Sponsors profiles and tiers."],
+  ["Find a way in", "your skills for existing organisations."],
+  ["Show your results", "a badge and card for a public report."],
 ];
 const together = [
   { rule: "rule-solid", title: "Profiles", text: "Your impact profile, in your own Bluesky account. Publishing, editing and removal are tested in the app.", link: ["https://app.itfti.org", "app.itfti.org"] },
@@ -163,7 +163,7 @@ const manifest = `{
   .sides h3 { margin-bottom: 0.4em; }
 
   .publishes { display: grid; gap: 0; }
-  .publishes div { display: grid; grid-template-columns: 9.5em 1fr; gap: 16px; padding: 0.7em 0; border-bottom: 2px solid var(--red); }
+  .publishes div { display: grid; grid-template-columns: 10.5em 1fr; gap: 16px; padding: 0.7em 0; border-bottom: 2px solid var(--red); }
   .publishes dt { font-family: var(--display); font-weight: 700; }
   .publishes dd { margin: 0; max-width: 60ch; }
 

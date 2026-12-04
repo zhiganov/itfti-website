@@ -2,15 +2,15 @@
 import Base from "../layouts/Base.astro";
 import InstallCommands from "../components/InstallCommands.astro";
 const repo = "https://github.com/zhiganov/impact-to-funding";
-const makes = [
-  ["Claim checks", "every claim held to your evidence, and what counts against it, before anything goes public."],
-  ["Lessons", "source-linked cases, patterns and lenses from others' work, null results kept. Your agent can search them through a local MCP server."],
-  ["Support briefs", "a case for support, researched on funders' own pages, with open or closed status and the date checked."],
-  ["Theories of change", "rebuilt from reports, notes and records you already have."],
-  ["Sponsorship", "GitHub Sponsors profiles and tiers, and a check of your funding setup."],
-  ["A way in", "your skills for existing organisations, if you don't have a project."],
-  ["Impact cards", "a badge and card for a public report you've approved."],
-  ["Mentors", "people who could help, including people you don't know yet, and a short request you send yourself."],
+const jobs = [
+  ["Ask for support", "When you need money, time or access to keep going. You get a request built from your own evidence and from funders' own pages, with each call marked open or closed and the date checked. It sticks to what you can back up."],
+  ["Check a claim before it goes public", "When you're about to say what your work achieved. ItF keeps what you did apart from what it caused, and looks for what counts against it before anyone else does."],
+  ["Explain how your work makes a difference", "When you have no written plan, or a funder asks for one. Work out a theory of change from your situation, or rebuild it from reports, notes and records you already have. Gaps stay visible, and ItF can fit it to a funder's format."],
+  ["Get sponsored on GitHub", "When people already rely on your open-source work. You get a Sponsors profile and tiers in your own words, and a check of your funding setup."],
+  ["Find a way in", "When you want to help but don't have a project. Find organisations already doing related work, and write a first message you send yourself."],
+  ["Learn from others' work", "When you're deciding what to try. Search source-linked cases and patterns, including what didn't work. Your agent can search them through a local MCP server."],
+  ["Find a mentor", "When you're stuck and need someone who's been there. Find people who could help, including people you don't know yet, and draft a short request you send."],
+  ["Show your results", "When you've published a report you're happy with. Add a badge and card that link to it."],
 ];
 const starts = [
   { title: "Find a useful contribution", prompt: "Help me find where my skills and time could be useful. Keep this private and contact no one." },
@@ -50,7 +50,7 @@ const starts = [
     <h2 id="makes" class="head">What it helps you do</h2>
     <div class="body">
       <dl class="publishes">
-        {makes.map(([k, v]) => (<div><dt>{k}</dt><dd>{v}</dd></div>))}
+        {jobs.map(([k, v]) => (<div><dt>{k}</dt><dd>{v}</dd></div>))}
       </dl>
       <p>With others, too: profiles, mentors, guilds and matchmaking. <a href="/#together">What's live and what's planned</a>.</p>
     </div>
@@ -107,7 +107,7 @@ const starts = [
   blockquote { margin: 0; padding: 14px 18px; background: var(--red-wash); font-size: 0.95rem; }
   .ledger { list-style: none; padding: 0; display: grid; gap: 20px; }
   .publishes { display: grid; gap: 0; }
-  .publishes div { display: grid; grid-template-columns: 9.5em 1fr; gap: 16px; padding: 0.7em 0; border-bottom: 2px solid var(--red); }
+  .publishes div { display: grid; grid-template-columns: 12em 1fr; gap: 16px; padding: 0.7em 0; border-bottom: 2px solid var(--red); }
   .publishes dt { font-family: var(--display); font-weight: 700; }
   .publishes dd { margin: 0; max-width: 60ch; }
   .ledger li { padding-top: 12px; }
