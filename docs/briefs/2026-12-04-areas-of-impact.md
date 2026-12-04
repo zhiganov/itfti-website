@@ -37,26 +37,35 @@ Decided by Artem on 2026-12-04:
      - errors: "The support link must start with https://" and similar, never
        "support profile", "support file" or "support needs".
      Use this wording as written.
-2. **Normalise on save.** Copy the server's `normaliseArea` rule exactly
+2. **Keep the shared rule files identical.** itfti-server vendors
+   `app/src/profile.js` and `app/src/draft.js` (its `src/rules/SOURCE.json`),
+   and ttS#27 changed its copies first. Make the app's `profile.js` and
+   `draft.js` match the server's `src/rules/profile.js` and `src/rules/draft.js`
+   exactly for `normaliseArea`, `makeRecord`'s area handling and
+   `applyProfileDraft`'s line handling, apart from the label wording below. Say
+   in the PR which hunks still differ, so the server's `SOURCE.json` can be
+   brought back in line.
+3. **Normalise on save.** Copy the server's `normaliseArea` rule exactly
    (NFC, trim, collapse spaces, `toLowerCase()`, drop empty, de-duplicate,
    reject over 80 graphemes, up to 8) into one app module, used by the profile
    form, the project form and both draft imports. Add a test that runs the same
    cases as the server's tests. Show the normalised tags back before publishing,
    so nobody is surprised by lowercase.
-3. **Suggestions.** In both forms, suggest tags already in use from
+4. **Suggestions.** In both forms, suggest tags already in use from
    `https://mcp.itfti.org/api/areas` (for example a `datalist` per entry, or
    chips under the field). Fetch once per editor visit. If it fails, the form
    works as now with no message.
-4. **Tags as links.** On profile and project pages, each area links to
+5. **Tags as links.** On profile and project pages, each area links to
    `/area/<tag>` (the normalised tag, URL-encoded). Old records typed in mixed
    case link to their normalised form.
-5. **Area page.** `/area/<tag>`: heading with the tag, then profiles from
-   `/api/profiles?area=<tag>`, each linking to its profile page, with paging
+6. **Area page.** `/area/<tag>`: heading with the tag, then profiles from
+   `/api/profiles?area=<tag>` (never send a blank tag: the server treats it as
+   no filter and returns everyone), each linking to its profile page, with paging
    via `cursor`. Say that projects will appear here once they are indexed.
    Empty: "No published profiles use this area yet." Server down: say so and
    keep the page usable. Apply `suppressedDids` here too. This page keeps the
    strict CSP; it has no diagram.
-6. **Screenshots** (from the old support-link item): refresh the two
+7. **Screenshots** (from the old support-link item): refresh the two
    account-creation screenshots added in PR #61, since the sign-up help changed
    after them.
 
