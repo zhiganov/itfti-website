@@ -1,8 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { mockProjectRequests, owner, projectKey, projectUrl, earlierKeys, movedKey, theoryCollection } from '../fixtures/project-requests.js';
+import { mockProjectRequests, owner, projectKey, projectUrl, earlierKeys, movedKey, recentKey, theoryCollection } from '../fixtures/project-requests.js';
 
 const mermaidModule = /\/(?:\.vite\/deps\/mermaid\.js|assets\/mermaid\.core-[^/]+\.js)(?:\?|$)/;
 const claims = (page) => page.getByRole('list', { name: 'Theory of change in words' });
+const statedTheory = (page) => page.locator('section').filter({
+  has: page.getByRole('heading', { level: 2, name: 'Theory of change', exact: true }),
+});
 
 for (const [width, direction] of [[390, 'TD'], [1280, 'LR']]) {
   test(`Maple Desk renders text first and a ${direction} diagram at ${width}px`, async ({ page }) => {
@@ -16,9 +19,7 @@ for (const [width, direction] of [[390, 'TD'], [1280, 'LR']]) {
       await route.continue();
     });
     await page.setViewportSize({ width, height: 900 });
-    const stated = page.locator('section').filter({
-      has: page.getByRole('heading', { level: 2, name: 'Theory of change', exact: true }),
-    });
+    const stated = statedTheory(page);
     try {
       await page.goto(`/project/maple-desk.example/${projectKey}`, { waitUntil: 'domcontentloaded' });
       await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
@@ -78,11 +79,34 @@ test('earlier versions and readings belong to the selected project', async ({ pa
   const reading = page.getByText('A reading by @reader.example', { exact: true });
   await reading.click();
   await expect(page.getByRole('heading', { name: 'A different way to read the work' })).toBeVisible();
-  expect(seen.filter(entry => entry.path.endsWith('.getRecord') && entry.collection === theoryCollection && entry.cid)).toHaveLength(3);
+  const readings = seen.filter(entry => entry.path.endsWith('.getRecord') && entry.collection === theoryCollection);
+  expect(readings.map(entry => entry.cid)).toEqual([null, null, null]);
   await versions.getByRole('link', { name: /November theory/ }).click();
   await expect(page).toHaveURL(`${projectUrl}/toc/${earlierKeys[0]}`);
-  await expect(page.getByRole('heading', { name: 'November theory', exact: true })).toBeVisible();
+  await expect(statedTheory(page).getByRole('heading', { name: 'November theory', exact: true })).toBeVisible();
+  await expect(statedTheory(page).locator('time')).toHaveAttribute('datetime', '2026-11-19T12:00:00Z');
   await expect(page.getByRole('heading', { name: 'How Maple Desk helps residents' })).toHaveCount(0);
+});
+
+test('an edited reading shows a change notice without its content', async ({ page }) => {
+  await mockProjectRequests(page, { editedReading: true });
+  await page.goto(projectUrl);
+  const readings = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Readings', exact: true }) });
+  await expect(readings.getByText('A reading by @reader.example (changed by its author since the project listed it)', { exact: true })).toBeVisible();
+  await expect(readings.getByText('A reading by @reader.example (withdrawn by its author)', { exact: true })).toHaveCount(0);
+  await expect(readings.locator('details')).toHaveCount(0);
+  await expect(readings.getByText('A revised reading', { exact: true })).toHaveCount(0);
+});
+
+test('the current theory opens at its own address with its date', async ({ page }) => {
+  await mockProjectRequests(page);
+  await page.goto(`${projectUrl}/toc/${recentKey}`);
+  const theory = statedTheory(page);
+  await expect(theory.getByRole('heading', { name: 'How Maple Desk helps residents', exact: true })).toBeVisible();
+  const date = theory.locator('time');
+  await expect(date).toBeVisible();
+  await expect(date).toHaveAttribute('datetime', '2026-12-04T10:00:00Z');
+  await expect(date).toContainText('2026');
 });
 
 test('suppressed project owners are hidden before fetching their project', async ({ page }) => {

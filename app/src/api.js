@@ -77,17 +77,17 @@ export function createApi(fetcher = boundedFetch) {
     };
   }
 
-  async function readProjectRecord(did, collection, rkey, expectedCid) {
+  async function readProjectRecord(did, collection, rkey) {
     if (!validRkey(rkey)) throw new InvalidProjectRecord();
     const pds = await pdsFor(did);
     const query = new URLSearchParams({ repo: did, collection, rkey });
-    if (expectedCid) query.set('cid', expectedCid);
     const { response, data } = await read(`${pds}/xrpc/com.atproto.repo.getRecord?${query}`);
     if ([400, 404].includes(response.status) && data?.error === 'RecordNotFound') return null;
     if (!response.ok) throw new Error('The account server could not load this record.');
-    if (data?.uri !== `at://${did}/${collection}/${rkey}` || typeof data.cid !== 'string' || !data.cid ||
-      (expectedCid && data.cid !== expectedCid)) throw new InvalidProjectRecord();
-    return validateProjectRecord(collection, data.value);
+    if (data?.uri !== `at://${did}/${collection}/${rkey}` || typeof data.cid !== 'string' || !data.cid) {
+      throw new InvalidProjectRecord();
+    }
+    return { record: data.value, cid: data.cid };
   }
 
   async function listProjectRecords(did, collection) {
@@ -159,7 +159,7 @@ export function createApi(fetcher = boundedFetch) {
   return {
     resolveDid, readRecord, readIdentity, publish, unpublish,
     readProject: (did, key) => readProjectRecord(did, PROJECT, key),
-    readTheory: (did, key, cid) => readProjectRecord(did, THEORY, key, cid),
+    readTheory: (did, key) => readProjectRecord(did, THEORY, key),
     listProjects: (did) => listProjectRecords(did, PROJECT),
     listTheories: (did) => listProjectRecords(did, THEORY),
   };

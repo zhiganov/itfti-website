@@ -9,6 +9,7 @@ export const earlierKeys = ['3mwcj3b6uak33', '3mwcj3b6uak32'];
 export const projectCollection = 'org.itfti.project';
 export const theoryCollection = 'org.itfti.theoryOfChange';
 const cid = mapleDesk.theory.project.cid;
+const editedCid = 'bafkreifp4qcqnyxpinrwjzlxyqugcmrjp6i3g7axydamxvyf2ln3kysfqa';
 const projectUri = `at://${owner}/${projectCollection}/${projectKey}`;
 const records = new Map([
   [recentKey, mapleDesk.theory],
@@ -38,7 +39,7 @@ const entry = (did, collection, rkey, value, contentId = cid) => ({
   uri: `at://${did}/${collection}/${rkey}`, cid: contentId, value,
 });
 
-export async function mockProjectRequests(page, { project = {}, theories = true, siteOrigin } = {}) {
+export async function mockProjectRequests(page, { project = {}, theories = true, siteOrigin, editedReading = false } = {}) {
   const seen = [];
   const projectRecord = {
     ...mapleDesk.project,
@@ -95,11 +96,13 @@ export async function mockProjectRequests(page, { project = {}, theories = true,
         });
       } else if (collection === theoryCollection) {
         const reader = readers.find(author => author.did === did && author.key === key);
-        if (reader?.title) {
+        const changed = editedReading && reader === readers[0];
+        const currentCid = changed ? editedCid : cid;
+        if (reader?.title && (!query.has('cid') || query.get('cid') === currentCid)) {
           data = entry(did, collection, key, {
-            ...mapleDesk.theory, view: 'inferred', title: reader.title,
+            ...mapleDesk.theory, view: 'inferred', title: changed ? 'A revised reading' : reader.title,
             project: reader === readers[2] ? { ...mapleDesk.theory.project, uri: `at://${owner}/${projectCollection}/${movedKey}` } : mapleDesk.theory.project,
-          });
+          }, currentCid);
         }
       }
       if (!data) { status = 400; data = { error: 'RecordNotFound' }; }

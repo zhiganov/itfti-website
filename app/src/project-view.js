@@ -2,11 +2,15 @@ import { el, link, notice } from './dom.js';
 import { httpsUrl, profilePath, validDid } from './profile.js';
 import { linkedText, reportView } from './views.js';
 import { suppressedDids } from './moderation.js';
-import { InvalidProjectRecord, PROJECT, THEORY, projectPath, recordRef, validRkey } from './projects.js';
+import { InvalidProjectRecord, PROJECT, THEORY, projectPath, recordRef, validRkey, validateProjectRecord } from './projects.js';
 import { tocToText } from './toc-mermaid.mjs';
 import { theoryDiagram } from './theory-diagram.js';
 
 const dates = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeZone: 'UTC' });
+
+function recordDate(createdAt) {
+  return el('time', { datetime: createdAt }, dates.format(new Date(createdAt)));
+}
 
 function routeParts(path) {
   try {
@@ -79,7 +83,7 @@ async function showTheory(slot, api, did, key, projectUri) {
     earlier.length > 0 && section('Earlier versions', el('ul', { className: 'plain-links' },
       earlier.map(({ key: earlierKey, record }) => el('li', {},
         link(projectPath(did, key, earlierKey), [
-          el('time', { datetime: record.createdAt }, dates.format(new Date(record.createdAt))),
+          recordDate(record.createdAt),
           ': ', record.title,
         ]))))));
   } catch {
@@ -94,16 +98,26 @@ async function readingView(api, reference, projectUri) {
   try { did = await api.resolveDid(ref.actor); } catch { return null; }
   if (suppressedDids.has(did)) return null;
   const [reading, name] = await Promise.allSettled([
-    api.readTheory(did, ref.key, reference.cid), accountLabel(api, did),
+    api.readTheory(did, ref.key), accountLabel(api, did),
   ]);
   const label = `A reading by ${name.value || did}`;
   if (reading.status === 'rejected') {
     return reading.reason instanceof InvalidProjectRecord ? null : el('p', {}, `${label} (unavailable)`);
   }
   if (!reading.value) return el('p', {}, `${label} (withdrawn by its author)`);
-  if (reading.value.view !== 'inferred' || reading.value.project.uri !== projectUri) return null;
+  if (reading.value.cid !== reference.cid) {
+    return el('p', {}, `${label} (changed by its author since the project listed it)`);
+  }
+  // Only the version selected by the project is eligible to be shown.
+  let record;
+  try { record = validateProjectRecord(THEORY, reading.value.record); }
+  catch (error) {
+    if (error instanceof InvalidProjectRecord) return null;
+    throw error;
+  }
+  if (record.view !== 'inferred' || record.project.uri !== projectUri) return null;
   return el('details', { className: 'toc-reading' }, el('summary', {}, label),
-    el('h3', {}, reading.value.title), theoryContent(reading.value));
+    el('h3', {}, record.title), theoryContent(record));
 }
 
 async function showReadings(slot, api, readings, projectUri) {
@@ -141,12 +155,13 @@ export async function publicProject(main, api, path) {
       main.replaceChildren(el('h1', {}, 'This project is unavailable on ItFtI'), link('/privacy', 'About host-level takedowns'));
       return;
     }
-    const project = await api.readProject(did, key);
+    const result = await api.readProject(did, key);
     if (!main.isConnected) return;
-    if (!project) {
+    if (!result) {
       main.replaceChildren(el('h1', {}, 'No published project at this address'));
       return;
     }
+    const project = validateProjectRecord(PROJECT, result.record);
     if (project.movedTo) {
       const ref = recordRef(project.movedTo, PROJECT);
       main.replaceChildren(el('h1', {}, 'This project moved'), link(projectPath(ref.actor, ref.key), 'Open the new project record'));
@@ -155,11 +170,13 @@ export async function publicProject(main, api, path) {
     const projectUri = `at://${did}/${PROJECT}/${key}`;
     document.title = `${project.name} · ItFtI`;
     if (theoryKey) {
-      const record = await api.readTheory(did, theoryKey);
+      const theory = await api.readTheory(did, theoryKey);
       if (!main.isConnected) return;
+      const record = theory && validateProjectRecord(THEORY, theory.record);
       main.replaceChildren(el('h1', {}, project.name), link(projectPath(did, key), 'Back to the project'),
         record?.view === 'stated' && record.project.uri === projectUri
-          ? section('Earlier theory of change', el('h3', {}, record.title), theoryContent(record))
+          ? section('Theory of change', el('h3', {}, record.title),
+            el('p', { className: 'hint' }, recordDate(record.createdAt)), theoryContent(record))
           : section('Theory of change', el('p', {}, 'No stated theory of change at this address.')));
       return;
     }
