@@ -1,6 +1,7 @@
 import { el, link } from './dom.js';
 import { linkSegments } from './linkify.js';
 import { httpsUrl, provenanceLabel, stateLabel, flaggedState } from './profile.js';
+import { areaTags } from './area-view.js';
 
 export function identityView(did, identity, warning = '') {
   return el('section', { className: 'identity', 'aria-label': 'Bluesky identity' },
@@ -33,8 +34,7 @@ export function recordView(record) {
     el('section', { className: 'work-section' },
       el('h2', {}, 'What I’m working on'),
       el('p', { className: 'work-summary' }, linkedText(record.summary)),
-      record.areas?.length && el('ul', { className: 'areas', 'aria-label': 'Areas of work' },
-        record.areas.map((area) => el('li', {}, area))),
+      areaTags(record.areas),
     ),
     reports.length > 0 && el('section', { className: 'work-section' },
       el('h2', {}, 'Reports & learning'),
@@ -44,7 +44,7 @@ export function recordView(record) {
     (record.supportProfile || record.badge) && el('section', { className: 'work-section' },
       el('h2', {}, 'Support & further detail'),
       el('ul', { className: 'plain-links' },
-        record.supportProfile && el('li', {}, link(httpsUrl(record.supportProfile), 'Read my support profile')),
+        record.supportProfile && el('li', {}, link(httpsUrl(record.supportProfile), 'How to support my work')),
         record.badge && el('li', {}, link(httpsUrl(record.badge), 'View my impact card')),
       ),
     ),

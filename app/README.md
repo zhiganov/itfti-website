@@ -45,6 +45,7 @@ Those fictional checks are separate from the real-account evidence in #22.
 - `/projects/edit`: manage your own projects. Open one to edit it, or choose **New project**.
 - `/projects/edit/<rkey>`: edit, preview and publish a project; import and manage its theory versions.
 - `/profile/<encoded DID>`: anonymous public page, keyed by stable DID.
+- `/area/<tag>`: public profiles that use a particular area of impact.
 - `/project/<handle or DID>/<rkey>`: anonymous page for a project in its owner's account.
 - `/project/<handle or DID>/<rkey>/toc/<rkey>`: a specific stated theory of change for the project.
 - `/oauth/callback`: the SDK's authorization callback.
@@ -69,8 +70,9 @@ in [ItF #102](https://github.com/zhiganov/impact-to-funding/issues/102), keeping
 its report basis and state values. Source discussion:
 [ItF #7](https://github.com/zhiganov/impact-to-funding/issues/7#issuecomment-6914571752).
 
-The summary, areas and links are the impact content. Report bodies and support
-manifests stay at their linked public URLs. Name, avatar, handle and bio come
+The summary, areas and links are the impact content. Areas of impact are
+lowercase tags. The public index suggests tags and finds profiles by area.
+Report bodies and support pages stay at their linked public URLs. Name, avatar, handle and bio come
 from Bluesky's public API and are not duplicated in the impact record.
 
 Creates use `swapRecord: null`; edits and deletes use the loaded CID. Failed

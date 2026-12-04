@@ -85,6 +85,7 @@ export async function mockProjectEditorRequests(page, {
     const query = url.searchParams;
     const action = url.pathname.split('.').at(-1);
     const did = identities.get(url.hostname);
+    if (method === 'GET' && url.href === 'https://mcp.itfti.org/api/areas') return reply({ areas: [] });
     if (method === 'GET' && did && url.pathname === '/.well-known/did.json') {
       return reply({
         id: did, alsoKnownAs: [`at://${url.hostname}`],

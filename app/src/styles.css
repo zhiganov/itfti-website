@@ -108,7 +108,15 @@ details[open] summary { margin-bottom: 16px; }
 .work-section h2 { margin-bottom: 20px; }
 .work-summary { font: 500 clamp(1.35rem, 1.2rem + .8vw, 1.85rem)/1.45 var(--display); white-space: pre-line; overflow-wrap: anywhere; max-width: 48ch; }
 .areas { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 24px 0 0; padding: 0; }
-.areas li { border-bottom: 2px solid var(--ink); padding-bottom: 4px; overflow-wrap: anywhere; max-width: 100%; }
+.areas li { overflow-wrap: anywhere; max-width: 100%; }
+.area-suggestions { margin-top: 12px; }
+.suggested-tags { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.suggested-tags button { overflow-wrap: anywhere; max-width: 100%; text-align: left; }
+.area-page { overflow-wrap: anywhere; }
+.area-page > section { max-width: 68ch; }
+.area-page .button[hidden] { display: none; }
+.area-results { margin-bottom: 24px; }
+.area-results a { font-weight: 600; }
 .reports { list-style: none; padding: 0; margin: 0; }
 .reports li { padding-block: 18px; border-bottom: 2px solid var(--ink); overflow-wrap: anywhere; }
 .reports li:first-child { padding-top: 0; }

@@ -8,13 +8,14 @@ import { createApi, hasProjectScope } from './api.js';
 import { APP_ORIGIN } from './config.js';
 import { makeRecord, profilePath, recordUri, validDid, graphemes, recordsEqual } from './profile.js';
 import { applyProfileDraft, DRAFT_MAX_BYTES, parseProfileDraft } from './draft.js';
-import { el, link, field, notice } from './dom.js';
+import { el, link, field, notice, supportLinkField } from './dom.js';
 import { identityView, recordView } from './views.js';
 import { suppressedDids } from './moderation.js';
 import { publicProject, showProfileProjects } from './project-view.js';
 import { editProject, listEditableProjects, PROJECTS_PATH, projectEditorPath } from './project-editor.js';
 import { validRkey } from './projects.js';
 import { collectReports, reportEditor } from './report-fields.js';
+import { AREA_PREFIX, areasField, publicArea } from './area-view.js';
 
 // Whether the person's last input was a key press, for focus moved by the app.
 // Kept in this tab's session storage, because links with a # load a fresh page.
@@ -231,7 +232,8 @@ function loginView(main, message = '', { returnTo, account = '' } = {}) {
 
 function fieldsFrom(record) {
   return {
-    summary: record?.summary || '', areas: (record?.areas || []).join('\n'),
+    summary: record?.summary || '',
+    areas: (record?.areas || []).map((area) => area.replaceAll('\n', ' ')).join('\n'),
     supportProfile: record?.supportProfile || '', badge: record?.badge || '',
     reports: structuredClone(record?.reports || []),
   };
@@ -276,6 +278,7 @@ async function editor(main, version) {
   }
   const loaded = recordResult.value;
   const identity = identityResult.status === 'fulfilled' ? identityResult.value : null;
+  const suggestions = api.listAreas().catch(() => []);
   let fields = fieldsFrom(loaded.record);
   let mustReload = false;
   let candidate = null;
@@ -453,9 +456,7 @@ async function editor(main, version) {
         help: 'Explain your actual work and role in a few sentences. Keep impact claims within their evidence.',
         onInput: (event) => { counter.textContent = `${graphemes(event.target.value)} / 300 characters`; },
       }), counter,
-      field('Areas of work (optional)', 'areas', fields.areas, {
-        multiline: true, rows: '3', help: 'One per line, up to 8. For example: public-interest technology.',
-      }),
+      areasField(fields.areas, suggestions),
       el('section', { className: 'editor-section' },
         el('h2', {}, 'Reports & learning'),
         el('p', {}, 'Link only reports you have approved for public sharing.'),
@@ -470,9 +471,7 @@ async function editor(main, version) {
       ),
       el('section', { className: 'editor-section' },
         el('h2', {}, 'Support & further detail'),
-        field('Support-profile URL (optional)', 'supportProfile', fields.supportProfile, {
-          type: 'url', maxlength: '2048', help: 'Your public itf-manifest.json, if you have one.',
-        }),
+        supportLinkField('How people can support your work', fields.supportProfile),
         field('Impact-card URL (optional)', 'badge', fields.badge, {
           type: 'url', maxlength: '2048', help: 'A public card or itf-badge.json. Adding a link does not certify its claims.',
         }),
@@ -561,7 +560,8 @@ function privacy(main) {
     el('p', {}, 'Published projects and theories of change are public records in the same account. Naming a contributor publishes their DID on the project.'),
     el('p', {}, 'This app’s OAuth library stores session credentials and signing keys in this browser’s IndexedDB. Sign out when you finish on a shared device. Clearing site data removes these local credentials; your account provider controls its grants. A small session-storage flag remembers whether you last used a keyboard, so links can move focus appropriately.'),
     el('h2', {}, 'Public indexing'),
-    el('p', {}, 'The service at mcp.itfti.org discovers eligible published profiles from ATProto, even if their authors never connect an agent. Anyone can list and search its public index without signing in. It runs on Railway and stores the index without encryption, separate from source records in people’s accounts. This app still reads profiles directly from their PDS.'),
+    el('p', {}, 'The service at mcp.itfti.org discovers eligible published profiles from ATProto, even if their authors never connect an agent. Anyone can list and search its public index without signing in. It runs on Railway and stores the index without encryption, separate from source records in people’s accounts.'),
+    el('p', {}, 'The app uses the index to suggest tags and find profiles by area of impact. Opening an area page sends its tag to the index. Profile pages read their source records directly from their PDS.'),
     el('h2', {}, 'If you connect an agent'),
     el('p', {}, 'The optional profile MCP lets a connected agent read and prepare changes. Preparation sends proposed content to the service before you approve publication. An agent client can register before you sign in. See the ', link('https://github.com/zhiganov/impact-to-funding/blob/main/docs/hosted-profile-mcp.md', 'profile MCP setup guide'), '.'),
     el('p', {}, 'The server stores client registrations and, after sign-in, your account’s OAuth session and browser sign-in sessions. The confirmation browser uses its own session cookie. Requesting browser-confirmed publication stores the pending candidate before you confirm. Confirmation links expire after 10 minutes; expired actions can remain in storage until cleanup. These stores are encrypted at rest; the running service can use them.'),
@@ -597,6 +597,7 @@ function render() {
   else if (path === '/privacy') privacy(main);
   else if (projectRoute) void projectEditor(main, path, projectRoute, version);
   else if (path.startsWith('/project/')) void publicProject(main, api, path);
+  else if (path === '/area' || path.startsWith(AREA_PREFIX)) publicArea(main, api, path);
   else if (path.startsWith('/profile/')) {
     let did = '';
     try { did = decodeURIComponent(path.slice('/profile/'.length)); } catch { /* Show the invalid-address state. */ }

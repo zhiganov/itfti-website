@@ -94,6 +94,7 @@ export async function editProject(main, context, key) {
   }
 
   let fields = fieldsFromProject(loaded?.record);
+  const suggestions = api.listAreas().catch(() => []);
   let stagedTheory = null;
   let candidate = null;
   let pendingTheory = null;
@@ -438,7 +439,9 @@ export async function editProject(main, context, key) {
       main.append(...preview());
       return;
     }
-    form = projectForm(fields, { onInput: () => setDirty(true), onSubmit: review, changeRows, hasTheory: !!stagedTheory });
+    form = projectForm(fields, {
+      suggestions, onInput: () => setDirty(true), onSubmit: review, changeRows, hasTheory: !!stagedTheory,
+    });
     main.append(el('div', { className: 'editor-layout project-editor-layout' },
       el('aside', { className: 'editor-context' },
         el('h2', {}, loaded?.record.name || 'Your account'),

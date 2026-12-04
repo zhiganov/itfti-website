@@ -1,0 +1,73 @@
+import { mockProjectEditorRequests } from './project-editor-requests.js';
+import { owner, projectCollection, projectKey } from './project-requests.js';
+
+export const indexOrigin = 'https://mcp.itfti.org';
+export const repairArea = 'repair & reuse';
+export const suggestedArea = 'community gardening';
+export const profileSupport = 'https://example.org/repair/help';
+export const projectSupport = 'https://example.org/maple-desk/itf-manifest.json';
+export const areaPath = (area) => `/area/${encodeURIComponent(area)}`;
+export const profilePath = (did) => `/profile/${encodeURIComponent(did)}`;
+
+const profileCollection = 'org.itfti.profile';
+const profileRecord = {
+  $type: profileCollection,
+  summary: 'Neighbours share repair guides and learn to mend everyday things.',
+  areas: ['Repair & REUSE'],
+  supportProfile: profileSupport,
+  createdAt: '2026-12-04T10:00:00Z',
+};
+const suggestions = [
+  { area: repairArea, count: 3 },
+  { area: suggestedArea, count: 2 },
+  { area: 'public-interest technology', count: 1 },
+];
+
+export async function mockAreaRequests(page, {
+  siteOrigin,
+  searchProfiles,
+  suggestionsReady,
+  suggestionsStatus = 200,
+} = {}) {
+  const account = await mockProjectEditorRequests(page, { siteOrigin, existing: true });
+  const profile = account.store(profileCollection, 'self', profileRecord);
+  const project = account.getRecord(projectCollection, projectKey);
+  account.store(projectCollection, projectKey, {
+    ...project.value,
+    areas: ['Repair & REUSE', ...project.value.areas],
+  });
+
+  const indexedProfile = {
+    did: owner, handle: 'maple-desk.example', displayName: 'Maple Desk volunteers',
+    record: { ...profileRecord, areas: [repairArea] }, cid: profile.cid,
+  };
+  const searchRequests = [];
+  const suggestionRequests = [];
+  await page.route(`${indexOrigin}/api/**`, async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const headers = { 'access-control-allow-origin': siteOrigin };
+    if (request.method() === 'GET' && url.pathname === '/api/areas') {
+      suggestionRequests.push(url.search);
+      await suggestionsReady;
+      return route.fulfill({
+        status: suggestionsStatus, headers,
+        json: suggestionsStatus === 200 ? { areas: suggestions } : { error: 'Unavailable' },
+      });
+    }
+    if (request.method() === 'GET' && url.pathname === '/api/profiles') {
+      const query = { area: url.searchParams.get('area'), cursor: url.searchParams.get('cursor') };
+      searchRequests.push(query);
+      const result = searchProfiles
+        ? searchProfiles(query, indexedProfile)
+        : { profiles: query.area === repairArea ? [indexedProfile] : [], cursor: null };
+      return route.fulfill({
+        status: result ? 200 : 503, headers,
+        json: result ?? { error: 'Unavailable' },
+      });
+    }
+    account.unexpected.push(`${request.method()} ${url.origin}${url.pathname}`);
+    return route.abort();
+  });
+  return { ...account, indexedProfile, searchRequests, suggestionRequests };
+}

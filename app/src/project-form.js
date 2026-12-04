@@ -1,4 +1,6 @@
-import { el, field } from './dom.js';
+import { el, field, supportLinkField } from './dom.js';
+import { areasField } from './area-view.js';
+import { normaliseArea } from './profile.js';
 import { collectReports, reportEditor, reportFieldValues } from './report-fields.js';
 import { PROJECT, validateProjectRecord } from './projects.js';
 
@@ -10,7 +12,7 @@ export function fieldsFromProject(record = {}) {
     name: record.name || '',
     summary: record.summary || '',
     status: record.status || '',
-    areas: (record.areas || []).join('\n'),
+    areas: (record.areas || []).map((area) => area.replaceAll('\n', ' ')).join('\n'),
     contributors: (record.contributors || []).join('\n'),
     links: structuredClone(record.links || []),
     reports: structuredClone(record.reports || []).map(reportFieldValues),
@@ -48,7 +50,7 @@ export async function makeProjectRecord(fields, previous, resolveDid, now = new 
   };
   const optional = {
     summary: fields.summary.trim(), status: fields.status, supportProfile: fields.supportProfile.trim(),
-    areas: lines(fields.areas), contributors,
+    areas: [...new Set(fields.areas.split('\n').map(normaliseArea).filter(Boolean))], contributors,
     links: fields.links.map((entry) => ({ ...entry, label: entry.label.trim(), url: entry.url.trim() })),
     reports: fields.reports.map((entry) => Object.fromEntries(Object.entries(entry)
       .map(([name, value]) => [name, typeof value === 'string' ? value.trim() : value])
@@ -61,14 +63,14 @@ export async function makeProjectRecord(fields, previous, resolveDid, now = new 
   return validateProjectRecord(PROJECT, record);
 }
 
-export function projectForm(fields, { onInput, onSubmit, changeRows, hasTheory }) {
+export function projectForm(fields, { suggestions, onInput, onSubmit, changeRows, hasTheory }) {
   const options = statuses.includes(fields.status) ? statuses : [...statuses, fields.status];
   return el('form', { onInput, onSubmit },
     el('fieldset', {},
       el('legend', { className: 'sr-only' }, 'Project details'),
       field('Project name', 'name', fields.name, { required: true, maxlength: '1200', help: 'Up to 120 characters.' }),
       field('Summary', 'summary', fields.summary, { multiline: true, rows: '4', maxlength: '3000', help: 'Up to 300 characters.' }),
-      field('Areas of work', 'areas', fields.areas, { multiline: true, rows: '3', help: 'One per line, up to eight.' }),
+      areasField(fields.areas, suggestions),
       field('Project status', 'status', fields.status, { options, optionLabel: (value) => value || 'No status' }),
       field('Contributors', 'contributors', fields.contributors, {
         multiline: true, rows: '3', help: 'Only name people who agreed to be listed. Enter one handle or DID per line.',
@@ -96,7 +98,7 @@ export function projectForm(fields, { onInput, onSubmit, changeRows, hasTheory }
       ),
       el('section', { className: 'editor-section' },
         el('h2', {}, 'Support'),
-        field('Support-profile URL', 'supportProfile', fields.supportProfile, { type: 'url', maxlength: '2048' }),
+        supportLinkField('How people can support this project', fields.supportProfile),
       ),
       hasTheory && el('p', { className: 'hint' }, 'Your next theory of change will be included in the preview.'),
       el('button', { type: 'submit', className: 'button' }, 'Review before publishing'),
