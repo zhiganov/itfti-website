@@ -175,6 +175,7 @@ function loginView(main, message = '') {
     el('section', { className: 'explainer account-creation' },
       el('h2', { id: 'account-creation', tabindex: '-1' }, 'Need an account?'),
       el('p', {}, 'Create a Bluesky account to hold your identity and public impact record. You do not need to post or let ItFtI change your Bluesky profile.'),
+      el('p', {}, link('https://itfti.org/#atproto', 'Why ItFtI uses a Bluesky account')),
       el('ol', {},
         el('li', {}, 'Open Bluesky in a new tab, choose Create account and follow the steps.'),
         el('li', {}, 'Return here and enter your new handle, such as name.bsky.social.'),
