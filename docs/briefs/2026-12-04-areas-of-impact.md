@@ -12,10 +12,10 @@ Decided by Artem on 2026-12-04:
 - **"Areas of work" becomes "areas of impact"**, used as tags that find
   similar profiles and projects. Free text, normalised. The record field stays
   `areas`.
-- **The "support profile" link keeps its meaning, with a clearer label.** It
-  points at an `itf-manifest.json` file saying what support would help. It is
-  not renamed "impact profile", because the ItFtI profile itself is the impact
-  profile. The field stays `supportProfile`.
+- **The "support profile" link keeps its meaning, with plain labels.** It
+  points at a page or `itf-manifest.json` saying what help someone is looking
+  for. It is not renamed "impact profile", because the ItFtI profile itself is
+  the impact profile. The field stays `supportProfile`.
 
 ## Work
 
@@ -24,13 +24,19 @@ Decided by Artem on 2026-12-04:
      becomes "Areas of impact" (`main.js`, `project-form.js`, `views.js`,
      `project-view.js`, `draft.js`), and in the itfti.org home page's screenshot
      alt text (`src/pages/index.astro`).
-   - The support link: in forms, "What would help (link to your support file)"
-     with the hint "A public itf-manifest.json saying what support would help.
-     ItF can write one." On public pages, the link reads "What support would
-     help" on both profiles and projects (it now says "Read my support profile"
-     and "Read the support profile"). Draft and validation errors say
-     "Support file". Pick shorter wording if it reads better, but keep the
-     meaning and use it consistently.
+   - The support link. Use how people actually ask for help, not file or
+     "needs" jargon:
+     - profile form label: "How people can support your work"; project form:
+       "How people can support this project";
+     - hint under both: "A link to where you say what help you're looking
+       for: funding, people, equipment or advice. ItF can write this page for
+       you.";
+     - public link: "How to support my work" on profiles, "How to support this
+       project" on projects (they now say "Read my support profile" and "Read
+       the support profile");
+     - errors: "The support link must start with https://" and similar, never
+       "support profile", "support file" or "support needs".
+     Use this wording as written.
 2. **Normalise on save.** Copy the server's `normaliseArea` rule exactly
    (NFC, trim, collapse spaces, `toLowerCase()`, drop empty, de-duplicate,
    reject over 80 graphemes, up to 8) into one app module, used by the profile
