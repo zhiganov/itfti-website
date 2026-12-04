@@ -530,6 +530,8 @@ test('policy links and distributed app licence are available without signing in'
   await expect(page.getByRole('heading', { level: 1, name: 'Privacy & publication', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Public indexing', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'If you connect an agent', exact: true })).toBeVisible();
+  const externalSignIn = page.getByRole('heading', { level: 2, name: 'If you sign in to another service through ItFtI', exact: true });
+  await expect(externalSignIn).toBeVisible();
   await expect(page.getByText('Your impact record is public. Your sign-in stays in this browser.', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'profile MCP setup guide', exact: true }))
     .toHaveAttribute('href', 'https://github.com/zhiganov/impact-to-funding/blob/main/docs/hosted-profile-mcp.md');
@@ -548,6 +550,7 @@ test('policy links and distributed app licence are available without signing in'
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 720 }]) {
     await page.setViewportSize(viewport);
     await page.evaluate(() => document.fonts.ready);
+    await externalSignIn.scrollIntoViewIfNeeded();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.getByRole('heading', { name: 'Claims, corrections and takedowns', exact: true }).scrollIntoViewIfNeeded();
     await expect(page.getByRole('link', { name: 'hello@citizeninfra.org', exact: true })).toBeVisible();
