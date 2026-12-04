@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mockProjectRequests, owner, projectKey, projectUrl, earlierKeys, movedKey, recentKey, theoryCollection } from '../fixtures/project-requests.js';
+import { mockProjectRequests, owner, projectKey, projectUrl, earlierKeys, inferredTheoryKey, movedKey, recentKey, theoryCollection } from '../fixtures/project-requests.js';
 
 const mermaidModule = /\/(?:\.vite\/deps\/mermaid\.js|assets\/mermaid\.core-[^/]+\.js)(?:\?|$)/;
 const claims = (page) => page.getByRole('list', { name: 'Theory of change in words' });
@@ -107,6 +107,31 @@ test('the current theory opens at its own address with its date', async ({ page 
   await expect(date).toBeVisible();
   await expect(date).toHaveAttribute('datetime', '2026-12-04T10:00:00Z');
   await expect(date).toContainText('2026');
+});
+
+test('unclaimed pages show the holder’s matching theories and keep the notice on earlier versions', async ({ page }) => {
+  await mockProjectRequests(page, { project: { unclaimed: true } });
+  await page.goto(projectUrl);
+  await expect(page.getByRole('heading', { name: 'Outside reading by Fictional account', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Unlisted reading', exact: true })).toBeVisible();
+  const disclosure = page.getByRole('complementary', { name: 'Unclaimed project', exact: true });
+  await expect(disclosure).toContainText("Maple Desk hasn't claimed it and didn't write the theory of change below.");
+  await expect(page.getByRole('heading', { name: 'Readings', exact: true })).toHaveCount(0);
+  const versions = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Earlier versions', exact: true }) });
+  await expect(versions.getByRole('link')).toHaveText([/How Maple Desk helps residents/, /November theory/, /October theory/]);
+  await versions.getByRole('link', { name: /November theory/ }).click();
+  await expect(page).toHaveURL(`${projectUrl}/toc/${earlierKeys[0]}`);
+  await expect(disclosure).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'November theory', exact: true })).toBeVisible();
+  await expect(page.locator('main time')).toHaveAttribute('datetime', '2026-11-19T12:00:00Z');
+});
+
+test('an ordinary project does not expose the holder’s inferred theory at its own address', async ({ page }) => {
+  await mockProjectRequests(page);
+  await page.goto(`${projectUrl}/toc/${inferredTheoryKey}`);
+  await expect(page.getByText('No stated theory of change at this address.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Unlisted reading', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('complementary', { name: 'Unclaimed project', exact: true })).toHaveCount(0);
 });
 
 test('suppressed project owners are hidden before fetching their project', async ({ page }) => {

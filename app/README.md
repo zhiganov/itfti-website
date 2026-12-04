@@ -46,16 +46,19 @@ Those fictional checks are separate from the real-account evidence in #22.
 - `/projects/edit/<rkey>`: edit, preview and publish a project; import and manage its theory versions.
 - `/profile/<encoded DID>`: anonymous public page, keyed by stable DID.
 - `/area/<tag>`: public profiles that use a particular area of impact.
-- `/project/<handle or DID>/<rkey>`: anonymous page for a project in its owner's account.
-- `/project/<handle or DID>/<rkey>/toc/<rkey>`: a specific stated theory of change for the project.
+- `/project/<handle or DID>/<rkey>`: anonymous page for a project in the account that holds it.
+- `/project/<handle or DID>/<rkey>/toc/<rkey>`: a specific theory of change for the project.
 - `/oauth/callback`: the SDK's authorization callback.
 - `/privacy`: storage, public disclosure, third parties and takedown contact.
 - `/client-metadata.json`: generated OAuth metadata for the exact build origin.
 - `/lexicons/org.itfti.profile.json`: proposed profile schema for inspection.
 
-The project and theory-of-change lexicons, their two referenced lexicons,
+The theory-of-change lexicon, the two shared lexicons,
 `src/toc-mermaid.mjs` and the Maple Desk diagram fixture are copied from
 [ItF commit `c8cee8f`](https://github.com/zhiganov/impact-to-funding/commit/c8cee8f31a8bab34ba2195ed7c3aed5df654a097).
+The [project lexicon](https://github.com/zhiganov/impact-to-funding/blob/1c88db3202f09527b9d409387dd56bd79c4066e5/tools/itfti-records/lexicons/org/itfti/project.json)
+and [Alder Tool Library draft](https://github.com/zhiganov/impact-to-funding/blob/1c88db3202f09527b9d409387dd56bd79c4066e5/tools/itfti-records/examples/alder-tool-library-draft.json)
+are copied from ItF commit `1c88db3`.
 The [Maple Desk project draft](https://github.com/zhiganov/impact-to-funding/blob/61f503a048d2176f0fdc1cbfa07357f4eee37557/tools/itfti-records/examples/maple-desk-draft.json)
 test fixture is copied unchanged from ItF commit `61f503a`.
 
@@ -106,10 +109,16 @@ The wrapper accepts no account identifiers, record-managed timestamps, credentia
 See the [fictional JSON example](public/examples/profile-draft-fictional.json). It is also available at `/examples/profile-draft-fictional.json` on the running app.
 
 The project editor accepts `itf.project-draft/0.1-local` by paste or file. A
-draft can fill project fields, supply a stated theory of change, or do both.
+draft can fill project fields, supply a theory of change, or do both.
 If it supplies a `projectUri`, that project must belong to the signed-in
 account. Import stays in the tab until the person reviews and publishes it.
 Each theory is a new record, so earlier versions stay available until removed.
+
+Use **I don't run this project** or import `project.unclaimed: true` to mark a
+page as unclaimed. The page names the account that made it and links to that
+account on Bluesky for claim or removal requests. A draft can supply an inferred
+theory for an unclaimed project held by the signed-in account. Ordinary project
+pages take stated theories only.
 
 ## Optional hosted profile MCP
 

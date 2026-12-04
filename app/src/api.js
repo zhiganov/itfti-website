@@ -4,7 +4,7 @@ import { isValidNsid, isValidTid } from '@atproto/syntax';
 import { APPVIEW, COLLECTION, RECORD_KEY } from './config.js';
 import { httpsUrl, normaliseArea, validDid, recordUri, validateRecord } from './profile.js';
 import { boundedFetch } from './transport.js';
-import { InvalidProjectRecord, PROJECT, THEORY, recordRef, validRkey, validateProjectRecord } from './projects.js';
+import { allowsTheoryView, InvalidProjectRecord, PROJECT, THEORY, recordRef, validRkey, validateProjectRecord } from './projects.js';
 
 export class ProfileError extends Error {
   constructor(message, { mustReload = false } = {}) {
@@ -259,9 +259,21 @@ export function createApi(fetcher = boundedFetch) {
       validateProjectRecord(collection, record);
       if (!creating && !record.updatedAt) throw new InvalidProjectRecord('An edit needs an updatedAt timestamp.');
       if (collection === THEORY) {
-        if (record.view !== 'stated') throw new InvalidProjectRecord('Only stated theories can be published here.');
-        if (recordRef(record.project.uri, PROJECT)?.actor !== repo) {
+        const ref = recordRef(record.project.uri, PROJECT);
+        if (ref?.actor !== repo) {
           throw new InvalidProjectRecord('A theory must point to a project in your account.');
+        }
+        let project;
+        if (record.view === 'inferred') {
+          const source = await readProjectRecord(repo, PROJECT, ref.key);
+          if (source?.cid !== record.project.cid) {
+            throw new ProjectWriteError('The project changed in your account. Reload it before publishing a theory.', { mustReload: true });
+          }
+          project = validateProjectRecord(PROJECT, source.record);
+          if (project.movedTo) throw new InvalidProjectRecord('This project moved. Publish theories from the account that holds its new record.');
+        }
+        if (!allowsTheoryView(record.view, project)) {
+          throw new InvalidProjectRecord('Only stated theories can be published here unless the project is unclaimed.');
         }
       }
     }

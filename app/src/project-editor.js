@@ -3,8 +3,8 @@ import { el, field, link, notice } from './dom.js';
 import { DRAFT_MAX_BYTES } from './draft.js';
 import { recordsEqual } from './profile.js';
 import { parseProjectDraft } from './project-draft.js';
-import { PROJECT, THEORY, projectPath, recordRef, validateProjectRecord } from './projects.js';
-import { contributorSection, projectDetails, statedTheories, theorySection } from './project-view.js';
+import { allowsTheoryView, PROJECT, THEORY, projectPath, recordRef, validateProjectRecord } from './projects.js';
+import { contributorSection, projectDetails, projectPageHolder, projectTheories, theorySection, unclaimedNotice } from './project-view.js';
 import { collectProjectFields, fieldsFromProject, makeProjectRecord, projectForm } from './project-form.js';
 
 export const PROJECTS_PATH = '/projects/edit';
@@ -42,8 +42,7 @@ async function loadProject(api, did, key) {
   const record = validateProjectRecord(PROJECT, entry.record);
   if (record.movedTo) throw new Error('This project moved. Edit it from the account that holds its new record.');
   const uri = `at://${did}/${PROJECT}/${key}`;
-  const versions = statedTheories(await api.listTheories(did), uri);
-  return { ...entry, record, uri, versions };
+  return { ...entry, record, uri, theories: await api.listTheories(did) };
 }
 
 function projectChanged(previous, candidate) {
@@ -75,6 +74,14 @@ function theoryRecord(draft, { uri, cid }) {
   return validateProjectRecord(THEORY, {
     ...draft, $type: THEORY, project: { uri, cid }, createdAt: new Date().toISOString(),
   });
+}
+
+function checkTheoryForProject(theory, project) {
+  if (theory && !allowsTheoryView(theory.view, project)) {
+    throw new Error(theory.view === 'inferred'
+      ? 'Use a stated theory of change on your project page. This draft contains an inferred reading.'
+      : 'This draft uses an unsupported theory of change view.');
+  }
 }
 
 export async function editProject(main, context, key) {
@@ -113,6 +120,10 @@ export async function editProject(main, context, key) {
 
   function collect() {
     if (form) fields = collectProjectFields(form, fields);
+  }
+
+  function versionsFor(project = loaded?.record) {
+    return loaded ? projectTheories(loaded.theories, loaded.uri, project) : [];
   }
 
   function setStatus(text = '', error = false) {
@@ -165,9 +176,8 @@ export async function editProject(main, context, key) {
       if (file && text.trim()) throw new Error('Paste a draft or choose a file. Use one at a time.');
       if (file?.size > DRAFT_MAX_BYTES) throw new Error(`The draft exceeds ${DRAFT_MAX_BYTES.toLocaleString('en')} bytes.`);
       const draft = parseProjectDraft(file ? await file.text() : text);
-      if (draft.theoryOfChange && draft.theoryOfChange.view !== 'stated') {
-        throw new Error('Use a stated theory of change on your project page. This draft contains an inferred reading.');
-      }
+      let target = loaded;
+      let targetKey = key;
       if (draft.projectUri) {
         const ref = recordRef(draft.projectUri, PROJECT);
         let owner;
@@ -175,16 +185,23 @@ export async function editProject(main, context, key) {
         if (owner !== did) throw new Error('The draft must point to a project in your signed-in account.');
         if (key && key !== ref.key) throw new Error('This draft is for a different project. Open that project to import it.');
         if (!key) {
-          const existing = await loadProject(api, did, ref.key);
-          if (!ownsRoute()) return;
-          loaded = existing;
-          key = ref.key;
-          fields = fieldsFromProject(existing.record);
-          stagedTheory = null;
-          replaceEditorKey(key);
+          target = await loadProject(api, did, ref.key);
+          targetKey = ref.key;
         }
       }
       if (!ownsRoute()) return;
+      const openingProject = target !== loaded;
+      const targetFields = openingProject ? fieldsFromProject(target.record) : fields;
+      checkTheoryForProject(draft.theoryOfChange, {
+        unclaimed: draft.project?.unclaimed ?? targetFields.unclaimed,
+      });
+      if (openingProject) {
+        loaded = target;
+        key = targetKey;
+        fields = targetFields;
+        stagedTheory = null;
+        replaceEditorKey(key);
+      }
       if (draft.project) {
         const incoming = fieldsFromProject(draft.project);
         for (const name of Object.keys(draft.project)) fields[name] = incoming[name];
@@ -203,14 +220,18 @@ export async function editProject(main, context, key) {
     event.preventDefault();
     collect();
     await run('Checking the project…', async () => {
+      checkTheoryForProject(stagedTheory, fields);
       const unchanged = loaded && recordsEqual(fields, fieldsFromProject(loaded.record));
       const project = unchanged ? loaded.record : await makeProjectRecord(fields, loaded?.record, api.resolveDid);
       if (!ownsRoute()) return;
       const writeProject = projectChanged(loaded?.record, project);
       if (!writeProject && !stagedTheory) throw new Error('Make a change or import a theory before publishing.');
-      const contributors = project.contributors?.length ? await contributorSection(api, project.contributors) : null;
+      const [contributors, holder] = await Promise.all([
+        project.contributors?.length ? contributorSection(api, project.contributors, project.unclaimed) : null,
+        project.unclaimed && projectPageHolder(api, did),
+      ]);
       if (!ownsRoute()) return;
-      candidate = { project, writeProject, theory: stagedTheory, contributors };
+      candidate = { project, writeProject, theory: stagedTheory, contributors, holder };
       removal = null;
       setDirty(true);
       setStatus();
@@ -243,6 +264,7 @@ export async function editProject(main, context, key) {
       const confirmed = await api.readTheory(did, theoryKey).catch(() => undefined);
       if (confirmed && recordsEqual(confirmed.record, record)) result = confirmed;
       else {
+        if (error.mustReload && !error.uncertain) throw error;
         const projectState = candidate?.writeProject
           ? (confirmed === null ? 'The project was published without its theory.' : 'The project was published. The theory write could not be confirmed.')
           : 'The new theory could not be confirmed.';
@@ -253,7 +275,7 @@ export async function editProject(main, context, key) {
       }
     }
     if (!ownsRoute()) return;
-    loaded.versions = statedTheories([...loaded.versions, { key: theoryKey, record, cid: result.cid }], loaded.uri);
+    loaded.theories.push({ key: theoryKey, record, cid: result.cid });
     pendingTheory = null;
     stagedTheory = null;
   }
@@ -267,7 +289,7 @@ export async function editProject(main, context, key) {
           ? await api.updateProject(signedIn, key, candidate.project, loaded.cid)
           : await api.createProject(signedIn, candidate.project, projectKey);
         if (!ownsRoute()) return;
-        loaded = { ...saved, record: candidate.project, versions: loaded?.versions || [] };
+        loaded = { ...saved, record: candidate.project, theories: loaded?.theories || [] };
         if (!key) {
           key = projectKey;
           replaceEditorKey(key);
@@ -301,7 +323,7 @@ export async function editProject(main, context, key) {
     return run('Deleting the selected version…', async () => {
       await api.deleteTheory(signedIn, entry.key, entry.cid);
       if (!ownsRoute()) return;
-      loaded.versions = loaded.versions.filter(({ key }) => key !== entry.key);
+      loaded.theories = loaded.theories.filter(({ key }) => key !== entry.key);
       removal = null;
       setStatus('Theory version deleted.');
     });
@@ -329,7 +351,7 @@ export async function editProject(main, context, key) {
     return run('Deleting the confirmed records…', async () => {
       await api.deleteProject(signedIn, key, loaded.cid);
       if (!ownsRoute()) return;
-      remainingDeletions = includeVersions ? loaded.versions : [];
+      remainingDeletions = includeVersions ? versionsFor() : [];
       removed = true;
       removal = null;
       setDirty(false);
@@ -353,8 +375,11 @@ export async function editProject(main, context, key) {
   }
 
   function versionList() {
-    return el('section', { className: 'editor-section' }, el('h2', {}, 'Theory of change versions'),
-      loaded.versions.length ? el('ul', { className: 'plain-links project-versions' }, loaded.versions.map((entry) =>
+    const unclaimed = loaded.record.unclaimed === true;
+    const versions = versionsFor();
+    return el('section', { className: 'editor-section' },
+      el('h2', {}, unclaimed ? 'Outside reading versions' : 'Theory of change versions'),
+      versions.length ? el('ul', { className: 'plain-links project-versions' }, versions.map((entry) =>
         el('li', {},
           link(projectPath(did, key, entry.key), entry.record.title),
           el('time', { datetime: entry.record.createdAt, className: 'hint' },
@@ -363,24 +388,28 @@ export async function editProject(main, context, key) {
             el('p', {}, 'Delete this version from your account?'),
             actions(button('Delete this version', () => removeVersion(entry)), button('Keep this version', () => changeRemoval(null), true)))
             : el('button', { className: 'text-button', onClick: () => changeRemoval(entry) }, 'Remove version'))))
-        : el('p', {}, 'No stated theory of change has been published.'));
+        : el('p', {}, unclaimed ? 'No outside reading has been published.' : 'No stated theory of change has been published.'));
   }
 
   function removalSection() {
     const checkbox = el('input', { type: 'checkbox' });
+    const kind = loaded.record.unclaimed === true ? 'outside readings' : 'stated theories';
+    const versions = versionsFor();
     return el('section', { className: 'unpublish-section' }, el('h2', {}, 'Remove this project'),
       removal !== 'project' ? el('button', { className: 'text-button', onClick: () => changeRemoval('project') }, 'Remove project') : [
         el('p', {}, `Delete “${loaded.record.name}” from your account. Readings in other people’s accounts stay theirs.`),
-        loaded.versions.length > 0 ? [
-          el('label', { className: 'checkbox-label' }, checkbox, 'Also delete the stated theories for this project'),
-          el('ul', { className: 'plain-links' }, loaded.versions.map(({ record }) => el('li', {}, record.title))),
-        ] : el('p', {}, 'There are no stated theory versions to delete.'),
+        versions.length > 0 ? [
+          el('label', { className: 'checkbox-label' }, checkbox, `Also delete the ${kind} for this project`),
+          el('ul', { className: 'plain-links' }, versions.map(({ record }) => el('li', {}, record.title))),
+        ] : el('p', {}, loaded.record.unclaimed ? 'There are no outside readings to delete.' : 'There are no stated theory versions to delete.'),
         actions(button('Delete this project', () => removeProject(checkbox.checked)),
           button('Keep this project', () => changeRemoval(null), true)),
       ]);
   }
 
   function preview() {
+    const { project, holder, contributors } = candidate;
+    const theory = candidate.theory || versionsFor(project)[0]?.record;
     const backToEditing = () => {
       candidate = null;
       draw();
@@ -395,8 +424,9 @@ export async function editProject(main, context, key) {
       el('div', { className: 'review-note project-preview-intro' },
         el('p', {}, 'This is a preview. Publishing will save the approved content as public records in your account.'),
         el('button', { className: 'text-button', onClick: backToEditing }, 'Back to editing')),
-      el('article', { className: 'project-preview' }, el('h2', { className: 'preview-project-name' }, candidate.project.name),
-        projectDetails(candidate.project), candidate.contributors, theorySection(candidate.theory || loaded?.versions[0]?.record)),
+      el('article', { className: 'project-preview' }, el('h2', { className: 'preview-project-name' }, project.name),
+        holder && unclaimedNotice(project, holder, !!theory),
+        projectDetails(project), contributors, theorySection(theory, holder)),
       el('section', { className: 'publication-confirmation' }, el('h2', {}, 'Ready to make this public?'),
         el('p', {}, 'Other services may keep copies of public records.'),
         el('label', { className: 'checkbox-label' }, approve, 'I approve this content for anyone to read.'),
