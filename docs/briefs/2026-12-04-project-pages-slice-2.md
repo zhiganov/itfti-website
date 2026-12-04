@@ -100,3 +100,27 @@ straight from the owner's PDS. No sign-in, no writing, no OAuth scope change.
 
 Writing projects (slice 4), contributor confirmation (slice 5), the index and
 MCP (slice 6).
+
+## Review fixes (2026-12-04, for PR #76)
+
+Push these to the same branch, `feat/read-only-project-pages`.
+
+1. **An edited reading shows as withdrawn.** `readingView` calls
+   `readTheory(did, key, reference.cid)`. When the author edits a reading, its
+   CID changes, and `getRecord` with the old CID answers `RecordNotFound`. The
+   page then says "withdrawn by its author", which is false. Fix:
+   - read the reading without a CID;
+   - missing: "A reading by @handle (withdrawn by its author)", as now;
+   - CID equals the strong reference's CID: show it, as now;
+   - CID differs: show "A reading by @handle (changed by its author since the
+     project listed it)" and no content. The owner chose one version; a later
+     edit must not appear on their page unasked. To check the CID, have
+     `readProjectRecord` return it alongside the record.
+   - Add a browser test for the changed case.
+2. **The theory-of-change route mislabels the current version.** Opening
+   `/project/<actor>/<rkey>/toc/<key>` for the latest version shows the heading
+   "Earlier theory of change". Use "Theory of change" and show the record's
+   date under the title, for any version.
+
+Then rerun `cd app && npm test && npm run build` and the browser suite, and
+list the fixes in a PR comment.
