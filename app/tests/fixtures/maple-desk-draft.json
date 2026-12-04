@@ -1,0 +1,77 @@
+{
+  "format": "itf.project-draft/0.1-local",
+  "project": {
+    "name": "Maple Desk",
+    "summary": "A fictional project where residents help each other understand council forms.",
+    "areas": ["access to services", "plain-language guides"],
+    "links": [
+      {"label": "Project website", "url": "https://example.org/maple-desk"}
+    ],
+    "status": "active"
+  },
+  "theoryOfChange": {
+    "view": "stated",
+    "title": "How Maple Desk helps residents",
+    "period": "January to June 2026",
+    "nodes": [
+      {"id": "workshops", "kind": "activity", "label": "Weekly drop-in workshops"},
+      {"id": "guide", "kind": "activity", "label": "Plain-language application guide"},
+      {"id": "help", "kind": "output", "label": "Residents get help with council forms"},
+      {"id": "same-process", "kind": "condition", "label": "Council keeps the same application process"},
+      {"id": "independent-applications", "kind": "outcome", "label": "Residents complete applications on their own"},
+      {"id": "deadlines", "kind": "outcome", "label": "Fewer missed deadlines"},
+      {"id": "entitled-support", "kind": "impact", "label": "Residents get the support they are entitled to"}
+    ],
+    "links": [
+      {
+        "from": "workshops",
+        "to": "help",
+        "support": "supported",
+        "mechanism": "people bring forms and get help on the spot",
+        "assumptions": ["people can reach the workshops", "volunteers know the forms"],
+        "evidence": [
+          {"title": "Fictional attendance log, January to June", "url": "https://example.org/maple-desk/attendance"},
+          {"title": "Fictional workshop notes", "url": "https://example.org/maple-desk/workshop-notes"}
+        ]
+      },
+      {
+        "from": "guide",
+        "to": "help",
+        "support": "partly-supported",
+        "mechanism": "the guide explains the steps using an example form, but its usefulness has only been reported by some readers"
+      },
+      {
+        "from": "help",
+        "to": "independent-applications",
+        "support": "insufficient",
+        "mechanism": "Workshop help may build confidence, but later independent applications have not been followed up."
+      },
+      {
+        "from": "help",
+        "to": "deadlines",
+        "support": "conflicting",
+        "mechanism": "One fictional diary reports fewer missed deadlines; another reports no change."
+      },
+      {
+        "from": "same-process",
+        "to": "independent-applications",
+        "support": "not-assessed",
+        "relation": "condition",
+        "mechanism": "The pathway assumes the application steps stay the same; this has not been checked."
+      },
+      {
+        "from": "independent-applications",
+        "to": "entitled-support",
+        "support": "not-assessed",
+        "mechanism": "Independent applications might improve access to support; entitlement decisions have not been tracked."
+      },
+      {
+        "from": "deadlines",
+        "to": "entitled-support",
+        "support": "not-assessed",
+        "mechanism": "Meeting deadlines might help residents receive support, but this link has not been assessed."
+      }
+    ],
+    "uncertainty": "We do not know whether workshop participants later apply on their own."
+  }
+}

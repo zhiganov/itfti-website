@@ -39,7 +39,7 @@ function theoryContent(record) {
   ];
 }
 
-function projectDetails(record) {
+export function projectDetails(record) {
   return [
     record.status && el('p', { className: 'hint' }, 'Status: ', record.status),
     record.summary && el('p', { className: 'work-summary' }, linkedText(record.summary)),
@@ -58,28 +58,38 @@ function accountLabel(api, did) {
   return api.readIdentity(did).then(identity => identity.handle === did ? did : `@${identity.handle}`, () => did);
 }
 
-async function showContributors(slot, api, contributors) {
+export async function contributorSection(api, contributors) {
   const names = await Promise.all([...new Set(contributors)].map(async did => {
     if (suppressedDids.has(did)) return null;
     return el('li', {}, validDid(did) ? link(profilePath(did), await accountLabel(api, did)) : did);
   }));
-  if (slot.isConnected && names.some(Boolean)) slot.replaceChildren(
-    section('Contributors', el('p', { className: 'hint' }, 'Named by the project'),
-      el('ul', { className: 'plain-links' }, names)));
+  return names.some(Boolean) ? section('Contributors', el('p', { className: 'hint' }, 'Named by the project'),
+    el('ul', { className: 'plain-links' }, names)) : null;
+}
+
+async function showContributors(slot, api, contributors) {
+  const view = await contributorSection(api, contributors);
+  if (slot.isConnected && view) slot.replaceChildren(view);
+}
+
+export function statedTheories(theories, projectUri) {
+  // A project edit changes its CID, but it is still the same project.
+  return theories.filter(({ record }) => record.view === 'stated' && record.project.uri === projectUri)
+    .sort((left, right) => Date.parse(right.record.createdAt) - Date.parse(left.record.createdAt) ||
+      right.key.localeCompare(left.key));
+}
+
+export function theorySection(record) {
+  return section('Theory of change', record ? [el('h3', {}, record.title), theoryContent(record)]
+    : el('p', {}, 'No stated theory of change has been published.'));
 }
 
 async function showTheory(slot, api, did, key, projectUri) {
   try {
     const all = await api.listTheories(did);
     if (!slot.isConnected) return;
-    // A project edit changes its CID, but it is still the same project.
-    const [current, ...earlier] = all.filter(({ record }) => record.view === 'stated' && record.project.uri === projectUri)
-      .sort((left, right) => Date.parse(right.record.createdAt) - Date.parse(left.record.createdAt) ||
-        right.key.localeCompare(left.key));
-    slot.replaceChildren(section('Theory of change', current ? [
-      el('h3', {}, current.record.title),
-      theoryContent(current.record),
-    ] : el('p', {}, 'No stated theory of change has been published.')),
+    const [current, ...earlier] = statedTheories(all, projectUri);
+    slot.replaceChildren(theorySection(current?.record),
     earlier.length > 0 && section('Earlier versions', el('ul', { className: 'plain-links' },
       earlier.map(({ key: earlierKey, record }) => el('li', {},
         link(projectPath(did, key, earlierKey), [
