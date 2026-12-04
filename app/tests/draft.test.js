@@ -54,5 +54,5 @@ test('draft size is bounded before record validation', () => {
 
 test('imported values use the existing record validation', () => {
   const changes = parseProfileDraft(JSON.stringify({ format: DRAFT_FORMAT, changes: { supportProfile: 'javascript:alert(1)' } }));
-  assert.throws(() => makeRecord(applyProfileDraft(fields(), changes)), /HTTPS/);
+  assert.throws(() => makeRecord(applyProfileDraft(fields(), changes)), { message: 'The support link must start with https://' });
 });

@@ -28,6 +28,7 @@ async function fixture(page, { published = true, signedIn = true, failSave = fal
       description: description || 'Fictional person used only for interface tests.',
     };
     else if (url.includes('resolveHandle')) data = { did: DID };
+    else if (url === 'https://mcp.itfti.org/api/areas') data = { areas: [] };
     else if (url.includes('listRecords')) data = { records: [] };
     else if (url.includes('getRecord')) {
       if (failRead) { data = { error: 'InternalError' }; status = 500; }
@@ -219,9 +220,9 @@ test('reports preserve contract metadata, unsafe links are rejected, and sign-ou
   await page.getByRole('button', { name: 'Review before publishing' }).click();
   await expect(page.getByText('AI-assisted · current · revision v1')).toBeVisible();
   await page.getByRole('button', { name: 'Back to editing' }).click();
-  await page.getByLabel('Support-profile URL (optional)').fill('http://example.org/private');
+  await page.getByLabel('How people can support your work').fill('http://example.org/private');
   await page.getByRole('button', { name: 'Review before publishing' }).click();
-  await expect(page.getByRole('alert')).toContainText('HTTPS');
+  await expect(page.getByRole('alert')).toContainText('The support link must start with https://');
   page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Continue with Bluesky / ATProto' })).toBeVisible();
@@ -265,12 +266,13 @@ test('JSON import preserves source fields and publishes only after review and ap
   await expect(page.getByRole('status')).toContainText('Draft imported into this tab');
   await expect(page.getByRole('status')).toBeFocused();
   await expect(page.getByLabel('What are you working on?')).toHaveValue(importedSummary);
-  await expect(page.getByLabel('Areas of work (optional)')).toHaveValue('Imported area');
-  await expect(page.getByLabel('Support-profile URL (optional)')).toHaveValue('');
+  await expect(page.getByLabel('Areas of impact', { exact: true })).toHaveValue('Imported area');
+  await expect(page.getByLabel('How people can support your work')).toHaveValue('');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(state.writes()).toBe(0);
   await page.getByRole('button', { name: 'Review before publishing' }).press('Enter');
   await expect(page.getByText(importedSummary, { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'imported area', exact: true })).toHaveAttribute('href', '/area/imported%20area');
   await expect(page.getByText('Imported fictional report', { exact: true })).toBeVisible();
   await page.getByLabel('I approve this impact content for anyone to read.').focus();
   await page.keyboard.press('Space');
@@ -278,6 +280,7 @@ test('JSON import preserves source fields and publishes only after review and ap
   await expect(page.getByRole('status')).toContainText('Published and read back');
   expect(state.record().createdAt).toBe(initial.createdAt);
   expect(state.record().futureField).toBe('preserve this compatible field');
+  expect(state.record().areas).toEqual(['imported area']);
   expect(state.record().reports[0].id).toBe('imported');
   expect(state.writes()).toBe(1);
   const example = await page.request.get('/examples/profile-draft-fictional.json');
@@ -305,7 +308,7 @@ test('invalid imports keep the editor unchanged and unsafe URLs fail normal revi
   await page.getByLabel('Agent-prepared JSON draft (optional)').setInputFiles(draftFile({ supportProfile: 'http://example.org/insecure' }));
   await page.getByRole('button', { name: 'Import draft', exact: true }).click();
   await page.getByRole('button', { name: 'Review before publishing' }).click();
-  await expect(page.getByRole('alert')).toContainText('HTTPS');
+  await expect(page.getByRole('alert')).toContainText('The support link must start with https://');
   expect(state.writes()).toBe(0);
   expect(state.errors).toEqual([]);
 });
@@ -357,7 +360,7 @@ test('review cannot collect disabled fields while a partial import is in flight'
   await page.locator('.editor-body form').last().evaluate((form) => form.requestSubmit());
   await expect(page.getByRole('status')).toContainText('Draft imported into this tab');
   await expect(page.getByLabel('What are you working on?')).toHaveValue('Only the summary changes.');
-  await expect(page.getByLabel('Areas of work (optional)')).toHaveValue(initial.areas.join('\n'));
+  await expect(page.getByLabel('Areas of impact', { exact: true })).toHaveValue(initial.areas.join('\n'));
   await expect(page.getByLabel('Report title (optional)')).toHaveValue(initial.reports[0].title);
   await expect(page.getByLabel('Report ID', { exact: true })).toHaveValue(initial.reports[0].id);
   await expect(page.getByLabel('Revision', { exact: true })).toHaveValue(initial.reports[0].revision);
@@ -418,7 +421,15 @@ test('account creation offers an official provider handoff and preserves the ret
     await page.goto('/edit#account-creation');
     await expect(heading).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    if (directory) await page.screenshot({ path: `${directory}/account-creation-${name}.png`, fullPage: true });
+    if (directory) {
+      // Let the anchor scroll settle, then capture the full page from the top.
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        window.scrollTo(0, 0);
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
+      await page.screenshot({ path: `${directory}/account-creation-${name}.png`, fullPage: true });
+    }
   }
   const handle = page.getByLabel('Bluesky handle or ATProto DID');
   await handle.fill('new-builder.example.org');

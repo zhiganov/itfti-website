@@ -26,7 +26,7 @@ for (const [width, direction] of [[390, 'TD'], [1280, 'LR']]) {
       await expect(page.getByText('Named by the project', { exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: '@mira.example' })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Project website', exact: true })).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Read the support profile' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'How to support this project' })).toBeVisible();
       await expect(claims(page).getByRole('listitem')).toHaveCount(7);
       await expect(stated.getByText(/judgements with reasons, not measurements/)).toBeVisible();
       await expect(stated.getByText(/We do not know whether workshop participants/)).toBeVisible();

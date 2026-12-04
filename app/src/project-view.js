@@ -5,6 +5,7 @@ import { suppressedDids } from './moderation.js';
 import { InvalidProjectRecord, PROJECT, THEORY, projectPath, recordRef, validRkey, validateProjectRecord } from './projects.js';
 import { tocToText } from './toc-mermaid.mjs';
 import { theoryDiagram } from './theory-diagram.js';
+import { areaTags } from './area-view.js';
 
 const dates = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeZone: 'UTC' });
 
@@ -43,14 +44,13 @@ export function projectDetails(record) {
   return [
     record.status && el('p', { className: 'hint' }, 'Status: ', record.status),
     record.summary && el('p', { className: 'work-summary' }, linkedText(record.summary)),
-    record.areas?.length > 0 && el('ul', { className: 'areas', 'aria-label': 'Areas of work' },
-      record.areas.map(area => el('li', {}, area))),
+    areaTags(record.areas),
     record.links?.length > 0 && section('Project links', el('ul', { className: 'plain-links' },
       record.links.map(entry => el('li', {}, link(httpsUrl(entry.url), entry.label))))),
     record.reports?.length > 0 && section('Reports & learning',
       el('p', { className: 'hint reports-note' }, 'Report bases are declared by the author; see each report for its review.'),
       el('ul', { className: 'reports' }, record.reports.map(reportView))),
-    record.supportProfile && section('Support', link(httpsUrl(record.supportProfile), 'Read the support profile')),
+    record.supportProfile && section('Support', link(httpsUrl(record.supportProfile), 'How to support this project')),
   ];
 }
 
