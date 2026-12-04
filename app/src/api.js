@@ -1,6 +1,7 @@
 import { APPVIEW, COLLECTION, RECORD_KEY } from './config.js';
 import { httpsUrl, validDid, recordUri, validateRecord } from './profile.js';
 import { boundedFetch } from './transport.js';
+import { InvalidProjectRecord, PROJECT, THEORY, recordRef, validRkey, validateProjectRecord } from './projects.js';
 
 export class ProfileError extends Error {
   constructor(message, { mustReload = false } = {}) {
@@ -76,6 +77,44 @@ export function createApi(fetcher = boundedFetch) {
     };
   }
 
+  async function readProjectRecord(did, collection, rkey, expectedCid) {
+    if (!validRkey(rkey)) throw new InvalidProjectRecord();
+    const pds = await pdsFor(did);
+    const query = new URLSearchParams({ repo: did, collection, rkey });
+    if (expectedCid) query.set('cid', expectedCid);
+    const { response, data } = await read(`${pds}/xrpc/com.atproto.repo.getRecord?${query}`);
+    if ([400, 404].includes(response.status) && data?.error === 'RecordNotFound') return null;
+    if (!response.ok) throw new Error('The account server could not load this record.');
+    if (data?.uri !== `at://${did}/${collection}/${rkey}` || typeof data.cid !== 'string' || !data.cid ||
+      (expectedCid && data.cid !== expectedCid)) throw new InvalidProjectRecord();
+    return validateProjectRecord(collection, data.value);
+  }
+
+  async function listProjectRecords(did, collection) {
+    const pds = await pdsFor(did);
+    const query = new URLSearchParams({ repo: did, collection, limit: '10' });
+    const seenCursors = new Set();
+    const records = new Map();
+    for (let page = 0; page < 100; page++) {
+      const { response, data } = await read(`${pds}/xrpc/com.atproto.repo.listRecords?${query}`);
+      if (!response.ok || !Array.isArray(data?.records)) throw new Error('The account server could not list these records.');
+      for (const entry of data.records) {
+        const ref = recordRef(entry?.uri, collection);
+        if (ref?.actor !== did || records.has(ref.key)) continue;
+        try {
+          records.set(ref.key, validateProjectRecord(collection, entry.value));
+        } catch (error) {
+          if (!(error instanceof InvalidProjectRecord)) throw error;
+        }
+      }
+      if (!data.cursor) return [...records].map(([key, record]) => ({ key, record }));
+      if (typeof data.cursor !== 'string' || seenCursors.has(data.cursor)) break;
+      seenCursors.add(data.cursor);
+      query.set('cursor', data.cursor);
+    }
+    throw new Error('The account server did not return a complete list.');
+  }
+
   async function write(session, action, body) {
     if (!validDid(session?.sub) || body.repo !== session.sub) throw new Error('The signed-in account does not match this profile.');
     let response;
@@ -117,5 +156,11 @@ export function createApi(fetcher = boundedFetch) {
     });
   }
 
-  return { resolveDid, readRecord, readIdentity, publish, unpublish };
+  return {
+    resolveDid, readRecord, readIdentity, publish, unpublish,
+    readProject: (did, key) => readProjectRecord(did, PROJECT, key),
+    readTheory: (did, key, cid) => readProjectRecord(did, THEORY, key, cid),
+    listProjects: (did) => listProjectRecords(did, PROJECT),
+    listTheories: (did) => listProjectRecords(did, THEORY),
+  };
 }

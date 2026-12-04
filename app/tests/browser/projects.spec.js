@@ -1,0 +1,113 @@
+import { expect, test } from '@playwright/test';
+import { mockProjectRequests, owner, projectKey, projectUrl, earlierKeys, movedKey, theoryCollection } from '../fixtures/project-requests.js';
+
+const mermaidModule = /\/(?:\.vite\/deps\/mermaid\.js|assets\/mermaid\.core-[^/]+\.js)(?:\?|$)/;
+const claims = (page) => page.getByRole('list', { name: 'Theory of change in words' });
+
+for (const [width, direction] of [[390, 'TD'], [1280, 'LR']]) {
+  test(`Maple Desk renders text first and a ${direction} diagram at ${width}px`, async ({ page }) => {
+    const seen = await mockProjectRequests(page);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    let releaseMermaid;
+    const ready = new Promise(resolve => { releaseMermaid = resolve; });
+    await page.route(mermaidModule, async (route) => {
+      await ready;
+      await route.continue();
+    });
+    await page.setViewportSize({ width, height: 900 });
+    const stated = page.locator('section').filter({
+      has: page.getByRole('heading', { level: 2, name: 'Theory of change', exact: true }),
+    });
+    try {
+      await page.goto(`/project/maple-desk.example/${projectKey}`, { waitUntil: 'domcontentloaded' });
+      await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
+      await expect(page.getByText('Named by the project', { exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: '@mira.example' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Project website', exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Read the support profile' })).toBeVisible();
+      await expect(claims(page).getByRole('listitem')).toHaveCount(7);
+      await expect(stated.getByText(/judgements with reasons, not measurements/)).toBeVisible();
+      await expect(stated.getByText(/We do not know whether workshop participants/)).toBeVisible();
+      await expect(page.locator('.toc-diagram svg')).toHaveCount(0);
+    } finally {
+      releaseMermaid();
+    }
+    const diagram = page.getByRole('region', { name: 'Theory of change diagram' });
+    await expect(diagram).toHaveAttribute('data-direction', direction);
+    await expect(diagram.locator('svg')).toBeVisible();
+    const sizes = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth }));
+    expect(sizes.scrollWidth, JSON.stringify(sizes)).toBeLessThanOrEqual(sizes.width);
+    expect(seen.every(entry => entry.method === 'GET')).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('a Mermaid load failure keeps the complete text', async ({ page }) => {
+  await mockProjectRequests(page);
+  await page.route(mermaidModule, route => route.abort());
+  await page.goto(projectUrl);
+  await expect(page.getByText("The diagram couldn't be drawn.", { exact: true })).toBeVisible();
+  await expect(claims(page).getByRole('listitem')).toHaveCount(7);
+  await expect(page.locator('.toc-diagram svg')).toHaveCount(0);
+});
+
+test('an invalid project shows an explanation', async ({ page }) => {
+  await mockProjectRequests(page, { project: { name: null } });
+  await page.goto(projectUrl);
+  await expect(page.getByRole('heading', { name: "This project record can't be shown" })).toBeVisible();
+});
+
+test('a moved project only directs people to its replacement', async ({ page }) => {
+  const seen = await mockProjectRequests(page);
+  await page.goto(`/project/${encodeURIComponent(owner)}/${movedKey}`);
+  await expect(page.getByRole('heading', { name: 'This project moved' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open the new project record' })).toHaveAttribute('href', projectUrl);
+  await expect(page.getByRole('heading', { name: 'Theory of change', exact: true })).toHaveCount(0);
+  expect(seen.some(entry => entry.collection === theoryCollection)).toBe(false);
+});
+
+test('earlier versions and readings belong to the selected project', async ({ page }) => {
+  const seen = await mockProjectRequests(page);
+  await page.goto(projectUrl);
+  await expect(page.getByRole('heading', { name: 'How Maple Desk helps residents' })).toBeVisible();
+  const versions = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Earlier versions' }) });
+  await expect(versions.getByRole('link')).toHaveText([/November theory/, /October theory/]);
+  await expect(page.getByText('A reading by @withdrawn.example (withdrawn by its author)', { exact: true })).toBeVisible();
+  await expect(page.getByText('A reading by @unrelated.example', { exact: true })).toHaveCount(0);
+  const reading = page.getByText('A reading by @reader.example', { exact: true });
+  await reading.click();
+  await expect(page.getByRole('heading', { name: 'A different way to read the work' })).toBeVisible();
+  expect(seen.filter(entry => entry.path.endsWith('.getRecord') && entry.collection === theoryCollection && entry.cid)).toHaveLength(3);
+  await versions.getByRole('link', { name: /November theory/ }).click();
+  await expect(page).toHaveURL(`${projectUrl}/toc/${earlierKeys[0]}`);
+  await expect(page.getByRole('heading', { name: 'November theory', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'How Maple Desk helps residents' })).toHaveCount(0);
+});
+
+test('suppressed project owners are hidden before fetching their project', async ({ page }) => {
+  const seen = await mockProjectRequests(page);
+  await page.route('**/src/moderation.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `export const suppressedDids = new Set([${JSON.stringify(owner)}]);`,
+  }));
+  await page.goto(projectUrl);
+  await expect(page.getByRole('heading', { name: 'This project is unavailable on ItFtI' })).toBeVisible();
+  expect(seen).toEqual([]);
+});
+
+test('home and profile skip Mermaid and profiles link only current projects', async ({ page }) => {
+  await mockProjectRequests(page, { theories: false });
+  const mermaidRequests = [];
+  page.on('request', request => { if (mermaidModule.test(request.url())) mermaidRequests.push(request.url()); });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.goto(`/profile/${encodeURIComponent(owner)}`);
+  const listing = page.getByRole('link', { name: 'Maple Desk', exact: true });
+  await expect(listing).toHaveAttribute('href', projectUrl);
+  await expect(page.getByRole('link', { name: 'Old Maple Desk' })).toHaveCount(0);
+  expect(mermaidRequests).toEqual([]);
+  await listing.click();
+  await expect(page.getByText('No stated theory of change has been published.')).toBeVisible();
+  expect(mermaidRequests).toEqual([]);
+});

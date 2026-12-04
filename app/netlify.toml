@@ -21,6 +21,12 @@
     X-Content-Type-Options = "nosniff"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
 
+# Mermaid needs its generated styles during layout, before it returns the SVG.
+[[headers]]
+  for = "/project/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' https://netlify-rum.netlify.app; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+
 [[headers]]
   for = "/assets/*"
   [headers.values]

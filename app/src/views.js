@@ -51,7 +51,7 @@ export function recordView(record) {
   );
 }
 
-function reportView(report) {
+export function reportView(report) {
   const flagged = flaggedState(report.state);
   const status = report.statusUrl && link(httpsUrl(report.statusUrl), 'Check report status', { className: 'report-status' });
   return el('li', { className: flagged ? `report-flagged report-${report.state}` : undefined },

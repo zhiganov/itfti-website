@@ -132,6 +132,18 @@ main > .record, .record-source { max-width: 850px; }
 .record-source h2 { margin-bottom: 16px; }
 .record-source > a { display: inline-block; margin-top: 16px; }
 .record-source .text-button { margin-top: 12px; }
+
+.toc-claims { padding-inline-start: 1.5em; margin-block: 16px; max-width: 72ch; }
+.toc-claims li + li { margin-top: 12px; }
+.project-page { overflow-wrap: anywhere; }
+.toc-figure { margin: 20px 0 0; min-width: 0; }
+.toc-figure > p:empty { margin: 0; }
+.toc-figure figcaption { margin-top: 8px; }
+.toc-diagram { overflow: auto; max-width: 100%; border-block: 2px solid var(--ink); }
+.toc-diagram svg { display: block; height: auto; max-width: none; }
+.toc-render-workspace { position: fixed; inset: 0 auto auto 0; visibility: hidden; pointer-events: none; }
+.toc-reading + .toc-reading { margin-top: 16px; }
+.toc-reading summary { cursor: pointer; font-weight: 600; margin-bottom: 12px; }
 .next-link { display: block; margin-top: 24px; }
 .policy { max-width: 780px; }
 .policy > h1 { margin-bottom: 24px; }
