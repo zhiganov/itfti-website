@@ -1,10 +1,9 @@
 import mapleDesk from './maple-desk.json' with { type: 'json' };
-import { earlierKeys, movedKey, owner, projectCollection, projectKey, recentKey, theoryCollection } from './project-requests.js';
+import { earlierKeys, inferredTheoryKey, movedKey, owner, projectCollection, projectKey, recentKey, theoryCollection } from './project-requests.js';
 
 export const oldProjectScope = 'atproto repo:org.itfti.profile';
 export const editorProjectUrl = `/projects/edit/${projectKey}`;
 export const otherProjectTheoryKey = '3mwcj3b6uak36';
-export const inferredTheoryKey = '3mwcj3b6uak35';
 export const reader = 'did:web:reader.example';
 export const readerTheoryKey = '3mwcj3b6uak3a';
 export const contributor = 'did:web:mira.example';
@@ -100,7 +99,8 @@ export async function mockProjectEditorRequests(page, {
       if (action === 'getProfile') {
         const actor = query.get('actor');
         const handle = [...identities].find(([, identity]) => actor === identity)?.[0];
-        return handle ? reply({ did: actor, handle }) : reply({ error: 'ProfileNotFound' }, 400);
+        return handle ? reply({ did: actor, handle, displayName: actor === owner ? 'Fictional Neighbours Network' : '' })
+          : reply({ error: 'ProfileNotFound' }, 400);
       }
     }
     if (url.origin === pds) {

@@ -1,9 +1,10 @@
 import { expect, test as base } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
+import alderDraft from '../fixtures/alder-tool-library-draft.json' with { type: 'json' };
 import mapleDraft from '../fixtures/maple-desk-draft.json' with { type: 'json' };
-import { earlierKeys, movedKey, owner, projectCollection, projectKey, recentKey, theoryCollection } from '../fixtures/project-requests.js';
+import { earlierKeys, inferredTheoryKey, movedKey, owner, projectCollection, projectKey, recentKey, theoryCollection } from '../fixtures/project-requests.js';
 import {
-  contributor, editorProjectUrl, inferredTheoryKey, mockProjectEditorRequests, oldProjectScope,
+  contributor, editorProjectUrl, mockProjectEditorRequests, oldProjectScope,
   otherProjectTheoryKey, reader, readerTheoryKey,
 } from '../fixtures/project-editor-requests.js';
 
@@ -26,6 +27,7 @@ const namedButton = (page, name) => page.getByRole('button', { name, exact: true
 const projectName = (page) => page.getByLabel('Project name', { exact: true });
 const summary = (page) => page.getByLabel('Summary', { exact: true });
 const publicLink = (page) => page.getByRole('link', { name: 'Open public project', exact: true });
+const unclaimedBox = (page) => page.getByRole('checkbox', { name: "I don't run this project", exact: true });
 
 async function review(page) {
   await namedButton(page, 'Review before publishing').click();
@@ -227,6 +229,110 @@ test('a theory-only draft leaves existing project fields and CID untouched', asy
   expectWrites(account, ['createRecord', theoryCollection]);
   expect(account.getRecord(projectCollection, projectKey)).toEqual(project);
   expect(account.writes[0].body.record.project).toEqual({ uri: project.uri, cid: project.cid });
+});
+
+test('the unclaimed draft previews and publishes an outside reading after approval', async ({ page, mockAccount }) => {
+  const account = await mockAccount();
+  await page.goto(newEditorUrl);
+  await expect(unclaimedBox(page)).not.toBeChecked();
+  await pasteDraft(page, alderDraft);
+  await expect(projectName(page)).toHaveValue(alderDraft.project.name);
+  await expect(unclaimedBox(page)).toBeChecked();
+  await unclaimedBox(page).uncheck();
+  await namedButton(page, 'Review before publishing').click();
+  await expect(page.getByRole('alert')).toHaveText(/Use a stated theory of change/);
+  await unclaimedBox(page).check();
+  await review(page);
+  const disclosure = page.getByRole('complementary', { name: 'Unclaimed project', exact: true });
+  const attribution = "Fictional Neighbours Network made this page. Alder Tool Library hasn't claimed it and didn't write the theory of change below.";
+  const outsideHeading = page.getByRole('heading', { level: 2, name: 'Outside reading by Fictional Neighbours Network' });
+  await expect(disclosure.getByText(attribution, { exact: true })).toBeVisible();
+  await expect(outsideHeading).toBeVisible();
+  expect(account.writes).toEqual([]);
+  await approveAndPublish(page, 'Publish project');
+  const key = await publishedKey(page);
+  const stored = account.getRecord(projectCollection, key);
+  expectWrites(account, ['createRecord', projectCollection], ['createRecord', theoryCollection]);
+  expect(stored.value.unclaimed).toBe(true);
+  expect(account.writes[1].body.record).toMatchObject({ view: 'inferred', project: { uri: stored.uri, cid: stored.cid } });
+  await publicLink(page).click();
+  await expect(disclosure.getByText(attribution, { exact: true })).toBeVisible();
+  await expect(disclosure.getByRole('link', { name: /Contact the page holder on Bluesky/ }))
+    .toHaveAttribute('href', 'https://bsky.app/profile/maple-desk.example');
+  await expect(outsideHeading).toBeVisible();
+  await expect(page.locator('main').getByText('false', { exact: true })).toHaveCount(0);
+
+  const diagram = page.getByRole('region', { name: 'Theory of change diagram' });
+  const screenshots = process.env.ITF_UNCLAIMED_SCREENSHOTS;
+  for (const [width, direction] of [[390, 'TD'], [1280, 'LR']]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(diagram).toHaveAttribute('data-direction', direction);
+    await expect(diagram.locator('svg')).toBeVisible();
+    await expectNoOverflow(page, width);
+    if (screenshots) await page.screenshot({ path: `${screenshots}/project-${width}.png`, fullPage: true });
+  }
+
+  await page.goto(`/projects/edit/${key}`);
+  await unclaimedBox(page).uncheck();
+  await review(page);
+  await expect(disclosure).toHaveCount(0);
+  await expect(outsideHeading).toHaveCount(0);
+  await approveAndPublish(page, 'Publish changes');
+  await expect(page.getByRole('status')).toHaveText('Published to your account.');
+  expectWrites(account, ['createRecord', projectCollection], ['createRecord', theoryCollection], ['putRecord', projectCollection]);
+  expect(account.getRecord(projectCollection, key).value.unclaimed).toBeUndefined();
+  await publicLink(page).click();
+  await expect(page.getByText('No stated theory of change has been published.', { exact: true })).toBeVisible();
+  await expect(disclosure).toHaveCount(0);
+});
+
+test('inferred drafts for ordinary projects are refused without changing the editor', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  const project = account.getRecord(projectCollection, projectKey);
+  await page.goto(newEditorUrl);
+  await projectName(page).fill('Keep this project draft');
+  await pasteDraft(page, { ...alderDraft, project: { ...alderDraft.project, unclaimed: false } });
+  await expect(page.getByRole('alert')).toHaveText(/Use a stated theory of change/);
+  await pasteDraft(page, {
+    format: alderDraft.format, projectUri: project.uri, theoryOfChange: alderDraft.theoryOfChange,
+  });
+  await expect(page.getByRole('alert')).toHaveText(/Use a stated theory of change/);
+  await expect(page).toHaveURL(newEditorUrl);
+  await expect(projectName(page)).toHaveValue('Keep this project draft');
+  expect(account.writes).toEqual([]);
+});
+
+test('a theory-only import opens an existing unclaimed project and its versions can be removed', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, withTheories: true });
+  const previous = account.getRecord(projectCollection, projectKey);
+  const project = account.store(projectCollection, projectKey, { ...previous.value, unclaimed: true });
+  const earlier = account.getRecord(theoryCollection, inferredTheoryKey);
+  const external = account.getRecord(theoryCollection, readerTheoryKey, reader);
+  await page.goto(newEditorUrl);
+  await pasteDraft(page, {
+    format: alderDraft.format, projectUri: project.uri, theoryOfChange: alderDraft.theoryOfChange,
+  });
+  await expect(page).toHaveURL(editorProjectUrl);
+  await expect(unclaimedBox(page)).toBeChecked();
+  await review(page);
+  await approveAndPublish(page, 'Publish changes');
+  await expect(unclaimedBox(page)).toBeChecked();
+  expectWrites(account, ['createRecord', theoryCollection]);
+  expect(account.getRecord(projectCollection, projectKey)).toEqual(project);
+  const versions = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Outside reading versions', exact: true }) });
+  const row = versions.getByRole('listitem').filter({ hasText: earlier.value.title });
+  await namedButton(row, 'Remove version').click();
+  await namedButton(page, 'Delete this version').click();
+  await expect(row).toHaveCount(0);
+  expect(account.writes[1].body).toMatchObject({ rkey: inferredTheoryKey, swapRecord: earlier.cid });
+
+  await namedButton(page, 'Remove project').click();
+  await page.getByRole('checkbox', { name: 'Also delete the outside readings for this project' }).check();
+  await namedButton(page, 'Delete this project').click();
+  await expect(page.getByRole('status')).toHaveText('Project deleted from your account.');
+  expect(account.getRecord(projectCollection, projectKey)).toBeUndefined();
+  expect(account.listRecords(theoryCollection).map(({ uri }) => uri)).toEqual([account.getRecord(theoryCollection, otherProjectTheoryKey).uri]);
+  expect(account.getRecord(theoryCollection, readerTheoryKey, reader)).toEqual(external);
 });
 
 test('at 1280px the pasted Maple draft and its preview fit without a write', async ({ page, mockAccount }) => {

@@ -2,7 +2,7 @@ import { el, link, notice } from './dom.js';
 import { httpsUrl, profilePath, validDid } from './profile.js';
 import { linkedText, reportView } from './views.js';
 import { suppressedDids } from './moderation.js';
-import { InvalidProjectRecord, PROJECT, THEORY, projectPath, recordRef, validRkey, validateProjectRecord } from './projects.js';
+import { allowsTheoryView, InvalidProjectRecord, PROJECT, THEORY, projectPath, recordRef, validRkey, validateProjectRecord } from './projects.js';
 import { tocToText } from './toc-mermaid.mjs';
 import { theoryDiagram } from './theory-diagram.js';
 import { areaTags } from './area-view.js';
@@ -58,46 +58,73 @@ function accountLabel(api, did) {
   return api.readIdentity(did).then(identity => identity.handle === did ? did : `@${identity.handle}`, () => did);
 }
 
-export async function contributorSection(api, contributors) {
+export async function contributorSection(api, contributors, unclaimed) {
   const names = await Promise.all([...new Set(contributors)].map(async did => {
     if (suppressedDids.has(did)) return null;
     return el('li', {}, validDid(did) ? link(profilePath(did), await accountLabel(api, did)) : did);
   }));
-  return names.some(Boolean) ? section('Contributors', el('p', { className: 'hint' }, 'Named by the project'),
+  return names.some(Boolean) ? section('Contributors',
+    el('p', { className: 'hint' }, unclaimed ? 'Named by the account that made this page' : 'Named by the project'),
     el('ul', { className: 'plain-links' }, names)) : null;
 }
 
-async function showContributors(slot, api, contributors) {
-  const view = await contributorSection(api, contributors);
+async function showContributors(slot, api, project) {
+  const view = await contributorSection(api, project.contributors, project.unclaimed);
   if (slot.isConnected && view) slot.replaceChildren(view);
 }
 
-export function statedTheories(theories, projectUri) {
+export async function projectPageHolder(api, did) {
+  const identity = await api.readIdentity(did).catch(() => null);
+  const handle = identity?.handle && identity.handle !== 'handle.invalid' ? identity.handle : did;
+  return {
+    name: identity?.displayName?.trim() || (handle === did ? did : `@${handle}`),
+    url: `https://bsky.app/profile/${encodeURIComponent(handle)}`,
+  };
+}
+
+export function unclaimedNotice(project, holder, hasTheory) {
+  return el('aside', { className: 'project-disclosure', 'aria-label': 'Unclaimed project' },
+    el('p', {}, el('strong', {}, holder.name), ' made this page. ',
+      project.name, " hasn't claimed it",
+      el('span', { className: 'project-reading-attribution', hidden: !hasTheory }, " and didn't write the theory of change below"), '.'),
+    el('p', {}, `If you run ${project.name}, you can claim this page or ask for it to be removed: `,
+      link(holder.url, 'Contact the page holder on Bluesky')));
+}
+
+export function projectTheories(theories, projectUri, project) {
   // A project edit changes its CID, but it is still the same project.
-  return theories.filter(({ record }) => record.view === 'stated' && record.project.uri === projectUri)
+  return theories.filter(({ record }) => record.project.uri === projectUri && allowsTheoryView(record.view, project))
     .sort((left, right) => Date.parse(right.record.createdAt) - Date.parse(left.record.createdAt) ||
       right.key.localeCompare(left.key));
 }
 
-export function theorySection(record) {
-  return section('Theory of change', record ? [el('h3', {}, record.title), theoryContent(record)]
-    : el('p', {}, 'No stated theory of change has been published.'));
+const theoryTitle = (holder) => holder ? `Outside reading by ${holder.name}` : 'Theory of change';
+
+export function theorySection(record, holder, { version = false } = {}) {
+  const kind = holder ? 'outside reading' : 'stated theory of change';
+  return section(theoryTitle(holder), record ? [
+    el('h3', {}, record.title),
+    version && el('p', { className: 'hint' }, recordDate(record.createdAt)),
+    theoryContent(record),
+  ] : el('p', {}, version ? `No ${kind} at this address.` : `No ${kind} has been published.`));
 }
 
-async function showTheory(slot, api, did, key, projectUri) {
+async function showTheory(slot, api, did, key, projectUri, project, holder) {
   try {
     const all = await api.listTheories(did);
     if (!slot.isConnected) return;
-    const [current, ...earlier] = statedTheories(all, projectUri);
-    slot.replaceChildren(theorySection(current?.record),
-    earlier.length > 0 && section('Earlier versions', el('ul', { className: 'plain-links' },
-      earlier.map(({ key: earlierKey, record }) => el('li', {},
-        link(projectPath(did, key, earlierKey), [
-          recordDate(record.createdAt),
-          ': ', record.title,
-        ]))))));
+    const [current, ...earlier] = projectTheories(all, projectUri, project);
+    slot.replaceChildren(theorySection(current?.record, holder));
+    if (earlier.length) {
+      slot.append(section('Earlier versions', el('ul', { className: 'plain-links' },
+        earlier.map(({ key: earlierKey, record }) => el('li', {},
+          link(projectPath(did, key, earlierKey), [recordDate(record.createdAt), ': ', record.title]))))));
+    }
+    return current?.record;
   } catch {
-    if (slot.isConnected) slot.replaceChildren(section('Theory of change', notice('Theories of change could not be loaded.', true)));
+    if (slot.isConnected) {
+      slot.replaceChildren(section(theoryTitle(holder), notice('Theories of change could not be loaded.', true)));
+    }
   }
 }
 
@@ -157,7 +184,7 @@ export async function publicProject(main, api, path) {
     return;
   }
   const { actor, key, theoryKey } = route;
-  main.append(notice('Reading the project from its owner’s account…'));
+  main.append(notice('Reading the project from the account that holds it…'));
   try {
     const did = await api.resolveDid(actor);
     if (!main.isConnected) return;
@@ -179,25 +206,30 @@ export async function publicProject(main, api, path) {
     }
     const projectUri = `at://${did}/${PROJECT}/${key}`;
     document.title = `${project.name} · ItFtI`;
+    const holder = project.unclaimed && await projectPageHolder(api, did);
+    if (!main.isConnected) return;
     if (theoryKey) {
       const theory = await api.readTheory(did, theoryKey);
       if (!main.isConnected) return;
       const record = theory && validateProjectRecord(THEORY, theory.record);
-      main.replaceChildren(el('h1', {}, project.name), link(projectPath(did, key), 'Back to the project'),
-        record?.view === 'stated' && record.project.uri === projectUri
-          ? section('Theory of change', el('h3', {}, record.title),
-            el('p', { className: 'hint' }, recordDate(record.createdAt)), theoryContent(record))
-          : section('Theory of change', el('p', {}, 'No stated theory of change at this address.')));
+      const selected = record?.project.uri === projectUri && allowsTheoryView(record.view, project) ? record : null;
+      main.replaceChildren(...[el('h1', {}, project.name),
+        holder && unclaimedNotice(project, holder, !!selected), link(projectPath(did, key), 'Back to the project'),
+        theorySection(selected, holder, { version: true })].filter(Boolean));
       return;
     }
     const contributors = el('div');
     const theory = el('div', {}, notice('Reading the theory of change…'));
     const readings = el('div');
-    main.replaceChildren(el('h1', {}, project.name), ...projectDetails(project).filter(Boolean), contributors, theory, readings);
+    const disclosure = holder && unclaimedNotice(project, holder, false);
+    main.replaceChildren(...[el('h1', {}, project.name), disclosure,
+      ...projectDetails(project), contributors, theory, readings].filter(Boolean));
     await Promise.all([
-      showTheory(theory, api, did, key, projectUri),
-      project.contributors?.length && showContributors(contributors, api, project.contributors),
-      project.readings?.length && showReadings(readings, api, project.readings, projectUri),
+      showTheory(theory, api, did, key, projectUri, project, holder).then(record => {
+        if (record && disclosure?.isConnected) disclosure.querySelector('.project-reading-attribution').hidden = false;
+      }),
+      project.contributors?.length && showContributors(contributors, api, project),
+      !project.unclaimed && project.readings?.length && showReadings(readings, api, project.readings, projectUri),
     ]);
   } catch (error) {
     if (main.isConnected) main.replaceChildren(el('h1', {}, error instanceof InvalidProjectRecord

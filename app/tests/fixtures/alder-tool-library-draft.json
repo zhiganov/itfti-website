@@ -1,0 +1,25 @@
+{
+  "format": "itf.project-draft/0.1-local",
+  "project": {
+    "name": "Alder Tool Library",
+    "summary": "A fictional neighbourhood lending library for household tools.",
+    "unclaimed": true
+  },
+  "theoryOfChange": {
+    "view": "inferred",
+    "title": "How tool lending might help neighbours make repairs",
+    "nodes": [
+      {"id": "loans", "kind": "activity", "label": "Lend household tools"},
+      {"id": "repairs", "kind": "outcome", "label": "Neighbours complete household repairs"}
+    ],
+    "links": [
+      {
+        "from": "loans",
+        "to": "repairs",
+        "support": "not-assessed",
+        "mechanism": "Borrowing tools could let neighbours make repairs without buying equipment."
+      }
+    ],
+    "uncertainty": "We do not know whether borrowers complete the repairs they planned."
+  }
+}

@@ -12,6 +12,7 @@ export function fieldsFromProject(record = {}) {
     name: record.name || '',
     summary: record.summary || '',
     status: record.status || '',
+    unclaimed: record.unclaimed === true,
     areas: (record.areas || []).map((area) => area.replaceAll('\n', ' ')).join('\n'),
     contributors: (record.contributors || []).join('\n'),
     links: structuredClone(record.links || []),
@@ -25,6 +26,7 @@ export function collectProjectFields(form, fields) {
   return {
     name: data.get('name'), summary: data.get('summary'), areas: data.get('areas'),
     status: data.get('status'), contributors: data.get('contributors'), supportProfile: data.get('supportProfile'),
+    unclaimed: data.has('unclaimed'),
     links: fields.links.map((entry, index) => ({
       ...entry, label: data.get(`links.${index}.label`), url: data.get(`links.${index}.url`),
     })),
@@ -48,6 +50,8 @@ export async function makeProjectRecord(fields, previous, resolveDid, now = new 
     createdAt: previous?.createdAt || now,
     ...(previous && { updatedAt: now }),
   };
+  if (fields.unclaimed) record.unclaimed = true;
+  else if (previous?.unclaimed === true) delete record.unclaimed;
   const optional = {
     summary: fields.summary.trim(), status: fields.status, supportProfile: fields.supportProfile.trim(),
     areas: [...new Set(fields.areas.split('\n').map(normaliseArea).filter(Boolean))], contributors,
@@ -69,6 +73,12 @@ export function projectForm(fields, { suggestions, onInput, onSubmit, changeRows
     el('fieldset', {},
       el('legend', { className: 'sr-only' }, 'Project details'),
       field('Project name', 'name', fields.name, { required: true, maxlength: '1200', help: 'Up to 120 characters.' }),
+      el('div', { className: 'project-ownership' },
+        el('label', { className: 'checkbox-label' },
+          el('input', { type: 'checkbox', name: 'unclaimed', checked: fields.unclaimed, 'aria-describedby': 'unclaimed-help' }),
+          "I don't run this project"),
+        el('p', { id: 'unclaimed-help', className: 'hint' },
+          'The public page will say your account made it and the project hasn’t claimed it.')),
       field('Summary', 'summary', fields.summary, { multiline: true, rows: '4', maxlength: '3000', help: 'Up to 300 characters.' }),
       areasField(fields.areas, suggestions),
       field('Project status', 'status', fields.status, { options, optionLabel: (value) => value || 'No status' }),

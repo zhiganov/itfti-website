@@ -181,11 +181,48 @@ test('invalid authoring records, keys, ownership and CAS never reach the PDS', a
   await assert.rejects(api.deleteProject(session, '../wrong', cid), InvalidProjectRecord);
   await assert.rejects(api.deleteTheory(session, theoryKey, undefined), ProjectWriteError);
   await assert.rejects(api.updateProject(session, projectKey, project, 'not-a-cid'), ProjectWriteError);
-  await assert.rejects(api.createTheory(session, { ...theory, view: 'inferred' }, theoryKey), InvalidProjectRecord);
+  await assert.rejects(api.createTheory(session, { ...theory, view: 'unsupported' }, theoryKey), InvalidProjectRecord);
   await assert.rejects(api.createTheory(session, { ...theory, nodes: [] }, theoryKey), InvalidProjectRecord);
   for (const uri of [uriFor(PROJECT, projectKey, other), uriFor(THEORY, theoryKey)]) {
     await assert.rejects(api.createTheory(session, { ...theory, project: { uri, cid } }, theoryKey), InvalidProjectRecord);
   }
+});
+
+test('publishing an inferred theory requires the current unclaimed project in the same account', async () => {
+  const uri = uriFor(PROJECT, projectKey);
+  let source = { uri, cid, value: project };
+  const calls = [];
+  const sourceApi = createApi(async (url, options) => {
+    if (url.includes('plc.directory')) return json(doc);
+    calls.push({ url, options });
+    return json(source);
+  });
+  const writes = [];
+  const session = {
+    sub: DID,
+    getTokenInfo: async () => ({ scope: SCOPE }),
+    fetchHandler: async (url, options) => {
+      writes.push([url, JSON.parse(options.body)]);
+      return json({ uri: uriFor(THEORY, theoryKey), cid });
+    },
+  };
+  const inferred = { ...theory, view: 'inferred', project: { uri, cid } };
+  await assert.rejects(sourceApi.createTheory(session, {
+    ...inferred, project: { uri: uriFor(PROJECT, projectKey, other), cid },
+  }, theoryKey), /must point to a project in your account/);
+  assert.equal(calls.length, 0);
+  await assert.rejects(sourceApi.createTheory(session, inferred, theoryKey), /unless the project is unclaimed/);
+  source.value = { ...project, unclaimed: false };
+  await assert.rejects(sourceApi.createTheory(session, inferred, theoryKey), /unless the project is unclaimed/);
+  source = { ...source, cid: 'different-cid', value: { ...project, unclaimed: true } };
+  await assert.rejects(sourceApi.createTheory(session, inferred, theoryKey), { mustReload: true });
+  assert.equal(writes.length, 0);
+
+  source.cid = cid;
+  assert.deepEqual(await sourceApi.createTheory(session, inferred, theoryKey), { uri: uriFor(THEORY, theoryKey), cid });
+  assert.deepEqual(writes, [['/xrpc/com.atproto.repo.createRecord',
+    { repo: DID, collection: THEORY, rkey: theoryKey, record: inferred }]]);
+  assert.ok(calls.every(({ url, options }) => new URL(url).searchParams.get('repo') === DID && options.cache === 'no-store'));
 });
 
 test('project writes distinguish a refused change, stale CAS and an uncertain outcome without replay', async () => {

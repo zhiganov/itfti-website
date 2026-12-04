@@ -5,6 +5,7 @@ export const projectKey = '3mwcj3b6uak2f';
 export const projectUrl = `/project/${encodeURIComponent(owner)}/${projectKey}`;
 export const movedKey = '3mwcj3b6uak2g';
 export const recentKey = '3mwcj3b6uak34';
+export const inferredTheoryKey = '3mwcj3b6uak35';
 export const earlierKeys = ['3mwcj3b6uak33', '3mwcj3b6uak32'];
 export const projectCollection = 'org.itfti.project';
 export const theoryCollection = 'org.itfti.theoryOfChange';
@@ -15,7 +16,7 @@ const records = new Map([
   [recentKey, mapleDesk.theory],
   [earlierKeys[0], { ...mapleDesk.theory, title: 'November theory', createdAt: '2026-11-19T12:00:00Z' }],
   [earlierKeys[1], { ...mapleDesk.theory, title: 'October theory', createdAt: '2026-10-14T12:00:00Z' }],
-  ['3mwcj3b6uak35', { ...mapleDesk.theory, view: 'inferred', title: 'Unlisted reading' }],
+  [inferredTheoryKey, { ...mapleDesk.theory, view: 'inferred', title: 'Unlisted reading' }],
   ['3mwcj3b6uak36', {
     ...mapleDesk.theory, title: 'Another project’s theory',
     project: { ...mapleDesk.theory.project, uri: `at://${owner}/${projectCollection}/${movedKey}` },

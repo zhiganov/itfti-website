@@ -22,6 +22,15 @@ test('either part can stand alone, and both stated and inferred theories parse',
   ]) assert.deepEqual(parse(draft), draft);
 });
 
+test('an unclaimed draft takes a boolean flag', () => {
+  const text = readFileSync(new URL('./fixtures/alder-tool-library-draft.json', import.meta.url), 'utf8');
+  const draft = JSON.parse(text);
+  assert.deepEqual(parseProjectDraft(text), draft);
+  for (const unclaimed of ['true', 1, null]) {
+    assert.throws(() => parse({ ...draft, project: { ...draft.project, unclaimed } }), /project: .*unclaimed.*boolean/);
+  }
+});
+
 test('the shared size limit counts UTF-8 bytes and accepts exactly 48,000 bytes', () => {
   const text = JSON.stringify({ format, project: { name: 'É' } });
   const atLimit = text.padEnd(text.length + DRAFT_MAX_BYTES - Buffer.byteLength(text));
