@@ -545,6 +545,15 @@ test('policy links and distributed app licence are available without signing in'
   await expect(page.getByText('Your impact record is public. Your sign-in stays in this browser.', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'profile MCP setup guide', exact: true }))
     .toHaveAttribute('href', 'https://github.com/zhiganov/impact-to-funding/blob/main/docs/hosted-profile-mcp.md');
+  const projectDisclosure = page.getByText([
+    'The MCP can also publish projects and theories of change.',
+    'Every project change is approved in your browser on mcp.itfti.org.',
+    'Until you decide, the server keeps the pending project and theory of change, encrypted, for up to ten minutes, with your decision or any note you leave for your agent.',
+  ].join(' '), { exact: true });
+  await expect(projectDisclosure).toBeVisible();
+  expect(await projectDisclosure.evaluate(paragraph => paragraph.previousElementSibling?.previousElementSibling?.textContent))
+    .toBe('If you connect an agent');
+  await expect(page.getByText(/The app and the MCP request access to your ItFtI profile, project and theory-of-change records/)).toBeVisible();
   await expect(page.getByText(/These stores are encrypted at rest; the running service can use them/)).toBeVisible();
   await expect(page.getByText(/even if their authors never connect an agent/)).toBeVisible();
   await expect(page.getByText(/The server keeps unbound client registrations and a sign-out timestamp/)).toBeVisible();
