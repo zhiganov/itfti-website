@@ -44,6 +44,7 @@ One loop from both ends. ItF works from the builder's side (impact → funding);
 - ItF releases are prereleases; updates are announced on its GitHub releases page.
 - Funders can contact the project through the Netlify form on `/fti` and `/fti/publish#contact`, or by email at `hello@citizeninfra.org`. End-to-end form submission and email delivery remain unverified; [website #6](https://github.com/zhiganov/itfti-website/issues/6) tracks the test.
 - People read public impact profiles without signing in. Authors use an existing Bluesky handle or ATProto DID to edit their own record. The app can hand someone to Bluesky account creation; ItFtI does not operate that account provider.
+- Most builders will create a Bluesky account for the first time to publish a profile. The home page's "Why a Bluesky account?" section explains what that gets them, as jobs, and that the skill and reading profiles need no account. Keep its claims to what ATProto and the app actually do.
 
 ## Capabilities and Constraints
 

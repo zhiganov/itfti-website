@@ -18,6 +18,13 @@ const together = [
   { rule: "rule-dash", title: "Guilds", text: "See each other's work and needs in your community's dashboard. Planned." },
   { rule: "rule-dash", title: "Matchmaking", text: "Organisations post needs; builders find work. Format public, matching planned.", link: ["/fti/needs", "Needs format"] },
 ];
+const atproto = [
+  ["Keep your record", "Your profile is saved in your own account, not in an ItFtI database. If ItFtI stopped, the record would still be there."],
+  ["Take it with you", "ATProto lets an account move to another provider and keep its identity, so your profile goes with it."],
+  ["Skip another password", "Sign in with an account you may already have. ItFtI never sees your password."],
+  ["Let anyone read it", "Funders and others read published profiles without an account. Any app can build on them."],
+  ["Keep Bluesky separate", "ItFtI can only change its own profile record: not your posts, follows or messages. You never have to post."],
+];
 const manifest = `{
   "profile": "fti.discovery/0.1-draft",
   "publisher": { "name": "Example Fund", "website": "https://example.org" },
@@ -107,7 +114,7 @@ const manifest = `{
   <section class="course together grid" id="together" aria-labelledby="together-title">
     <div class="head">
       <h2 id="together-title">Together</h2>
-      <p class="tag rule-solid">Built on ATProto. Your records stay in your own account.</p>
+      <p class="tag rule-solid">Built on ATProto. Your records stay in your own account. <a href="#atproto">Why</a>.</p>
     </div>
     <div class="body">
       <figure class="exhibit shot">
@@ -124,6 +131,22 @@ const manifest = `{
         ))}
       </ul>
       <p class="fine">Solid: live. Dashed: planned.</p>
+    </div>
+  </section>
+
+  <section class="course atproto grid" id="atproto" aria-labelledby="atproto-title">
+    <div class="head">
+      <h2 id="atproto-title">Why a Bluesky account?</h2>
+      <p class="tag rule-solid">Only to publish a profile. The skill and reading profiles need no account.</p>
+    </div>
+    <div class="body">
+      <p class="big">Your impact profile should outlast this project.</p>
+      <p>Profiles use <a href="https://atproto.com/">ATProto</a>, the open protocol Bluesky is built on. A Bluesky account is an ATProto account.</p>
+      <dl class="publishes">
+        {atproto.map(([k, v]) => (<div><dt>{k}</dt><dd>{v}</dd></div>))}
+      </dl>
+      <p>New to Bluesky? Creating an account is free. Bluesky handles sign-up and your password, and signing up publishes nothing. Accounts from other ATProto providers work too.</p>
+      <p class="actions"><a class="slab-ghost" href="https://app.itfti.org/edit#account-creation">Create an account</a></p>
     </div>
   </section>
 </Base>
