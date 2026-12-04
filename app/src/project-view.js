@@ -2,7 +2,10 @@ import { el, link, notice } from './dom.js';
 import { httpsUrl, profilePath, validDid } from './profile.js';
 import { linkedText, reportView } from './views.js';
 import { suppressedDids } from './moderation.js';
-import { allowsTheoryView, InvalidProjectRecord, PROJECT, THEORY, projectPath, recordRef, validRkey, validateProjectRecord } from './projects.js';
+import {
+  allowsTheoryView, InvalidProjectRecord, parseProjectPath, PROJECT, THEORY, projectPageHolder,
+  projectPath, recordRef, validateProjectRecord,
+} from './projects.js';
 import { tocToText } from './toc-mermaid.mjs';
 import { theoryDiagram } from './theory-diagram.js';
 import { areaTags } from './area-view.js';
@@ -11,17 +14,6 @@ const dates = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeZone: 
 
 function recordDate(createdAt) {
   return el('time', { datetime: createdAt }, dates.format(new Date(createdAt)));
-}
-
-function routeParts(path) {
-  try {
-    const [, , actor, key, segment, theoryKey, ...extra] = path.split('/').map(decodeURIComponent);
-    if (!actor || !validRkey(key) || extra.length ||
-      (segment !== undefined && (segment !== 'toc' || !validRkey(theoryKey)))) return null;
-    return { actor, key, theoryKey };
-  } catch {
-    return null;
-  }
 }
 
 function section(title, ...body) {
@@ -71,15 +63,6 @@ export async function contributorSection(api, contributors, unclaimed) {
 async function showContributors(slot, api, project) {
   const view = await contributorSection(api, project.contributors, project.unclaimed);
   if (slot.isConnected && view) slot.replaceChildren(view);
-}
-
-export async function projectPageHolder(api, did) {
-  const identity = await api.readIdentity(did).catch(() => null);
-  const handle = identity?.handle && identity.handle !== 'handle.invalid' ? identity.handle : did;
-  return {
-    name: identity?.displayName?.trim() || (handle === did ? did : `@${handle}`),
-    url: `https://bsky.app/profile/${encodeURIComponent(handle)}`,
-  };
 }
 
 export function unclaimedNotice(project, holder, hasTheory) {
@@ -178,7 +161,7 @@ export async function showProfileProjects(main, api, did) {
 export async function publicProject(main, api, path) {
   document.title = 'Project · ItFtI';
   main.classList.add('project-page');
-  const route = routeParts(path);
+  const route = parseProjectPath(path);
   if (!route) {
     main.append(el('h1', {}, 'This project address is incomplete'));
     return;
