@@ -3,8 +3,8 @@ import { el, field, link, notice } from './dom.js';
 import { DRAFT_MAX_BYTES } from './draft.js';
 import { recordsEqual } from './profile.js';
 import { parseProjectDraft } from './project-draft.js';
-import { allowsTheoryView, PROJECT, THEORY, projectPath, recordRef, validateProjectRecord } from './projects.js';
-import { contributorSection, projectDetails, projectPageHolder, projectTheories, theorySection, unclaimedNotice } from './project-view.js';
+import { allowsTheoryView, PROJECT, THEORY, projectPageHolder, projectPath, recordRef, validateProjectRecord } from './projects.js';
+import { contributorSection, projectDetails, projectTheories, theorySection, unclaimedNotice } from './project-view.js';
 import { collectProjectFields, fieldsFromProject, makeProjectRecord, projectForm } from './project-form.js';
 
 export const PROJECTS_PATH = '/projects/edit';

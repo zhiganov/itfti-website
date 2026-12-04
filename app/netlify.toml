@@ -7,6 +7,19 @@
 [build.environment]
   NODE_VERSION = "22"
 
+[functions.share-page]
+  included_files = ["dist/index.html", "dist/client-metadata.json"]
+
+[[redirects]]
+  from = "/project/*"
+  to = "/.netlify/functions/share-page/project/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/profile/*"
+  to = "/.netlify/functions/share-page/profile/:splat"
+  status = 200
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
@@ -21,7 +34,7 @@
     X-Content-Type-Options = "nosniff"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
 
-# Mermaid needs its generated styles during layout, before it returns the SVG.
+# Mirror the project's function response policy for any static page on this path.
 [[headers]]
   for = "/project/*"
   [headers.values]

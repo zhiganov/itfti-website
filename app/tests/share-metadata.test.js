@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { createShareHandler } from '../netlify/lib/share-metadata.js';
+import maple from './fixtures/maple-desk.json' with { type: 'json' };
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const origin = 'https://app.itfti.org';
+const did = 'did:web:maple-desk.example';
+const encodedDid = encodeURIComponent(did);
+const key = '3mwcj3b6uak2f';
+const theoryKey = '3mwcj3b6uak34';
+const projectUrl = `/project/${encodedDid}/${key}`;
+const theoryUrl = `${projectUrl}/toc/${theoryKey}`;
+const profileUrl = `/profile/${encodedDid}`;
+
+function handler({ project = maple.project, theory = maple.theory, overrides, hidden } = {}) {
+  return createShareHandler({
+    loadApp: () => ({ html, origin }),
+    createClient: () => ({
+      resolveDid: async () => did,
+      readRecord: async () => ({ record: { summary: 'We help people fill in council forms.' } }),
+      readIdentity: async () => ({ did, handle: 'maple-desk.example', displayName: 'Fictional Network' }),
+      readProject: async () => ({ record: project }),
+      readTheory: async () => ({ record: theory }),
+      ...overrides,
+    }),
+    hidden,
+  });
+}
+
+test('raw project HTML names the project and keeps the app script and project CSP', async () => {
+  // Exercise the function URL shape as well as the original path used below.
+  const response = await handler()(new Request(`https://preview.example/.netlify/functions/share-page/project/maple-desk.example/${key}?campaign=example`));
+  const result = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(result, /<title>Maple Desk · ItFtI<\/title>/);
+  assert.match(result, /property="og:description" content="Residents help each other understand council forms\."/);
+  assert.ok(result.includes(`<link rel="canonical" href="${origin}${projectUrl}">`));
+  assert.ok(result.includes(`<meta property="og:url" content="${origin}${projectUrl}">`));
+  assert.match(result, /property="og:image" content="https:\/\/itfti\.org\/og-seal\.png"/);
+  assert.equal(result.match(/property="og:title"/g).length, 1);
+  assert.ok(result.includes('<div id="app"></div>'));
+  assert.ok(result.includes('<script type="module" src="/src/main.js"></script>'));
+  assert.match(response.headers.get('content-security-policy'), /script-src 'self' https:\/\/netlify-rum\.netlify\.app; style-src 'self' 'unsafe-inline';/);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+});
+
+test('unclaimed project and theory HTML identify the outside account', async () => {
+  const get = handler({ project: { ...maple.project, unclaimed: true }, theory: { ...maple.theory, view: 'inferred' } });
+  const project = await (await get(new Request(`${origin}${projectUrl}`))).text();
+  const theory = await (await get(new Request(`${origin}${theoryUrl}`))).text();
+  assert.match(project, /property="og:description" content="Unclaimed project page by Fictional Network\./);
+  assert.match(theory, /property="og:title" content="How Maple Desk helps residents · ItFtI"/);
+  assert.match(theory, /property="og:description" content="Outside reading by Fictional Network\./);
+  assert.ok(theory.includes(`<meta property="og:url" content="${origin}${theoryUrl}">`));
+});
+
+test('profile HTML escapes the name and public summary and keeps strict styles', async () => {
+  const get = handler({ overrides: {
+    readRecord: async () => ({ record: { summary: 'Repair & reuse for everyone.' } }),
+    readIdentity: async () => ({ did, handle: 'maple-desk.example', displayName: 'R&D <Team> "Desk"' }),
+  } });
+  const response = await get(new Request(`${origin}${profileUrl}`));
+  const result = await response.text();
+  assert.match(result, /property="og:title" content="R&amp;D &lt;Team&gt; &quot;Desk&quot; — impact profile · ItFtI"/);
+  assert.match(result, /property="og:description" content="Repair &amp; reuse for everyone\."/);
+  assert.ok(result.includes(`<meta property="og:url" content="${origin}${profileUrl}">`));
+  assert.doesNotMatch(response.headers.get('content-security-policy'), /unsafe-inline/);
+});
+
+test('a public profile still has an account-specific title when identity details are unavailable', async () => {
+  const get = handler({ overrides: {
+    readIdentity: async () => { throw new Error('Bluesky details unavailable'); },
+  } });
+  const response = await get(new Request(`${origin}${profileUrl}`));
+  const result = await response.text();
+  assert.ok(result.includes(`<title>${did} — impact profile · ItFtI</title>`));
+  assert.ok(result.includes(`<link rel="canonical" href="${origin}${profileUrl}">`));
+});
+
+test('missing, moved, mismatched, and ineligible records keep the generic share card', async () => {
+  const cases = [
+    [profileUrl, { overrides: { async readRecord() { return { record: null }; } } }],
+    [projectUrl, { overrides: { async readProject() { return null; } } }],
+    [projectUrl, { overrides: { async readProject() { throw new Error('Temporarily unavailable'); } } }],
+    [projectUrl, { project: { ...maple.project, movedTo: `at://${did}/org.itfti.project/elsewhere` } }],
+    [theoryUrl, { theory: { ...maple.theory, view: 'inferred' } }],
+    [theoryUrl, { theory: { ...maple.theory, project: { ...maple.theory.project, uri: `at://${did}/org.itfti.project/elsewhere` } } }],
+  ];
+  for (const [path, options] of cases) {
+    const response = await handler(options)(new Request(`${origin}${path}`));
+    assert.equal(await response.text(), html);
+  }
+});
+
+test('suppressed records and private routes never supply public metadata', async () => {
+  let reads = 0;
+  const noRead = async () => { reads++; throw new Error('Unexpected read'); };
+  const get = handler({ hidden: new Set([did]), overrides: {
+    readProject: noRead, readRecord: noRead, readIdentity: noRead, readTheory: noRead,
+  } });
+  for (const path of [projectUrl, theoryUrl, profileUrl, '/edit', '/projects/edit/new', '/oauth/callback', '/profile/%zz']) {
+    assert.equal(await (await get(new Request(`${origin}${path}`))).text(), html);
+  }
+  assert.equal(reads, 0);
+});
+
+test('HEAD and unsupported methods do not start a record lookup', async () => {
+  const get = createShareHandler({
+    loadApp() { assert.fail('Unexpected file read'); },
+    createClient() { assert.fail('Unexpected public read'); },
+  });
+  const head = await get(new Request(`${origin}${projectUrl}`, { method: 'HEAD' }));
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), '');
+  const post = await get(new Request(`${origin}${projectUrl}`, { method: 'POST' }));
+  assert.equal(post.status, 405);
+  assert.equal(post.headers.get('allow'), 'GET, HEAD');
+});

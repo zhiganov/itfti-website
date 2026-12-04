@@ -266,8 +266,12 @@ record is provisioned by this code. For a new host:
    write/read, signed-out viewing, an edit and deletion. Do not use a person's
    published profile as a disposable fixture.
 
-The site serves a generic social-link preview. Profile-specific previews
-would require a rendering endpoint; they are outside this first version.
+Public project, theory, and profile URLs return the app's HTML with a share
+preview based on the public record. The Netlify function reads the source
+account without signing in. It uses the same host-level takedown list as the
+app and serves a generic preview when a public record is unavailable. The
+function does not cache the rendered HTML. The browser still loads the page
+and its data through the app.
 The seal is reused from the landing site. Fonts are bundled locally, with
 their licence files emitted under `/licenses/`.
 

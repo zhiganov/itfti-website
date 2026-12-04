@@ -77,7 +77,19 @@ function postRecord(session, action, body) {
   });
 }
 
-export function createApi(fetcher = boundedFetch) {
+function pdsRequestUrl(pds, method, query) {
+  const url = new URL(pds);
+  const basePath = url.pathname.replace(/\/$/, '');
+  url.pathname = `${basePath}/xrpc/com.atproto.repo.${method}`;
+  url.search = query.toString();
+  return url.href;
+}
+
+export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } = {}) {
+  // The browser client is long-lived. Only the share function opts in, with
+  // one client per request to keep identity and PDS selection consistent.
+  const didDocuments = reuseDidDocuments ? new Map() : null;
+
   async function read(url) {
     const response = await fetcher(url, { cache: 'no-store', credentials: 'omit' });
     let data;
@@ -120,7 +132,13 @@ export function createApi(fetcher = boundedFetch) {
     return data.did;
   }
 
-  async function didDocument(did) {
+  function didDocument(did) {
+    if (!didDocuments) return fetchDidDocument(did);
+    if (!didDocuments.has(did)) didDocuments.set(did, fetchDidDocument(did));
+    return didDocuments.get(did);
+  }
+
+  async function fetchDidDocument(did) {
     if (!validDid(did)) throw new Error('This profile URL does not contain a valid DID.');
     let url = `https://plc.directory/${encodeURIComponent(did)}`;
     if (did.startsWith('did:web:')) {
@@ -138,13 +156,17 @@ export function createApi(fetcher = boundedFetch) {
       entry.type === 'AtprotoPersonalDataServer' && [ '#atproto_pds', `${did}#atproto_pds` ].includes(entry.id)
     );
     if (!service || typeof service.serviceEndpoint !== 'string') throw new Error('This account does not advertise a personal data server.');
-    return httpsUrl(service.serviceEndpoint, 'Account server').replace(/\/$/, '');
+    const endpoint = httpsUrl(service.serviceEndpoint, 'Account server');
+    if (endpoint.includes('?') || endpoint.includes('#')) {
+      throw new Error('The account server address must not contain a query or fragment.');
+    }
+    return endpoint;
   }
 
   async function readRecord(did) {
     const pds = await pdsFor(did);
     const query = new URLSearchParams({ repo: did, collection: COLLECTION, rkey: RECORD_KEY });
-    const source = `${pds}/xrpc/com.atproto.repo.getRecord?${query}`;
+    const source = pdsRequestUrl(pds, 'getRecord', query);
     const { response, data } = await read(source);
     if ([400, 404].includes(response.status) && data.error === 'RecordNotFound') return { record: null, cid: null, source };
     if (!response.ok) throw new Error('The impact record could not be loaded. Try again before editing.');
@@ -169,7 +191,7 @@ export function createApi(fetcher = boundedFetch) {
     if (!validRkey(rkey)) throw new InvalidProjectRecord();
     const pds = await pdsFor(did);
     const query = new URLSearchParams({ repo: did, collection, rkey });
-    const { response, data } = await read(`${pds}/xrpc/com.atproto.repo.getRecord?${query}`);
+    const { response, data } = await read(pdsRequestUrl(pds, 'getRecord', query));
     if ([400, 404].includes(response.status) && data?.error === 'RecordNotFound') return null;
     if (!response.ok) throw new Error('The account server could not load this record.');
     if (data?.uri !== `at://${did}/${collection}/${rkey}` || typeof data.cid !== 'string' || !data.cid) {
@@ -184,7 +206,7 @@ export function createApi(fetcher = boundedFetch) {
     const seenCursors = new Set();
     const records = new Map();
     for (let page = 0; page < 100; page++) {
-      const { response, data } = await read(`${pds}/xrpc/com.atproto.repo.listRecords?${query}`);
+      const { response, data } = await read(pdsRequestUrl(pds, 'listRecords', query));
       if (!response.ok || !Array.isArray(data?.records)) throw new Error('The account server could not list these records.');
       for (const entry of data.records) {
         const ref = recordRef(entry?.uri, collection);

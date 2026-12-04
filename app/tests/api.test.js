@@ -12,14 +12,14 @@ const other = 'did:plc:zyxwvutsrqponmlkjihgfedc';
 const record = makeRecord({ summary: 'Fictional work.', areas: '', reports: [] });
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 const doc = { id: DID, alsoKnownAs: ['at://fictional.example.org'], service: [{ id: '#atproto_pds', type: 'AtprotoPersonalDataServer', serviceEndpoint: 'https://pds.example.org' }] };
-function reader(value = { uri: recordUri(DID), cid: 'bafyreitest', value: record }) {
+function reader(value = { uri: recordUri(DID), cid: 'bafyreitest', value: record }, { identity = doc, reuseDidDocuments } = {}) {
   const calls = [];
   const api = createApi(async (url, options) => {
     calls.push({ url, options });
-    if (url.includes('plc.directory')) return json(doc);
+    if (url.includes('plc.directory')) return json(identity);
     if (url.includes('resolveHandle')) return json({ did: DID });
     return json(value, value.error ? 400 : 200);
-  });
+  }, { reuseDidDocuments });
   return { api, calls };
 }
 
@@ -43,6 +43,38 @@ test('handle resolution verifies the reverse DID binding', async () => {
   assert.equal(await reader().api.resolveDid('@fictional.example.org'), DID);
   await assert.rejects(reader().api.resolveDid('unbound.example.org'), /do not agree/);
   await assert.rejects(reader().api.resolveDid('https://example.org'), /Enter a Bluesky handle/);
+});
+
+test('one preview client reuses its verified DID document while browser reads stay fresh', async () => {
+  const handle = 'fictional.example.org';
+  const preview = reader(undefined, { reuseDidDocuments: true });
+  assert.equal(await preview.api.resolveDid(handle), DID);
+  await preview.api.readRecord(DID);
+  await preview.api.readRecord(DID);
+  assert.equal(preview.calls.filter(({ url }) => url.includes('plc.directory')).length, 1);
+
+  const browser = reader();
+  await browser.api.resolveDid(handle);
+  await browser.api.readRecord(DID);
+  assert.equal(browser.calls.filter(({ url }) => url.includes('plc.directory')).length, 2);
+});
+
+test('PDS reads preserve a path prefix and require an endpoint without a query or fragment', async () => {
+  const withEndpoint = (serviceEndpoint) => reader(undefined, {
+    identity: { ...doc, service: [{ ...doc.service[0], serviceEndpoint }] },
+  });
+  const prefixed = withEndpoint('https://pds.example.org/atproto/');
+  const { source } = await prefixed.api.readRecord(DID);
+  const url = new URL(source);
+  assert.equal(url.pathname, '/atproto/xrpc/com.atproto.repo.getRecord');
+  assert.equal(url.searchParams.get('repo'), DID);
+  assert.equal(prefixed.calls[1].url, source);
+
+  for (const suffix of ['?mode=read', '#records', '?', '#']) {
+    const invalid = withEndpoint(`https://pds.example.org/atproto/${suffix}`);
+    await assert.rejects(invalid.api.readRecord(DID), /address must not contain a query or fragment/);
+    assert.equal(invalid.calls.length, 1);
+  }
 });
 
 test('creates, edits and deletes use the authenticated DID, self key and CAS', async () => {
@@ -289,12 +321,14 @@ test('bounded transport rejects declared and streamed oversize bodies and preser
 
 test('bounded transport rejects JSON with a list longer than the limit, at any depth', async () => {
   const list = (n) => Array(n).fill({});
-  const fetchJson = (value) => boundedFetch('https://example.org', {}, async () => new Response(JSON.stringify(value)));
+  const fetchJson = (value, prefix = '') => boundedFetch('https://example.org', {}, async () => new Response(prefix + JSON.stringify(value)));
   await assert.rejects(fetchJson({ id: 'did:web:example.org', service: list(MAX_ARRAY_ITEMS + 1) }), /unexpectedly long list/);
   await assert.rejects(fetchJson({ a: { b: [[0], list(MAX_ARRAY_ITEMS + 1)] } }), /unexpectedly long list/);
   await assert.rejects(fetchJson(Array(MAX_ARRAY_ITEMS + 1).fill(1)), /unexpectedly long list/);
   const allowed = { service: list(MAX_ARRAY_ITEMS) };
   assert.deepEqual(await (await fetchJson(allowed)).json(), allowed);
+  assert.deepEqual(await (await fetchJson(allowed, '\uFEFF\n')).json(), allowed);
+  await assert.rejects(fetchJson({ service: list(MAX_ARRAY_ITEMS + 1) }, '\uFEFF\n'), /unexpectedly long list/);
   // Non-JSON and malformed bodies pass through unchanged for the caller to handle.
   assert.equal(await (await boundedFetch('https://example.org', {}, async () => new Response('[not json'))).text(), '[not json');
   assert.equal(await (await boundedFetch('https://example.org', {}, async () => new Response('plain text'))).text(), 'plain text');
