@@ -20,6 +20,8 @@ for (const [address, prefix] of [
 const globalUnicast = new BlockList();
 globalUnicast.addSubnet('2000::', 3, 'ipv6');
 const dnsLabel = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const MAX_PENDING_LOOKUPS = 4;
+let pendingLookups = 0;
 
 function publicUrl(input) {
   const raw = input instanceof URL ? input.href : input;
@@ -50,10 +52,17 @@ async function resolveAddress(hostname, signal, lookup) {
   });
   let answers;
   try {
-    const resolution = Promise.resolve().then(() => {
+    const resolution = Promise.resolve().then(async () => {
       signal.throwIfAborted();
-      // An absolute query prevents resolver search suffixes from changing the destination.
-      return lookup(`${hostname}.`, { all: true });
+      if (pendingLookups >= MAX_PENDING_LOOKUPS) throw new Error('Public DNS is busy.');
+      pendingLookups++;
+      try {
+        // An absolute query prevents resolver search suffixes from changing the destination.
+        return await lookup(`${hostname}.`, { all: true });
+      } finally {
+        // The OS lookup can outlive the request. Hold its slot until it settles.
+        pendingLookups--;
+      }
     });
     answers = await Promise.race([aborted, resolution]);
   } finally {

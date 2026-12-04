@@ -226,6 +226,28 @@ test('an elapsed shared deadline rejects pending DNS and a late answer cannot co
   assert.equal(dnsCalls.length, 1);
 });
 
+test('pending DNS lookups keep their slots after caller aborts and release them when they settle', async () => {
+  let finishLookups;
+  const pending = new Promise(resolve => { finishLookups = resolve; });
+  const caller = new AbortController();
+  const active = Array.from({ length: 4 }, () => fixture({ lookup: () => pending }));
+  const reads = active.map(({ fetcher }) => fetcher(URL_STRING, { signal: caller.signal }));
+  const denied = fixture();
+  try {
+    await setImmediate();
+    caller.abort();
+    await Promise.all(reads.map(read => assert.rejects(read, { name: 'AbortError' })));
+    assert.ok(active.every(({ dnsCalls }) => dnsCalls.length === 1));
+    await assert.rejects(denied.fetcher(URL_STRING), /Public DNS is busy/);
+    assert.equal(denied.dnsCalls.length, 0);
+  } finally {
+    finishLookups([V4]);
+    await setImmediate();
+  }
+  assert.ok(active.every(({ connections }) => connections.length === 0));
+  assert.equal((await denied.fetcher(URL_STRING)).status, 200);
+});
+
 test('a caller abort reaches the HTTPS request and tears down a pending body', async () => {
   const shared = new AbortController();
   const caller = new AbortController();

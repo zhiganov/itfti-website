@@ -15,5 +15,5 @@ function loadApp() {
 
 export default createShareHandler({
   loadApp,
-  createClient: (signal) => createApi(createPublicFetcher(signal)),
+  createClient: (signal) => createApi(createPublicFetcher(signal), { reuseDidDocuments: true }),
 });
