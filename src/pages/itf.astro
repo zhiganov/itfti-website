@@ -1,7 +1,9 @@
 ---
 import Base from "../layouts/Base.astro";
+import CopyButton from "../components/CopyButton.astro";
 import InstallCommands from "../components/InstallCommands.astro";
 const repo = "https://github.com/zhiganov/impact-to-funding";
+const profilePrompt = "A fictional repair café has held three monthly sessions. Using only that fact, show me an itf.profile-draft/0.1-local JSON draft. Keep it in this conversation. Don't invent outcomes, browse, connect profile tools, or publish.";
 const jobs = [
   ["Ask for support", "When you need money, time or access to keep going. You get a request built from your own evidence and from funders' own pages, with each call marked open or closed and the date checked. It sticks to what you can back up."],
   ["Check a claim before it goes public", "When you're about to say what your work achieved. ItF keeps what you did apart from what it caused, and looks for what counts against it before anyone else does."],
@@ -62,6 +64,18 @@ const starts = [
       <p>Pick your agent and run the command in your terminal.</p>
       <InstallCommands />
       <p class="fine">Using another agent? ItF's <a href="https://github.com/zhiganov/impact-to-funding/blob/main/mcp/README.md">library server</a> works with any MCP client.</p>
+    </div>
+  </section>
+
+  <section class="course grid" aria-labelledby="profile-draft">
+    <h2 id="profile-draft" class="head">Try a fictional profile draft</h2>
+    <div class="body">
+      <p><a href="#install">Install ItF</a> and invoke it in your agent. Then paste this prompt to try a profile draft using fictional information.</p>
+      <blockquote><p>{profilePrompt}</p></blockquote>
+      <div><CopyButton text={profilePrompt} label="Copy prompt" /></div>
+      <p>For a draft about your own work, save the JSON to a file. Switch back to your original editor tab, or <a href="https://app.itfti.org/edit">open the profile editor</a> if you haven’t started. Choose <strong>Import a profile draft</strong>, review the changes, and publish only if you want them to be public.</p>
+      <h3>Connect profile tools</h3>
+      <p>Want your agent to work directly with your profile? <a href={`${repo}/blob/main/docs/hosted-profile-mcp.md`}>See the optional connection guide</a> for the separate browser sign-in and how to approve changes. You can edit in the app or import a JSON draft without connecting profile tools.</p>
     </div>
   </section>
 

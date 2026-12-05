@@ -250,6 +250,47 @@ async function delayFileText(page) {
   });
 }
 
+test('agent draft instructions leave the open editor and its unsaved fields intact', async ({ page, context }) => {
+  const state = await fixture(page, { published: false });
+  await context.route('https://itfti.org/itf', (route) => route.fulfill({
+    contentType: 'text/html',
+    body: '<h1 id="profile-draft">Try a fictional profile draft</h1>',
+  }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Use ItF in your agent' })).toHaveAttribute('href', 'https://itfti.org/itf#install');
+  await page.getByRole('link', { name: 'Create or edit your profile' }).press('Enter');
+  const summary = page.getByLabel('What are you working on?');
+  const areas = page.getByLabel('Areas of impact', { exact: true });
+  await summary.fill('An unsaved fictional summary.');
+  await areas.fill('Repair & reuse');
+
+  const popup = page.waitForEvent('popup');
+  await page.getByRole('link', { name: 'Prepare a draft with your agent (opens in a new tab)' }).press('Enter');
+  const instructions = await popup;
+  await expect(instructions).toHaveURL('https://itfti.org/itf#profile-draft');
+  await instructions.close();
+  await page.bringToFront();
+  await expect(page).toHaveURL(/\/edit$/);
+  await expect(summary).toHaveValue('An unsaved fictional summary.');
+  await expect(areas).toHaveValue('Repair & reuse');
+
+  const importedSummary = 'A fictional repair café has held three monthly sessions.';
+  await page.getByLabel('Agent-prepared JSON draft (optional)').setInputFiles(draftFile({ summary: importedSummary }));
+  page.once('dialog', async (dialog) => {
+    expect(dialog.message()).toContain('Replace the fields supplied by this draft?');
+    await dialog.accept();
+  });
+  await page.getByRole('button', { name: 'Import draft', exact: true }).press('Enter');
+  await expect(summary).toHaveValue(importedSummary);
+  await expect(areas).toHaveValue('Repair & reuse');
+  await page.getByRole('button', { name: 'Review before publishing' }).press('Enter');
+  await expect(page.getByText(importedSummary, { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Publish my impact profile' })).toBeDisabled();
+  expect(state.writes()).toBe(0);
+  expect(state.errors).toEqual([]);
+});
+
 test('JSON import preserves source fields and publishes only after review and approval', async ({ page }) => {
   const state = await fixture(page);
   state.record().futureField = 'preserve this compatible field';

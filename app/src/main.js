@@ -40,6 +40,7 @@ let activeUrl = window.location.pathname + window.location.search + window.locat
 
 const relaxedStyles = (path) => path.startsWith('/project/') || path.startsWith('/projects/');
 const AUTH_RETURN_KEY = 'itfti:oauth-project-return';
+const ITF_INSTALL_URL = 'https://itfti.org/itf';
 
 function projectEditRoute(path) {
   if (path === PROJECTS_PATH) return { list: true };
@@ -102,6 +103,7 @@ function home(main, version) {
       el('p', { className: 'lede' }, 'A public place to explain what you work on, what you’re learning, and what would help it continue.'),
       link('/edit', 'Create or edit your profile', { className: 'button' }),
       el('p', { className: 'hint' }, 'Use your existing Bluesky / ATProto account. New to ATProto? ', link('/edit#account-creation', 'Create an account')),
+      el('p', { className: 'hint' }, link(`${ITF_INSTALL_URL}#install`, 'Use ItF in your agent', { target: '_self' }), ' to try drafting an impact profile.'),
     ),
     el('section', { className: 'reading-column' },
       el('h2', {}, 'A profile you can take with you'),
@@ -430,7 +432,9 @@ async function editor(main, version) {
       importDraft(draftInput.querySelector('input').files[0]);
     } },
     el('h2', {}, 'Import a profile draft'),
-    el('p', {}, 'Apply fields prepared by your agent, then check them here before publishing. ', link('/examples/profile-draft-fictional.json', 'Fictional JSON example', { target: '_blank', rel: 'noopener noreferrer' })),
+    el('p', {}, link(`${ITF_INSTALL_URL}#profile-draft`, 'Prepare a draft with your agent (opens in a new tab)', { target: '_blank', rel: 'noopener noreferrer' }),
+      '. Return to this tab with your JSON file, import it, and review the changes before publishing. ',
+      link('/examples/profile-draft-fictional.json', 'Fictional JSON example', { target: '_blank', rel: 'noopener noreferrer' })),
     draftInput,
     el('button', { type: 'submit', className: 'button secondary', disabled: writing || importing }, importing ? 'Importing…' : 'Import draft'));
     const counter = el('p', { className: 'hint', id: 'summary-count', 'aria-live': 'polite' }, `${graphemes(fields.summary)} / 300 characters`);

@@ -1,4 +1,6 @@
 ---
+import CopyButton from "./CopyButton.astro";
+
 // Short install commands, matching the ItF README and installation guide (docs/install.md).
 // Claude Code: the plugin. Codex and OpenCode: the skills CLI pinned to the release tag,
 // with a one-line clone as the fallback. Update the tag here when a new release is checked.
@@ -51,7 +53,7 @@ claude plugin install itf@impact-to-funding`,
       <p class="step">{h.step}</p>
       <div class="code">
         <pre><code>{h.command}</code></pre>
-        <button type="button" class="copy" data-copy={h.command}>Copy</button>
+        <CopyButton class="copy" text={h.command} />
       </div>
       <p class="step">{h.then} <code>{h.invoke}</code>. {h.note}</p>
       {h.alt && <p class="fine">No Node.js? Clone the release instead: <code class="alt">{h.alt}</code></p>}
@@ -98,16 +100,7 @@ claude plugin install itf@impact-to-funding`,
     position: absolute;
     top: 10px;
     right: 10px;
-    font: 700 0.95rem/1 var(--display);
-    color: var(--paper);
-    background: var(--red);
-    border: 0;
-    padding: 9px 14px;
-    cursor: pointer;
-    min-width: 72px;
-    min-height: 44px;
   }
-  .copy:hover { background: var(--red-deep); }
   .fine { font-size: 0.9rem; max-width: 70ch; }
   .alt { overflow-wrap: anywhere; }
   @media (max-width: 720px) {
@@ -142,16 +135,5 @@ claude plugin install itf@impact-to-funding`,
         if (k === "ArrowLeft") select((i - 1 + tabs.length) % tabs.length, true);
       });
     });
-    for (const b of root.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
-      b.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(b.dataset.copy ?? "");
-          b.textContent = "Copied";
-        } catch {
-          b.textContent = "Select and copy";
-        }
-        setTimeout(() => (b.textContent = "Copy"), 2000);
-      });
-    }
   }
 </script>
