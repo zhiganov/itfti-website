@@ -1,0 +1,50 @@
+---
+import Base from "../layouts/Base.astro";
+import entries from "../data/changelog.json";
+
+const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
+---
+<Base title="Changelog · ItFtI" description="Recent updates to the ItFtI website and profile app.">
+  <section class="intro grid" aria-labelledby="changelog">
+    <h1 id="changelog" class="heading">Changelog</h1>
+    <p class="body">What’s changed on itfti.org and in the <a href="https://app.itfti.org">ItFtI profile app</a>.</p>
+  </section>
+
+  <ol class="entries" role="list" aria-label="Changes, newest first">
+    {entries.map((entry) => (
+      <li class="entry grid">
+        <p class="heading entry-meta">
+          <time datetime={entry.date}>{dateFormat.format(new Date(entry.date))}</time>
+          <span>{entry.area}</span>
+        </p>
+        <div class="body">
+          <h2>{entry.title}</h2>
+          <p>{entry.summary}</p>
+          {entry.link && <p><a href={entry.link.href}>{entry.link.label}</a></p>}
+        </div>
+      </li>
+    ))}
+  </ol>
+
+  <section class="skill-notes grid" aria-labelledby="skill-notes">
+    <h2 id="skill-notes" class="heading">Skill releases</h2>
+    <p class="body">For changes to the Impact to Funding skill you install in your agent, see the <a href="https://github.com/zhiganov/impact-to-funding/releases">skill release notes</a>.</p>
+  </section>
+</Base>
+
+<style>
+  .intro { padding-block: clamp(32px, 5vw, 72px); align-items: baseline; }
+  .intro p { font-size: var(--step-1); }
+  .heading { grid-column: 1 / span 4; }
+  .body { grid-column: 5 / -1; min-width: 0; }
+  .entries { list-style: none; padding: 0; border-top: 4px solid var(--red); }
+  .entry { max-width: none; padding-block: clamp(24px, 3vw, 40px); border-bottom: 2px solid var(--red); }
+  .entry-meta { display: grid; gap: 4px; align-content: start; }
+  time { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .entry .body { display: grid; gap: 12px; }
+  .skill-notes { padding-top: clamp(32px, 5vw, 72px); }
+  @media (max-width: 900px) {
+    .intro, .entry, .skill-notes { row-gap: 16px; }
+    .heading, .body { grid-column: 1 / -1; }
+  }
+</style>

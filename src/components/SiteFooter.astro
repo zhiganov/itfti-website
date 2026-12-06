@@ -1,6 +1,7 @@
 ---
 interface Props { formatLicence?: "CC0" }
 const { formatLicence } = Astro.props;
+const onChangelog = ["/changelog", "/changelog.html"].includes(Astro.url.pathname);
 ---
 <footer class="site-footer" aria-labelledby="footer-title">
   <div class="footer-inner">
@@ -22,6 +23,7 @@ const { formatLicence } = Astro.props;
           <li><a href="/itf">For builders</a></li>
           <li><a href="/fti">For funders</a></li>
           <li><a href="/fti/needs">Organisation needs</a></li>
+          <li><a href="/changelog" aria-current={onChangelog ? "page" : undefined}>Changelog</a></li>
         </ul>
       </nav>
     </div>

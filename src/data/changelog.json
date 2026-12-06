@@ -1,0 +1,37 @@
+[
+  {
+    "date": "2026-12-05",
+    "area": "Website and profile app",
+    "title": "Try drafting a profile with your agent",
+    "summary": "Start from the app home or the profile editor. Choose your agent and copy a fictional prompt. The instructions open in a new tab from the editor, so you can return to the draft you were working on.",
+    "link": { "href": "/itf#profile-draft", "label": "Try a fictional profile draft" }
+  },
+  {
+    "date": "2026-12-04",
+    "area": "Profile app",
+    "title": "Public app links show what you’re sharing",
+    "summary": "Links to a public profile, project or theory of change carry a title and description for that record. Previews of outside readings credit the publishing account.",
+    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/84", "label": "Read about public app previews" }
+  },
+  {
+    "date": "2026-12-04",
+    "area": "Profile app",
+    "title": "Publish a project page with an outside reading",
+    "summary": "You can publish an unclaimed page for a project you don’t run. The page names the publishing account, labels the outside reading, and links to the publisher for claim or removal requests.",
+    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/82", "label": "Read about unclaimed project pages" }
+  },
+  {
+    "date": "2026-12-04",
+    "area": "Website",
+    "title": "Website link previews explain where you’ll land",
+    "summary": "Shared links describe the page they point to. Readers can tell whether a link leads to guidance for builders, the funder format, or a guide to asking for skilled help.",
+    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/80", "label": "Read about website previews" }
+  },
+  {
+    "date": "2026-12-04",
+    "area": "Profile app",
+    "title": "Find profiles by area of impact",
+    "summary": "Follow an area tag on a profile or project to find other public profiles using that tag. The editors suggest existing tags when you add your own.",
+    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/78", "label": "Read about areas of impact" }
+  }
+]
