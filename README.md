@@ -7,6 +7,15 @@ Landing site for itfti.org, joining two projects:
 
 The site is built with Astro and deployed to Netlify at itfti.org. Run `npm run build` for the static production build.
 
+## Website changelog
+
+When a user-visible website or profile app change ships, add an entry at the
+top of [`src/data/changelog.json`](src/data/changelog.json). Use the live date
+(`YYYY-MM-DD`), the affected area, a short title, and a plain description of
+what changed for readers. Include a `link` with `href` and `label` when guidance
+or a merged PR is useful. The list appears at `/changelog`. Skill release notes
+stay in the [Impact to Funding repository](https://github.com/zhiganov/impact-to-funding/releases).
+
 ## Public formats
 
 - `/fti/format` and `/fti/publish`: the funder file format and publishing guide.

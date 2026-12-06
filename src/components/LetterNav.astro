@@ -1,6 +1,6 @@
 ---
 // Navigation is the name: each of the five letters I-t-F-t-I opens one part of the site.
-interface Props { current: "home" | "itf" | "loop" | "fti" | "together" }
+interface Props { current?: "home" | "itf" | "loop" | "fti" | "together" }
 const { current } = Astro.props;
 const letters = [
   { id: "home", glyph: "I", label: "Home", shortLabel: "Home", href: "/" },
