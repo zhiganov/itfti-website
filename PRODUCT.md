@@ -67,10 +67,11 @@ One loop from both ends. ItF works from the builder's side (impact → funding);
 - **Hosted profile MCP:** the optional service at `https://mcp.itfti.org/mcp`
   exposes eight tools for public reads/search, drafting, browser-confirmed
   publication/removal, opt-in chat publishing, connection-only publishing
-  revocation and account-wide sign-out. Browser confirmation is the default and
-  remains mandatory for first publication and removal. Chat publishing delegates
-  update authority to the client, which must obtain approval of each exact
-  draft. The server keeps an index and sign-in sessions; the source profile
+  revocation and account-wide sign-out. Browser confirmation is the default. A person
+  can opt in at sign-in to approving text-only publications, edits and removals
+  in chat, which delegates that authority to the client; the client must obtain
+  approval of each exact change. New theory-of-change diagrams always need the
+  browser. The server keeps an index and sign-in sessions; the source profile
   stays in its author's PDS. The planned hosted library/guidance connector stays
   separate from this profile service.
 - **Monitoring:** Netlify uses hosting logs for page views and referral sources.

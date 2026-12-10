@@ -133,12 +133,13 @@ index, encrypted account sessions, client registrations and pending
 confirmations. The static app still reads the PDS directly; it does not use
 that index as its source.
 
-Browser confirmation is the default. First publication and removal always
-return a short-lived confirmation link. The person opens it, checks the account
-and exact action, and confirms in their browser.
+Browser confirmation is the default: the server returns a short-lived
+confirmation link, and the person opens it, checks the account and exact
+action, and confirms in their browser.
 
-At sign-in, **Allow updates in this connection** lets an existing profile's
-updates be approved in chat. The client must show the signed-in handle and exact
+At sign-in, **Allow this app to publish or remove text-only ItFtI records**
+lets text-only publications, edits and removals be approved in chat. New
+theory-of-change diagrams still need the browser. The client must show the signed-in handle and exact
 diff and wait for approval of that draft. The server checks the connection's
 grant, one-use draft ID and record revision; it relies on the client for chat
 approval. Existing connections keep browser confirmation until they opt in.

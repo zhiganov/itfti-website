@@ -34,9 +34,9 @@ for development, the dependency advisory and the separate hosting gates.
 An optional [hosted profile MCP](https://github.com/zhiganov/itfti-server) runs
 at `https://mcp.itfti.org/mcp`, separately from the landing site and profile
 app. It keeps a public profile index and encrypted sign-in sessions. Browser
-confirmation is the default. People can opt in to approving existing-profile updates in chat,
-delegating update authority to that client. First publication and removal stay
-browser-confirmed. The [client setup guide](https://github.com/zhiganov/impact-to-funding/blob/main/docs/hosted-profile-mcp.md)
+confirmation is the default. People can opt in to approving text-only publications, edits and removals in
+chat, delegating that authority to the client. New theory-of-change diagrams
+always need the browser. The [client setup guide](https://github.com/zhiganov/impact-to-funding/blob/main/docs/hosted-profile-mcp.md)
 explains the connection and its verification limits.
 
 ## Logo
