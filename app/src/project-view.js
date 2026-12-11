@@ -166,14 +166,25 @@ async function showReadings(slot, api, readings, projectUri) {
   if (slot.isConnected && views.some(Boolean)) slot.replaceChildren(section('Readings', views));
 }
 
+export function summaryFirstLine(summary) {
+  return typeof summary === 'string' ? summary.split('\n').map(line => line.trim()).find(Boolean) || '' : '';
+}
+
+export function projectListItem(href, record) {
+  const summary = summaryFirstLine(record.summary);
+  return el('li', {}, link(href, record.name),
+    record.status && el('span', { className: 'hint project-list-status' }, ` · ${record.status}`),
+    summary && el('p', { className: 'project-list-summary' }, summary));
+}
+
 export async function showProfileProjects(main, api, did) {
   const slot = el('div');
   main.append(slot);
   try {
     const projects = (await api.listProjects(did)).filter(({ record }) => !record.movedTo);
     if (slot.isConnected && projects.length) slot.append(section('Projects',
-      el('ul', { className: 'plain-links' }, projects.map(({ key, record }) =>
-        el('li', {}, link(projectPath(did, key), record.name))))));
+      el('ul', { className: 'plain-links project-list' }, projects.map(({ key, record }) =>
+        projectListItem(projectPath(did, key), record)))));
   } catch {
     if (slot.isConnected) slot.append(el('p', { className: 'hint' }, 'Projects could not be loaded.'));
   }
