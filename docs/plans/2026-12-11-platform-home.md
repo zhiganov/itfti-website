@@ -1,6 +1,6 @@
 # Make itfti-website the platform's home
 
-**Status:** in progress. Steps 1 to 6 done 2026-12-11. Decided by Artem: the lexicons and platform designs belong to the platform (app + server), not to the ItF skill.
+**Status:** done 2026-12-11, apart from removing ItF's pointer files after v0.9.1 ships. Decided by Artem: the lexicons and platform designs belong to the platform (app + server), not to the ItF skill.
 
 ## Why
 
@@ -27,7 +27,8 @@ The record lexicons and the platform's design docs grew up in `impact-to-funding
 4. **Leave stubs in `impact-to-funding`:** each moved doc becomes a one-line pointer for a release, so old links and release notes still resolve. Update ItF's docs index. Done 2026-12-11: the 10 files are pointers, and the index links here. Remove the pointers after the next ItF release.
 5. **Update inbound links** elsewhere: about 30 files across the skill, the app, the server, itfti-brain and harmonica-brain. Done 2026-12-11: 21 links in 13 files (harmonica-brain had none).
 6. ~~**Transfer #177 and #102.**~~ Done 2026-12-11: now #117 and #118; the old links redirect.
-7. Note the move in ItF's next release notes.
+7. ~~Note the move in ItF's next release notes.~~ Done 2026-12-11 in the v0.9.1 draft.
+8. **After v0.9.1 ships:** delete the 10 pointer files in impact-to-funding. Nothing in the five repos links to them any more, and ItF's docs index already points here.
 
 ## Open
 
