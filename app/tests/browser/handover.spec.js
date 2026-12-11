@@ -317,3 +317,43 @@ test('the new owner learns when the offer was withdrawn', async ({ page, mockAcc
   await expect(page.locator('.origin-note')).toHaveText(`${holderName} withdrew the offer of ${mapleDesk.project.name}. Your page stands on its own.`);
 });
 
+
+test('Your projects lists pages offered to you, then says when you have started your page', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, signedInAs: reader });
+  offerTo(account, reader);
+  await page.goto('/projects/edit');
+  const offered = page.getByRole('region', { name: 'Offered to you' });
+  await expect(offered).toContainText(`${mapleDesk.project.name}, offered by ${holderName}.`);
+  await expect(offered.getByRole('link', { name: 'Start your page from this one' })).toHaveAttribute('href', startUrl);
+
+  account.store(projectCollection, newKey, {
+    $type: projectCollection, name: 'Maple Desk (own account)', movedFrom: oldUri, createdAt: '2026-12-05T10:00:00Z',
+  }, reader);
+  await page.reload();
+  await expect(offered).toContainText(`You started your page: open it. ${holderName} still needs to mark theirs moved.`);
+  await expect(offered.getByRole('link', { name: 'open it' })).toHaveAttribute('href', `/projects/edit/${newKey}`);
+  expect(account.writes).toEqual([]);
+});
+
+test('Your projects tells the holder a page is waiting to be marked moved, and the link opens that step', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  offerTo(account, reader);
+  account.store(projectCollection, newKey, {
+    $type: projectCollection, name: 'Maple Desk (own account)', movedFrom: oldUri, createdAt: '2026-12-05T10:00:00Z',
+  }, reader);
+  await page.goto('/projects/edit');
+  const waiting = page.getByRole('region', { name: 'Waiting for you' });
+  await expect(waiting).toContainText(`@reader.example started their page from ${mapleDesk.project.name}: Maple Desk (own account).`);
+  await expect(page.getByRole('region', { name: 'Offered to you' })).toHaveCount(0);
+  await waiting.getByRole('link', { name: `Mark ${mapleDesk.project.name} moved` }).click();
+  await expect(page).toHaveURL(`${editorProjectUrl}#handover`);
+  await expect(handover(page).getByRole('heading', { name: 'Hand this page over' })).toBeFocused();
+  await expect(handover(page)).toContainText('They started their page');
+});
+
+test('the holder’s offer says where the other account will see it', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  offerTo(account, reader);
+  await page.goto(editorProjectUrl);
+  await expect(handover(page)).toContainText('It shows under Offered to you on their Your projects page when they sign in with @reader.example.');
+});

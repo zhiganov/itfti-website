@@ -87,6 +87,23 @@ export async function mockProjectEditorRequests(page, {
     const action = url.pathname.split('.').at(-1);
     const did = identities.get(url.hostname);
     if (method === 'GET' && url.href === 'https://mcp.itfti.org/api/areas') return reply({ areas: [] });
+    // The public index, worked out from the records held here.
+    if (method === 'GET' && url.origin === 'https://mcp.itfti.org' && url.pathname === '/api/projects') {
+      const offeredTo = query.get('offeredTo');
+      const movedFrom = query.get('movedFrom');
+      const contributor = query.get('contributor');
+      const projects = [...records.values()].filter(({ uri: address }) => address.split('/')[3] === projectCollection)
+        .filter(({ value }) => !value.movedTo
+          && (!offeredTo || value.offeredTo === offeredTo)
+          && (!movedFrom || value.movedFrom === movedFrom)
+          && (!contributor || value.contributors?.includes(contributor)))
+        .map(({ uri: address, cid, value }) => {
+          const [, , repo, , rkey] = address.split('/');
+          const handle = [...identities].find(([, identity]) => identity === repo)?.[0] ?? repo;
+          return { uri: address, did: repo, key: rkey, handle, displayName: repo === owner ? 'Fictional Neighbours Network' : '', record: value, cid };
+        });
+      return reply({ projects, cursor: null });
+    }
     if (method === 'GET' && did && url.pathname === '/.well-known/did.json') {
       return reply({
         id: did, alsoKnownAs: [`at://${url.hostname}`],
