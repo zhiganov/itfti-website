@@ -1,10 +1,10 @@
 # Make itfti-website the platform's home
 
-**Status:** proposed, 2026-12-11. Decided by Artem: the lexicons and platform designs belong to the platform (app + server), not to the ItF skill.
+**Status:** proposed, 2026-12-11; step 1 done the same day. Decided by Artem: the lexicons and platform designs belong to the platform (app + server), not to the ItF skill.
 
 ## Why
 
-The record lexicons and the platform's design docs grew up in `impact-to-funding` (the skill). Three repos now keep lexicon copies, and they have drifted: on 2026-12-11 itfti-server's `org.itfti.project.json` differed from the app's and the skill's.
+The record lexicons and the platform's design docs grew up in `impact-to-funding` (the skill). Three repos now keep lexicon copies, and they have drifted: on 2026-12-11 itfti-server's `org.itfti.project.json` differed from the app's and the skill's. The handover work (ItF#217) brought them back in line later that day, but only because one change edited all three by hand; the next one may not.
 
 ## What moves
 
@@ -15,11 +15,13 @@ The record lexicons and the platform's design docs grew up in `impact-to-funding
 | 2 fictional examples: `examples/guilds-itfti-atproto.md`, `examples/guild-curation.md` | `docs/design/examples/` |
 | Issues #177, #102 | transferred (same owner) |
 
+`org.itfti.profile` has no copy in the skill; it already lives only in the app and itfti-server, so the drift checks in step 3 cover it there.
+
 **Stays in the skill:** the project draft guide, the draft checker (`draft.mjs`), `toc-mermaid.mjs`, their tests, and `individual-project-contributions` and `platform-handoff` (ItF guidance, not platform design).
 
 ## Order
 
-1. **Reconcile the drift** first: diff the server's `org.itfti.project.json` against the app's, and settle which is right.
+1. ~~**Reconcile the drift** first: diff the server's `org.itfti.project.json` against the app's, and settle which is right.~~ Done 2026-12-11: every lexicon the three repos share is identical, so there was nothing to settle.
 2. **Copy into itfti-website** (lexicons, docs, examples), fix relative links inside them, one PR.
 3. **Drift checks:** a script in the skill and one in itfti-server that compare their copies with itfti-website's `app/lexicons/` (by commit-pinned URL or a vendored copy plus hash), run in CI.
 4. **Leave stubs in `impact-to-funding`:** each moved doc becomes a one-line pointer for a release, so old links and release notes still resolve. Update ItF's docs index.
