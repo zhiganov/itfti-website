@@ -1,6 +1,6 @@
 # Make itfti-website the platform's home
 
-**Status:** in progress. Steps 1 to 5 done 2026-12-11. Decided by Artem: the lexicons and platform designs belong to the platform (app + server), not to the ItF skill.
+**Status:** in progress. Steps 1 to 6 done 2026-12-11. Decided by Artem: the lexicons and platform designs belong to the platform (app + server), not to the ItF skill.
 
 ## Why
 
@@ -13,7 +13,7 @@ The record lexicons and the platform's design docs grew up in `impact-to-funding
 | `tools/itfti-records/lexicons/` (12 files, incl. draft-only `group`, `supports`, `contribution`, `need`, `decision`, `concern`, `work`) | `app/lexicons/` becomes the source; draft-only lexicons go to `app/lexicons/draft/` |
 | 8 docs: `project-pages-design`, `funder-pages-design`, `project-handover-design`, `projects-and-guilds-records`, `itf-records-sketch`, `guilds-itfti-atproto`, `guild-workflow-assessment`, `guild-curation-assessment` | `docs/design/` |
 | 2 fictional examples: `examples/guilds-itfti-atproto.md`, `examples/guild-curation.md` | `docs/design/examples/` |
-| Issues #177, #102 | transferred (same owner) |
+| Issues #177, #102 | transferred (same owner): now #117 and #118 |
 
 `org.itfti.profile` has no copy in the skill; it already lives only in the app and itfti-server, so the drift checks in step 3 cover it there.
 
@@ -26,7 +26,7 @@ The record lexicons and the platform's design docs grew up in `impact-to-funding
 3. **Drift checks:** a script in the skill and one in itfti-server that compare their copies with itfti-website's `app/lexicons/` (by commit-pinned URL or a vendored copy plus hash), run in CI. Done 2026-12-11: impact-to-funding#227 and itfti-server#55 (both merged, CI green). Each fetches `main` rather than a pinned commit and also runs daily, so a change here shows up in their CI the next morning.
 4. **Leave stubs in `impact-to-funding`:** each moved doc becomes a one-line pointer for a release, so old links and release notes still resolve. Update ItF's docs index. Done 2026-12-11: the 10 files are pointers, and the index links here. Remove the pointers after the next ItF release.
 5. **Update inbound links** elsewhere: about 30 files across the skill, the app, the server, itfti-brain and harmonica-brain. Done 2026-12-11: 21 links in 13 files (harmonica-brain had none).
-6. **Transfer #177 and #102.**
+6. ~~**Transfer #177 and #102.**~~ Done 2026-12-11: now #117 and #118; the old links redirect.
 7. Note the move in ItF's next release notes.
 
 ## Open

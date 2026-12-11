@@ -182,7 +182,7 @@ any live trial.
 ## In a community dashboard: a need, a decision and a rule change
 
 This section imagines Harbour using the guild view scoped in
-[ItF#102](https://github.com/zhiganov/impact-to-funding/issues/102): an ItF module in a
+[#118](https://github.com/zhiganov/itfti-website/issues/118): an ItF module in a
 community dashboard, such as My Community, with membership kept in the community's
 admin tool. No such module exists. The screens, records and actions below are invented.
 
@@ -236,4 +236,4 @@ after the decision.
 
 **What this doesn't show.** The scenario tests whether the design covers ordinary
 guild moments. It doesn't show that a real guild would use the module or find it
-easier than the tools it already has. ItF#102's questions ask that of a real community.
+easier than the tools it already has. #118's questions ask that of a real community.

@@ -1,6 +1,6 @@
 # ItF records for community dashboards: sketch
 
-A sketch for [ItF#102](https://github.com/zhiganov/impact-to-funding/issues/102), 2026-11-15. It defines three record types that a person keeps in their own ATProto account: a profile, contributions and needs. A community dashboard such as My Community could read them to show members each other's work and requests for help. The profile record has since been built into a public-profile app as `org.itfti.profile` (see below); the contribution and need records are still sketches. All examples are fictional.
+A sketch for [#118](https://github.com/zhiganov/itfti-website/issues/118), 2026-11-15. It defines three record types that a person keeps in their own ATProto account: a profile, contributions and needs. A community dashboard such as My Community could read them to show members each other's work and requests for help. The profile record has since been built into a public-profile app as `org.itfti.profile` (see below); the contribution and need records are still sketches. All examples are fictional.
 
 ## The three records
 
