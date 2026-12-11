@@ -246,6 +246,7 @@ test('a project page lists its funding, newest first, with other applications ap
   await expect(awarded.nth(1)).toContainText('Small Grants · 2024');
   await expect(funding.getByRole('heading', { name: 'Other applications', exact: true })).toBeVisible();
   await expect(funding.locator('.funding-list').nth(1)).toContainText('Hillside Fund · 2025Not funded');
+  await expect(funding.getByRole('link', { name: 'Hillside Fund', exact: true })).toHaveAttribute('href', 'https://hillside.example');
   await expect(page.getByText('Other Project Funder')).toHaveCount(0);
 });
 

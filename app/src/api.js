@@ -151,7 +151,12 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
       throw new Error('The funding index is unavailable.');
     }
     const name = typeof data.funder?.name === 'string' ? data.funder.name.trim().slice(0, 300) : '';
-    return { name, entries: data.entries, cursor: data.cursor };
+    let website = '';
+    try {
+      const url = new URL(data.funder?.website);
+      if (url.protocol === 'https:' && url.origin === data.funder.website) website = url.origin;
+    } catch { /* No usable website: the page falls back to the host. */ }
+    return { name, website, entries: data.entries, cursor: data.cursor };
   }
 
   async function resolveDid(input) {

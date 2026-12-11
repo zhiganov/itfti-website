@@ -230,7 +230,7 @@ The colophon closes every project page, after a 2px rule. It says who published 
 
 #### Funding list
 A Funding section with up to two h3 sub-heads: Awarded, then Other applications. Each entry is one list item:
-- The funder name in bold, linked to the funder's website when it is https.
+- The funder name in bold. An awarded entry links to the funder page (`/funder/<host>`); other outcomes link to the funder's website, because a funder page lists awarded entries only.
 - A hint-size details line, each part after a middle dot: programme · year · kind · amount. Amounts are whole currency units.
 - An entry not awarded says its outcome in words on its own hint line: Waiting for a decision, Not funded or Withdrawn.
 - An Evidence link on its own line. A screen-reader-only span adds the entry's name, such as "for Riverside Trust, 2025".
@@ -239,6 +239,15 @@ On a claimed page a hint under the heading says "Stated by the project." Outcome
 
 #### Unclaimed attribution
 On an unclaimed page the funding hint is replaced by a full sentence at body size: "[Holder] says [project] received or applied for this funding. [Project] hasn't confirmed it. Each entry links to its evidence." Provenance is said in full, never shortened into a hint. Only entries with an evidence link show. The editor's preview uses the same sentence.
+
+#### Funder page
+`/funder/<host>` gathers what projects say about one funder. It is never the funder's own page:
+- The h1 is the funder's name as projects give it. Names from projects that run their own page count first, then the most common, so one record can't rename a funder. The host stays visible as the link text "Website: <host>".
+- The lede comes straight after: "ItFtI built this page from what projects say. The funder didn't write it."
+- "Projects that say this funder supported them" lists awarded entries only. Each row follows the project list item: the name link and status, the first summary line, then "Funding: programme · year · kind", who states it, and the Evidence link.
+- A claimed row says "Stated by @handle, which runs the project." in hint size. An unclaimed row shows only with evidence and says it in full, at body size: "@handle made <project>'s page and says it had this funding. <project> hasn't confirmed it."
+- No amounts, no totals, no ranking.
+- It closes with "Is something missing or wrong?": a link for the funder to publish a funder file, a link to report a wrong statement, and a link for builders to add funding to their projects.
 
 #### Project list item
 Used on profile and area pages. The project name as a link, then its status in hint size after a middle dot. Below, the first non-empty line of the summary, capped at 68ch. On area pages a hint line names the holder: "Published by @handle", or "Page made by @handle" for an unclaimed page. More rows load with a secondary button under the list; focus moves to the first new row.
