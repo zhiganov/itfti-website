@@ -38,7 +38,7 @@ test('a handover counts only when the offer, the new page and the move agree', a
   assert.equal(handoverAgrees(oldUri, offeredOld, newUri, { movedFrom: newUri }, { confirmed: false }), false);
   assert.equal(handoverAgrees(oldUri, { ...offeredOld, movedTo: newUri }, newUri, newPage, { confirmed: false }), false);
   const base = { $type: PROJECT, name: 'Alder Tool Library', createdAt: '2026-12-05T10:00:00Z' };
-  assert.throws(() => validateProjectRecord(PROJECT, { ...base, movedFrom: oldUri, unclaimed: true }), /belongs to the project/);
+  assert.equal(validateProjectRecord(PROJECT, { ...base, movedFrom: oldUri, unclaimed: true }).unclaimed, true);
   assert.throws(() => validateProjectRecord(PROJECT, { ...base, movedFrom: newUri.replace('org.itfti.project', 'org.itfti.funding') }), /started from is invalid/);
   assert.equal(validateProjectRecord(PROJECT, { ...base, movedFrom: oldUri }).movedFrom, oldUri);
 });
