@@ -132,6 +132,7 @@ details[open] summary { margin-bottom: 16px; }
 .project-list p { margin-top: 4px; max-width: 68ch; }
 .funding-list p { margin-top: 4px; }
 .funding-group { margin-top: 24px; }
+.work-section > a.button { margin-top: 16px; }
 .funding-form h3 { margin: 20px 0 12px; }
 .funding-form fieldset > .hint:first-of-type { margin-bottom: 16px; }
 .funding-form h4 { margin: 28px 0 8px; font-family: var(--display); }

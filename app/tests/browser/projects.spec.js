@@ -157,7 +157,8 @@ test('home and profile skip Mermaid and profiles link only current projects', as
   await expect(page.getByRole('link', { name: 'Old Maple Desk' })).toHaveCount(0);
   expect(mermaidRequests).toEqual([]);
   await listing.click();
-  await expect(page.getByText('No stated theory of change has been published.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Theory of change', exact: true })).toHaveCount(0);
   expect(mermaidRequests).toEqual([]);
 });
 
@@ -264,4 +265,34 @@ test('an unclaimed page shows only funding with evidence, says who states it, an
   await page.goto(projectUrl);
   await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Funding', exact: true })).toHaveCount(0);
+});
+
+test('without a theory of change, visitors see no theory section and the signed-in owner gets a link to add one', async ({ page }) => {
+  await mockProjectRequests(page, { theories: false });
+  await page.goto(projectUrl);
+  await expect(page.getByRole('heading', { name: 'About this record', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Theory of change', exact: true })).toHaveCount(0);
+  await expect(page.getByText(/theory of change has been published/)).toHaveCount(0);
+
+  await page.evaluate(() => localStorage.setItem('itfti.signedInDid', 'did:web:someone-else.example'));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'About this record', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Add a theory of change' })).toHaveCount(0);
+
+  await page.evaluate((did) => localStorage.setItem('itfti.signedInDid', did), owner);
+  await page.reload();
+  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Theory of change', exact: true }) });
+  await expect(section).toContainText('You haven’t published a theory of change for this project yet.');
+  await expect(section).toContainText('Visitors don’t see this section until you publish one.');
+  await expect(section.getByRole('link', { name: 'Add a theory of change', exact: true })).toHaveAttribute('href', `/projects/edit/${projectKey}`);
+});
+
+test('an unclaimed page offers its holder an outside reading, and a theory address still says when nothing is there', async ({ page }) => {
+  await mockProjectRequests(page, { theories: false, project: { unclaimed: true } });
+  await page.goto(projectUrl);
+  await page.evaluate((did) => localStorage.setItem('itfti.signedInDid', did), owner);
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Add an outside reading', exact: true })).toBeVisible();
+  await page.goto(`${projectUrl}/toc/3mwcj3b6uak3z`);
+  await expect(page.getByText('No outside reading at this address.', { exact: true })).toBeVisible();
 });

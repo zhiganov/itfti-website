@@ -9,6 +9,7 @@ import {
 import { tocToText } from './toc-mermaid.mjs';
 import { theoryDiagram } from './theory-diagram.js';
 import { areaTags } from './area-view.js';
+import { signedInHint } from './signed-in.js';
 
 const dates = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
 
@@ -161,13 +162,25 @@ export function projectTheories(theories, projectUri, project) {
 
 const theoryTitle = (holder) => holder ? `Outside reading by ${holder.name}` : 'Theory of change';
 
+// A project without a theory of change shows no theory section to visitors:
+// an absence is not news about the project. Its own address still says so.
 export function theorySection(record, holder, { version = false } = {}) {
   const kind = holder ? 'outside reading' : 'stated theory of change';
+  if (!record && !version) return null;
   return section(theoryTitle(holder), record ? [
     el('h3', {}, record.title),
     version && el('p', { className: 'hint' }, recordDate(record.createdAt)),
     theoryContent(record),
-  ] : el('p', {}, version ? `No ${kind} at this address.` : `No ${kind} has been published.`));
+  ] : el('p', {}, `No ${kind} at this address.`));
+}
+
+// Only for the signed-in account that holds the project.
+function startTheory(holder, key) {
+  return section(theoryTitle(holder),
+    el('p', {}, holder ? 'You haven’t published an outside reading for this project yet.'
+      : 'You haven’t published a theory of change for this project yet.'),
+    el('p', { className: 'hint' }, 'Visitors don’t see this section until you publish one.'),
+    link(`/projects/edit/${encodeURIComponent(key)}`, holder ? 'Add an outside reading' : 'Add a theory of change', { className: 'button secondary' }));
 }
 
 async function showTheory(slot, api, did, key, projectUri, project, holder) {
@@ -175,7 +188,8 @@ async function showTheory(slot, api, did, key, projectUri, project, holder) {
     const all = await api.listTheories(did);
     if (!slot.isConnected) return;
     const [current, ...earlier] = projectTheories(all, projectUri, project);
-    slot.replaceChildren(theorySection(current?.record, holder));
+    const view = current ? theorySection(current.record, holder) : signedInHint() === did ? startTheory(holder, key) : null;
+    slot.replaceChildren(...(view ? [view] : []));
     if (earlier.length) {
       slot.append(section('Earlier versions', el('ul', { className: 'plain-links' },
         earlier.map(({ key: earlierKey, record }) => el('li', {},
