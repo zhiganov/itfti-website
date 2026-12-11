@@ -160,3 +160,43 @@ test('home and profile skip Mermaid and profiles link only current projects', as
   await expect(page.getByText('No stated theory of change has been published.')).toBeVisible();
   expect(mermaidRequests).toEqual([]);
 });
+
+test('a project run by its holder names the publisher and shows the record source', async ({ page }) => {
+  const seen = await mockProjectRequests(page);
+  await page.goto(projectUrl);
+  const byline = page.locator('.project-byline');
+  await expect(byline).toHaveText(/^Published by @maple-desk\.example\. Updated .*2026\.$/);
+  await expect(byline.getByRole('link', { name: '@maple-desk.example', exact: true }))
+    .toHaveAttribute('href', `/profile/${encodeURIComponent(owner)}`);
+  await expect(byline.locator('time')).toHaveAttribute('datetime', '2026-12-04T12:00:00Z');
+  const about = page.locator('section').filter({ has: page.getByRole('heading', { name: 'About this record', exact: true }) });
+  await expect(about).toContainText('Published by the account that runs this project.');
+  await expect(about.locator('time')).toHaveAttribute('datetime', '2026-12-04T12:00:00Z');
+  await expect(about.getByRole('link', { name: 'Read the source record', exact: true }))
+    .toHaveAttribute('href', /^https:\/\/pds\.example\.org\/xrpc\/com\.atproto\.repo\.getRecord\?.*rkey=3mwcj3b6uak2f/);
+  await expect(about.getByText(`at://${owner}/org.itfti.project/${projectKey}`, { exact: true })).toBeVisible();
+  const reads = () => seen.filter(entry => entry.path.endsWith('.getRecord') && entry.collection === 'org.itfti.project').length;
+  const before = reads();
+  await about.getByRole('button', { name: 'Refresh from source' }).click();
+  await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
+  await expect(page.locator('.project-byline')).toBeVisible();
+  expect(reads()).toBe(before + 1);
+});
+
+test('an unclaimed page keeps its notice instead of a publisher line', async ({ page }) => {
+  await mockProjectRequests(page, { project: { unclaimed: true } });
+  await page.goto(projectUrl);
+  await expect(page.getByRole('complementary', { name: 'Unclaimed project', exact: true })).toBeVisible();
+  await expect(page.locator('.project-byline')).toHaveCount(0);
+  const about = page.locator('section').filter({ has: page.getByRole('heading', { name: 'About this record', exact: true }) });
+  await expect(about).toContainText('Published by the account that made this page, not by the project.');
+  await expect(about.getByRole('button', { name: 'Refresh from source' })).toBeVisible();
+});
+
+test('a theory address shows neither the publisher line nor the record block', async ({ page }) => {
+  await mockProjectRequests(page);
+  await page.goto(`${projectUrl}/toc/${recentKey}`);
+  await expect(statedTheory(page)).toBeVisible();
+  await expect(page.locator('.project-byline')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'About this record', exact: true })).toHaveCount(0);
+});

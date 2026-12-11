@@ -50,6 +50,27 @@ function accountLabel(api, did) {
   return api.readIdentity(did).then(identity => identity.handle === did ? did : `@${identity.handle}`, () => did);
 }
 
+function lastUpdate(project) {
+  return recordDate(project.updatedAt || project.createdAt);
+}
+
+export function projectByline(did, label, project) {
+  return el('p', { className: 'hint project-byline' },
+    'Published by ', link(profilePath(did), label), '. Updated ', lastUpdate(project), '.');
+}
+
+export function projectSource(project, projectUri, source, onRefresh) {
+  return el('section', { className: 'record-source' },
+    el('h2', {}, 'About this record'),
+    el('p', {}, project.unclaimed
+      ? 'Published by the account that made this page, not by the project. Claims and linked reports belong to their authors; ItFtI does not certify them.'
+      : 'Published by the account that runs this project. Claims and linked reports belong to their authors; ItFtI does not certify them.'),
+    el('p', {}, 'Updated ', lastUpdate(project), '.'),
+    source && link(source, 'Read the source record'),
+    el('p', { className: 'record-uri' }, projectUri),
+    el('button', { className: 'text-button', type: 'button', onClick: onRefresh }, 'Refresh from source'));
+}
+
 export async function contributorSection(api, contributors, unclaimed) {
   const names = await Promise.all([...new Set(contributors)].map(async did => {
     if (suppressedDids.has(did)) return null;
@@ -189,7 +210,10 @@ export async function publicProject(main, api, path) {
     }
     const projectUri = `at://${did}/${PROJECT}/${key}`;
     document.title = `${project.name} · ItFtI`;
-    const holder = project.unclaimed && await projectPageHolder(api, did);
+    const [holder, publisher] = await Promise.all([
+      project.unclaimed && projectPageHolder(api, did),
+      !project.unclaimed && !theoryKey && accountLabel(api, did),
+    ]);
     if (!main.isConnected) return;
     if (theoryKey) {
       const theory = await api.readTheory(did, theoryKey);
@@ -205,8 +229,13 @@ export async function publicProject(main, api, path) {
     const theory = el('div', {}, notice('Reading the theory of change…'));
     const readings = el('div');
     const disclosure = holder && unclaimedNotice(project, holder, false);
-    main.replaceChildren(...[el('h1', {}, project.name), disclosure,
-      ...projectDetails(project), contributors, theory, readings].filter(Boolean));
+    const refresh = () => {
+      main.replaceChildren();
+      void publicProject(main, api, path);
+    };
+    main.replaceChildren(...[el('h1', {}, project.name), disclosure || projectByline(did, publisher, project),
+      ...projectDetails(project), contributors, theory, readings,
+      projectSource(project, projectUri, result.source, refresh)].filter(Boolean));
     await Promise.all([
       showTheory(theory, api, did, key, projectUri, project, holder).then(record => {
         if (record && disclosure?.isConnected) disclosure.querySelector('.project-reading-attribution').hidden = false;
