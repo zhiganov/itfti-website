@@ -1,7 +1,7 @@
 # Brief: project pages, slice 4 (import and publish in the app)
 
 **For:** an agent working in this repository, in `app/`. **Design:**
-[Project pages](https://github.com/zhiganov/impact-to-funding/blob/main/docs/project-pages-design.md)
+[Project pages](../design/project-pages-design.md)
 in ItF. Read it first. Done so far:
 
 - Slice 1, ItF#193: the record lexicons and the Mermaid generator.

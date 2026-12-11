@@ -1,7 +1,7 @@
 # Brief: project pages, slice 2 (read-only page in the app)
 
 **For:** an agent working in this repository, in `app/`. **Design:**
-[Project pages](https://github.com/zhiganov/impact-to-funding/blob/main/docs/project-pages-design.md)
+[Project pages](../design/project-pages-design.md)
 in ItF. Read it first. Slice 1 (the records and generator) merged as
 [ItF#193](https://github.com/zhiganov/impact-to-funding/pull/193), commit
 `c8cee8f`.
