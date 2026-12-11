@@ -129,6 +129,10 @@ details[open] summary { margin-bottom: 16px; }
 .plain-links { padding-left: 20px; }
 .plain-links li + li { margin-top: 12px; }
 .project-list p { margin-top: 4px; max-width: 68ch; }
+.funding-list p { margin-top: 4px; }
+.funding-other { margin-top: 20px; }
+.funding-form h3 { margin: 20px 0 12px; }
+.funding-list .actions { margin-top: 8px; }
 .publication-confirmation, .unpublish-section { margin-top: 44px; padding-top: 24px; border-top: 4px solid var(--ink); }
 .publication-confirmation h2, .unpublish-section h2 { margin-bottom: 16px; }
 .checkbox-label { display: flex; gap: 12px; align-items: start; margin-block: 24px; font-weight: 600; max-width: 60ch; }

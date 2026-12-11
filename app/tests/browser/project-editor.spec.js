@@ -4,7 +4,7 @@ import alderDraft from '../fixtures/alder-tool-library-draft.json' with { type: 
 import mapleDraft from '../fixtures/maple-desk-draft.json' with { type: 'json' };
 import { earlierKeys, inferredTheoryKey, movedKey, owner, projectCollection, projectKey, recentKey, theoryCollection } from '../fixtures/project-requests.js';
 import {
-  contributor, editorProjectUrl, mockProjectEditorRequests, oldProjectScope,
+  contributor, editorProjectUrl, mockProjectEditorRequests, oldProjectScope, projectOnlyScope,
   otherProjectTheoryKey, reader, readerTheoryKey,
 } from '../fixtures/project-editor-requests.js';
 
@@ -446,3 +446,96 @@ for (const deleteTheories of [false, true]) {
     }
   });
 }
+
+const fundingSection = (page) => page.locator('section.funding-editor');
+const fundingWrites = (account) => account.writes.filter(({ body }) => body.collection === 'org.itfti.funding');
+
+async function fillFunding(page, { name = 'Riverside Trust', website = 'https://riverside-trust.example', outcome, year, amount, currency } = {}) {
+  await page.getByLabel('Funder name', { exact: true }).fill(name);
+  await page.getByLabel("Funder's website", { exact: true }).fill(website);
+  if (outcome) await page.getByLabel('Outcome', { exact: true }).selectOption({ label: outcome });
+  if (year) await page.getByLabel('Year', { exact: true }).fill(year);
+  if (amount) await page.getByLabel('Amount', { exact: true }).fill(amount);
+  if (currency) await page.getByLabel('Currency', { exact: true }).fill(currency);
+}
+
+test('an owner adds, edits and removes funding, each entry approved on its own', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  await page.goto(editorProjectUrl);
+  const section = fundingSection(page);
+  await expect(section.getByText('No funding published for this project yet.', { exact: true })).toBeVisible();
+  await section.getByRole('button', { name: 'Add funding', exact: true }).click();
+  await fillFunding(page, { year: '2025', amount: '12,000', currency: 'gbp' });
+  const publish = section.getByRole('button', { name: 'Publish funding', exact: true });
+  await expect(publish).toBeDisabled();
+  await page.getByLabel('Outcome', { exact: true }).selectOption({ label: 'Not funded' });
+  await expect(section.getByText(/public on the project page, under other applications/)).toBeVisible();
+  await page.getByLabel('Outcome', { exact: true }).selectOption({ label: 'Awarded' });
+  await section.getByRole('checkbox', { name: 'I approve this entry for anyone to read.', exact: true }).check();
+  await publish.click();
+  await expect(section.getByText('Funding entry published.', { exact: true })).toBeVisible();
+  await expect(section.locator('.funding-list li')).toContainText('Riverside Trust · 2025 · £12,000');
+  const [created] = fundingWrites(account);
+  expect(created.action).toBe('createRecord');
+  expect(created.body.rkey).toMatch(tid);
+  expect(created.body.record).toMatchObject({
+    $type: 'org.itfti.funding', project: `at://${owner}/${projectCollection}/${projectKey}`, outcome: 'awarded',
+    year: 2025, amount: { value: 12000, currency: 'GBP' },
+  });
+
+  await section.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByLabel('Outcome', { exact: true }).selectOption({ label: 'Waiting for a decision' });
+  await section.getByRole('checkbox', { name: 'I approve this entry for anyone to read.', exact: true }).check();
+  await section.getByRole('button', { name: 'Publish changes', exact: true }).click();
+  await expect(section.getByText('Funding entry updated.', { exact: true })).toBeVisible();
+  const updated = fundingWrites(account)[1];
+  expect(updated.action).toBe('putRecord');
+  expect(updated.body.swapRecord).toBeTruthy();
+  expect(updated.body.record.outcome).toBe('pending');
+  expect(updated.body.record.createdAt).toBe(created.body.record.createdAt);
+
+  await section.getByRole('button', { name: 'Remove', exact: true }).click();
+  await section.getByRole('button', { name: 'Delete entry', exact: true }).click();
+  await expect(section.getByText('Funding entry deleted.', { exact: true })).toBeVisible();
+  expect(fundingWrites(account).map(({ action }) => action)).toEqual(['createRecord', 'putRecord', 'deleteRecord']);
+  expect(account.listRecords('org.itfti.funding')).toEqual([]);
+});
+
+test('an earlier sign-in can still edit projects but is asked to approve funding first', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, scope: projectOnlyScope });
+  await page.goto(editorProjectUrl);
+  await expect(projectName(page)).toBeVisible();
+  const section = fundingSection(page);
+  await section.getByRole('button', { name: 'Add funding', exact: true }).click();
+  await expect(section.getByRole('alert')).toHaveText('Funding needs a new approval. Sign in again to add or change funding.');
+  await expect(section.getByRole('button', { name: 'Sign in again', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Funder name', { exact: true })).toHaveCount(0);
+  expect(fundingWrites(account)).toEqual([]);
+});
+
+test('funding in a draft waits for the project, then each entry is reviewed before publishing', async ({ page, mockAccount }) => {
+  const account = await mockAccount();
+  await page.goto(newEditorUrl);
+  await pasteDraft(page, { ...mapleDraft, theoryOfChange: undefined, funding: [
+    { funder: { name: 'Riverside Trust', website: 'https://riverside-trust.example' }, outcome: 'awarded', year: 2025 },
+    { funder: { name: 'Hillside Fund', website: 'https://hillside.example' }, outcome: 'rejected' },
+  ] });
+  await expect(page.getByText('2 funding entries can be published once the project is.', { exact: true })).toBeVisible();
+  await expect(fundingSection(page)).toHaveCount(0);
+  await review(page);
+  await approveAndPublish(page, 'Publish project');
+  const section = fundingSection(page);
+  await expect(section.getByRole('heading', { name: 'From your draft', exact: true })).toBeVisible();
+  await section.getByRole('button', { name: 'Discard', exact: true }).nth(1).click();
+  await section.getByRole('button', { name: 'Review and publish', exact: true }).click();
+  await expect(page.getByLabel('Funder name', { exact: true })).toHaveValue('Riverside Trust');
+  await expect(page.getByLabel('Year', { exact: true })).toHaveValue('2025');
+  await section.getByRole('checkbox', { name: 'I approve this entry for anyone to read.', exact: true }).check();
+  await section.getByRole('button', { name: 'Publish funding', exact: true }).click();
+  await expect(section.getByText('Funding entry published.', { exact: true })).toBeVisible();
+  await expect(section.getByRole('heading', { name: 'From your draft', exact: true })).toHaveCount(0);
+  const [written] = fundingWrites(account);
+  const projectWrite = account.writes.find(({ body }) => body.collection === projectCollection);
+  expect(written.body.record.project).toBe(`at://${owner}/${projectCollection}/${projectWrite.body.rkey}`);
+  expect(fundingWrites(account)).toHaveLength(1);
+});

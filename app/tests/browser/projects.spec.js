@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { mockProjectRequests, owner, projectKey, projectUrl, earlierKeys, inferredTheoryKey, movedKey, recentKey, theoryCollection } from '../fixtures/project-requests.js';
+import { mockProjectRequests, owner, projectKey, projectUrl, earlierKeys, inferredTheoryKey, movedKey, recentKey, theoryCollection, projectCollection, fundingCollection } from '../fixtures/project-requests.js';
 
 const mermaidModule = /\/(?:\.vite\/deps\/mermaid\.js|assets\/mermaid\.core-[^/]+\.js)(?:\?|$)/;
 const claims = (page) => page.getByRole('list', { name: 'Theory of change in words' });
@@ -217,4 +217,43 @@ test('a project without a summary or status is listed by name only', async ({ pa
   const item = page.locator('.project-list li');
   await expect(item.getByRole('link', { name: 'Maple Desk', exact: true })).toBeVisible();
   await expect(item.locator('p, .project-list-status')).toHaveCount(0);
+});
+
+const fundingEntry = (key, over = {}) => ({ key, record: {
+  $type: fundingCollection, project: `at://${owner}/${projectCollection}/${projectKey}`,
+  funder: { name: 'Riverside Trust', website: 'https://riverside-trust.example' },
+  outcome: 'awarded', createdAt: '2026-01-15T10:00:00.000Z', ...over,
+} });
+
+test('a project page lists its funding, newest first, with other applications apart', async ({ page }) => {
+  await mockProjectRequests(page, { funding: [
+    fundingEntry('3mwcj3b6uak4a', { year: 2024, programme: 'Small Grants' }),
+    fundingEntry('3mwcj3b6uak4b', { year: 2025, programme: 'Open Tools Fund', kind: 'grant', amount: { value: 12000, currency: 'GBP' },
+      evidence: 'https://riverside-trust.example/grants/maple-desk' }),
+    fundingEntry('3mwcj3b6uak4c', { funder: { name: 'Hillside Fund', website: 'https://hillside.example' }, outcome: 'rejected', year: 2025 }),
+    fundingEntry('3mwcj3b6uak4d', { funder: { name: 'Other Project Funder', website: 'https://other.example' },
+      project: `at://${owner}/${projectCollection}/${movedKey}` }),
+  ] });
+  await page.goto(projectUrl);
+  const funding = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Funding', exact: true }) });
+  await expect(funding.getByText('Stated by the project', { exact: true })).toBeVisible();
+  const awarded = funding.locator('.funding-list').first().locator('li');
+  await expect(awarded).toHaveCount(2);
+  await expect(awarded.first()).toContainText('Riverside Trust · Open Tools Fund · 2025 · grant · £12,000');
+  await expect(awarded.first().getByRole('link', { name: 'Riverside Trust' })).toHaveAttribute('href', 'https://riverside-trust.example');
+  await expect(awarded.first().getByRole('link', { name: 'Evidence' })).toHaveAttribute('href', 'https://riverside-trust.example/grants/maple-desk');
+  await expect(awarded.nth(1)).toContainText('Small Grants · 2024');
+  await expect(funding.getByRole('heading', { name: 'Other applications', exact: true })).toBeVisible();
+  await expect(funding.locator('.funding-list').nth(1)).toContainText('Hillside Fund · 2025Not funded');
+  await expect(page.getByText('Other Project Funder')).toHaveCount(0);
+});
+
+test('an unclaimed page says who stated its funding, and no funding shows no section', async ({ page }) => {
+  await mockProjectRequests(page, { project: { unclaimed: true }, funding: [fundingEntry('3mwcj3b6uak4a')] });
+  await page.goto(projectUrl);
+  await expect(page.getByText('Stated by the account that made this page', { exact: true })).toBeVisible();
+  await mockProjectRequests(page);
+  await page.goto(projectUrl);
+  await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Funding', exact: true })).toHaveCount(0);
 });

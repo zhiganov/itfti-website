@@ -3,8 +3,8 @@ import { httpsUrl, profilePath, validDid } from './profile.js';
 import { linkedText, reportView } from './views.js';
 import { suppressedDids } from './moderation.js';
 import {
-  allowsTheoryView, InvalidProjectRecord, parseProjectPath, PROJECT, THEORY, projectPageHolder,
-  projectPath, recordRef, validateProjectRecord,
+  allowsTheoryView, fundingForProject, InvalidProjectRecord, parseProjectPath, PROJECT, THEORY, projectPageHolder,
+  projectPath, recordRef, sortFunding, validateProjectRecord,
 } from './projects.js';
 import { tocToText } from './toc-mermaid.mjs';
 import { theoryDiagram } from './theory-diagram.js';
@@ -52,6 +52,47 @@ function accountLabel(api, did) {
 
 function lastUpdate(project) {
   return recordDate(project.updatedAt || project.createdAt);
+}
+
+const outcomeLabels = { rejected: 'Not funded', pending: 'Waiting for a decision', withdrawn: 'Withdrawn' };
+const amountText = ({ value, currency }) => {
+  try {
+    return new Intl.NumberFormat('en', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value);
+  } catch {
+    return `${value.toLocaleString('en')} ${currency}`;
+  }
+};
+
+export function fundingItem({ record }) {
+  const details = [record.programme, record.year, record.kind?.replaceAll('-', ' '), record.amount && amountText(record.amount)]
+    .filter((part) => part !== undefined && part !== '');
+  const funder = /^https:/.test(record.funder.website) ? link(record.funder.website, record.funder.name) : record.funder.name;
+  return el('li', {}, el('strong', {}, funder),
+    details.length > 0 && el('span', { className: 'hint' }, ` · ${details.join(' · ')}`),
+    record.outcome !== 'awarded' && el('p', { className: 'hint' }, outcomeLabels[record.outcome] || record.outcome),
+    record.evidence && el('p', {}, link(record.evidence, 'Evidence')));
+}
+
+export function fundingSection(entries, unclaimed) {
+  const sorted = sortFunding(entries);
+  const awarded = sorted.filter(({ record }) => record.outcome === 'awarded');
+  const other = sorted.filter(({ record }) => record.outcome !== 'awarded');
+  if (!sorted.length) return null;
+  return section('Funding',
+    el('p', { className: 'hint' }, unclaimed ? 'Stated by the account that made this page' : 'Stated by the project'),
+    awarded.length > 0 && el('ul', { className: 'plain-links funding-list' }, awarded.map(fundingItem)),
+    other.length > 0 && [el('h3', { className: 'funding-other' }, 'Other applications'),
+      el('ul', { className: 'plain-links funding-list' }, other.map(fundingItem))]);
+}
+
+async function showFunding(slot, api, did, projectUri, project) {
+  try {
+    const entries = fundingForProject(await api.listFunding(did), projectUri);
+    const view = fundingSection(entries, project.unclaimed === true);
+    if (slot.isConnected && view) slot.replaceChildren(view);
+  } catch {
+    if (slot.isConnected) slot.replaceChildren(el('p', { className: 'hint' }, 'Funding could not be loaded.'));
+  }
 }
 
 export function projectByline(did, label, project) {
@@ -237,6 +278,7 @@ export async function publicProject(main, api, path) {
       return;
     }
     const contributors = el('div');
+    const funding = el('div');
     const theory = el('div', {}, notice('Reading the theory of change…'));
     const readings = el('div');
     const disclosure = holder && unclaimedNotice(project, holder, false);
@@ -245,13 +287,14 @@ export async function publicProject(main, api, path) {
       void publicProject(main, api, path);
     };
     main.replaceChildren(...[el('h1', {}, project.name), disclosure || projectByline(did, publisher, project),
-      ...projectDetails(project), contributors, theory, readings,
+      ...projectDetails(project), funding, contributors, theory, readings,
       projectSource(project, projectUri, result.source, refresh)].filter(Boolean));
     await Promise.all([
       showTheory(theory, api, did, key, projectUri, project, holder).then(record => {
         if (record && disclosure?.isConnected) disclosure.querySelector('.project-reading-attribution').hidden = false;
       }),
       project.contributors?.length && showContributors(contributors, api, project),
+      showFunding(funding, api, did, projectUri, project),
       !project.unclaimed && project.readings?.length && showReadings(readings, api, project.readings, projectUri),
     ]);
   } catch (error) {

@@ -1,5 +1,5 @@
 import mapleDesk from './maple-desk.json' with { type: 'json' };
-import { earlierKeys, inferredTheoryKey, movedKey, owner, projectCollection, projectKey, recentKey, theoryCollection } from './project-requests.js';
+import { earlierKeys, fundingCollection, inferredTheoryKey, movedKey, owner, projectCollection, projectKey, recentKey, theoryCollection } from './project-requests.js';
 
 export const oldProjectScope = 'atproto repo:org.itfti.profile';
 export const editorProjectUrl = `/projects/edit/${projectKey}`;
@@ -10,8 +10,9 @@ export const contributor = 'did:web:mira.example';
 
 const pds = 'https://pds.example.org';
 const appView = 'https://public.api.bsky.app';
-const collections = [projectCollection, theoryCollection];
-const fullScope = `${oldProjectScope} repo:${projectCollection} repo:${theoryCollection}`;
+const collections = [projectCollection, theoryCollection, fundingCollection];
+export const projectOnlyScope = `${oldProjectScope} repo:${projectCollection} repo:${theoryCollection}`;
+const fullScope = `${projectOnlyScope} repo:${fundingCollection}`;
 const sdkModule = /\/(?:\.vite\/deps\/@atproto_oauth-client-browser|assets\/dist-[\w-]+)\.js$/;
 const fixtureCid = mapleDesk.theory.project.cid;
 const base32 = 'abcdefghijklmnopqrstuvwxyz234567';

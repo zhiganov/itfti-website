@@ -4,7 +4,7 @@ import { isValidNsid, isValidTid } from '@atproto/syntax';
 import { APPVIEW, COLLECTION, RECORD_KEY } from './config.js';
 import { httpsUrl, normaliseArea, validDid, recordUri, validateRecord } from './profile.js';
 import { boundedFetch } from './transport.js';
-import { allowsTheoryView, InvalidProjectRecord, PROJECT, THEORY, recordRef, validRkey, validateProjectRecord } from './projects.js';
+import { allowsTheoryView, FUNDING, InvalidProjectRecord, PROJECT, THEORY, recordRef, validRkey, validateProjectRecord } from './projects.js';
 
 export class ProfileError extends Error {
   constructor(message, { mustReload = false } = {}) {
@@ -23,10 +23,12 @@ export class ProjectWriteError extends Error {
 }
 
 export class ProjectPermissionError extends ProjectWriteError {
-  constructor() {
-    super('Projects need a new approval. Sign in again to make this change.', { code: 'ProjectPermissionRequired' });
+  constructor(message = 'Projects need a new approval. Sign in again to make this change.') {
+    super(message, { code: 'ProjectPermissionRequired' });
   }
 }
+
+const fundingPermission = () => new ProjectPermissionError('Funding needs a new approval. Sign in again to add or change funding.');
 
 const repoActions = ['create', 'update', 'delete'];
 const validCid = (cid) => typeof cid === 'string' && validateCidString(cid);
@@ -36,7 +38,16 @@ export function newProjectKey() {
   return TID.nextStr();
 }
 
-export async function hasProjectScope(session) {
+export function hasProjectScope(session) {
+  return hasRepoScope(session, [PROJECT, THEORY]);
+}
+
+// Funding is a separate approval, so earlier sign-ins keep working for projects.
+export function hasFundingScope(session) {
+  return hasRepoScope(session, [FUNDING]);
+}
+
+async function hasRepoScope(session, wanted) {
   let token;
   try {
     // OAuthSession.getTokenInfo() uses the current token, refreshing if needed.
@@ -46,7 +57,7 @@ export async function hasProjectScope(session) {
   }
   if (typeof token?.scope !== 'string' || token.expired || (token.sub && token.sub !== session.sub)) return false;
 
-  const granted = new Map([[PROJECT, new Set()], [THEORY, new Set()]]);
+  const granted = new Map(wanted.map(collection => [collection, new Set()]));
   for (const scope of token.scope.split(' ')) {
     const match = /^repo(?::([^?]+))?(?:\?(.*))?$/.exec(scope);
     if (!match) continue;
@@ -312,9 +323,14 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
           throw new InvalidProjectRecord('Only stated theories can be published here unless the project is unclaimed.');
         }
       }
+      if (collection === FUNDING && recordRef(record.project, PROJECT)?.actor !== repo) {
+        throw new InvalidProjectRecord('Funding must point to a project in your account.');
+      }
     }
     const body = JSON.stringify({ repo, collection, rkey, ...fields });
-    if (!await hasProjectScope(session)) throw new ProjectPermissionError();
+    if (collection === FUNDING ? !await hasFundingScope(session) : !await hasProjectScope(session)) {
+      throw collection === FUNDING ? fundingPermission() : new ProjectPermissionError();
+    }
 
     const uncertain = () => new ProjectWriteError('The account server did not confirm the change. Reload the record before trying again.',
       { code: 'WriteUncertain', mustReload: true, uncertain: true });
@@ -333,7 +349,7 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
           { code: 'InvalidSwap', mustReload: true });
       }
       if (response.status === 403 && /\berror="insufficient_scope"/.test(response.headers.get('www-authenticate') || '')) {
-        throw new ProjectPermissionError();
+        throw collection === FUNDING ? fundingPermission() : new ProjectPermissionError();
       }
       throw new ProjectWriteError('The account server refused the change.');
     }
@@ -357,5 +373,10 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
     createTheory: (session, record, key) => writeProject(session, 'createRecord', THEORY, key, { record }),
     deleteProject: (session, key, cid) => writeProject(session, 'deleteRecord', PROJECT, key, { swapRecord: cid }),
     deleteTheory: (session, key, cid) => writeProject(session, 'deleteRecord', THEORY, key, { swapRecord: cid }),
+    listFunding: (did) => listProjectRecords(did, FUNDING),
+    readFunding: (did, key) => readProjectRecord(did, FUNDING, key),
+    createFunding: (session, record, key) => writeProject(session, 'createRecord', FUNDING, key, { record }),
+    updateFunding: (session, key, record, cid) => writeProject(session, 'putRecord', FUNDING, key, { record, swapRecord: cid }),
+    deleteFunding: (session, key, cid) => writeProject(session, 'deleteRecord', FUNDING, key, { swapRecord: cid }),
   };
 }
