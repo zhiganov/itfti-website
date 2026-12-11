@@ -62,8 +62,9 @@ test('an invalid project shows an explanation', async ({ page }) => {
 test('a moved project only directs people to its replacement', async ({ page }) => {
   const seen = await mockProjectRequests(page);
   await page.goto(`/project/${encodeURIComponent(owner)}/${movedKey}`);
-  await expect(page.getByRole('heading', { name: 'This project moved' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Open the new project record' })).toHaveAttribute('href', projectUrl);
+  await expect(page.getByRole('heading', { name: 'This page moved' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Go to Maple Desk' })).toHaveAttribute('href', projectUrl);
+  await expect(page.locator('main .lede')).toHaveText('Go to Maple Desk, now held by @maple-desk.example.');
   await expect(page.getByRole('heading', { name: 'Theory of change', exact: true })).toHaveCount(0);
   expect(seen.some(entry => entry.collection === theoryCollection)).toBe(false);
 });

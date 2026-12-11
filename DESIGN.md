@@ -234,6 +234,13 @@ A hint line (0.875rem) under a project's h1: "Published by [account link]. Updat
 #### About this record
 The colophon closes every project page, after the same 4px rule as the other sections; its text keeps an 850px measure. It names who published the record ("Published by @handle, the account that runs this project.", or "…, the account that made this page, not by the project.") and says ItFtI does not certify its claims. A claimed page gives the update date once, in its byline; an unclaimed page has no byline, so the colophon gives it. Then a link to the source record, the record URI at 0.8125rem, and a "Refresh from source" text button. On profile pages the project list is placed before it, so provenance still closes the page.
 
+#### Handing a page over
+- **The holder's section** sits at the end of the project editor, before Remove this project, with a link in the editor's side panel that also says the offer's state ("Handover: offered to @x"). Idle, it shows the three steps as a short numbered list, then the account lookup. Once offered, it says so in one line, says we don't notify them, and gives the start link in a read-only field with a Copy button.
+- **A step that can't be undone** opens below a 2px rule, starts with "You can't undo this." in bold, and receives focus before its button can be pressed. Cancel paths return focus to the control that reopens the step. Errors from these steps show inside the section, not at the top of the page.
+- **Offer and start-from panels** (the public prompt to the offered account, the new owner's "Starting from" panel, and the new owner's status note) are context panels: an 8px top rule, 68ch measure, no bottom rule. Choices inside them are radio rows with a bold label and a hint line under it.
+- **A moved page** says "This page moved" and links to the new page with its holder. In the holder's editor, records the move left behind are listed under "Left in your account", each with a Remove text button. Your projects lists moved pages under their own "Moved" heading.
+- **About this record** on a page started from another names it in the second paragraph: "This page started from [page], a page [holder] made. That page now links here." It appears only once the holder has marked the old page moved.
+
 #### Funding list
 A Funding section with up to two h3 sub-heads: Awarded, then Other applications. Each entry is one list item:
 - The funder name in bold. An awarded entry links to the funder page (`/funder/<host>`); other outcomes link to the funder's website, because a funder page lists awarded entries only.

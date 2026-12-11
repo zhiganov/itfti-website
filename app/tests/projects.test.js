@@ -18,3 +18,21 @@ test('project records use the copied lexicons and graphs must connect existing n
   const incomplete = { ...mapleDesk.theory, nodes: mapleDesk.theory.nodes.slice(0, 1) };
   assert.throws(() => validateProjectRecord(THEORY, incomplete), InvalidProjectRecord);
 });
+
+test('a handover counts only when the offer, the new page and the move agree', async () => {
+  const { handoverAgrees, validateProjectRecord, PROJECT } = await import('../src/projects.js');
+  const oldUri = 'at://did:plc:fictionalneighbours00000000/org.itfti.project/3mwcj3b6uak2f';
+  const newUri = 'at://did:plc:fictionalaldertools000000/org.itfti.project/3mwcj3b6uak3a';
+  const offeredOld = { offeredTo: 'did:plc:fictionalaldertools000000' };
+  const newPage = { movedFrom: oldUri };
+  assert.equal(handoverAgrees(oldUri, offeredOld, newUri, newPage, { confirmed: false }), true);
+  assert.equal(handoverAgrees(oldUri, offeredOld, newUri, newPage), false);
+  assert.equal(handoverAgrees(oldUri, { movedTo: newUri }, newUri, newPage), true);
+  assert.equal(handoverAgrees(oldUri, { offeredTo: 'did:plc:someoneelse0000000000000' }, newUri, newPage, { confirmed: false }), false);
+  assert.equal(handoverAgrees(oldUri, offeredOld, newUri, { movedFrom: newUri }, { confirmed: false }), false);
+  assert.equal(handoverAgrees(oldUri, { ...offeredOld, movedTo: newUri }, newUri, newPage, { confirmed: false }), false);
+  const base = { $type: PROJECT, name: 'Alder Tool Library', createdAt: '2026-12-05T10:00:00Z' };
+  assert.throws(() => validateProjectRecord(PROJECT, { ...base, movedFrom: oldUri, unclaimed: true }), /belongs to the project/);
+  assert.throws(() => validateProjectRecord(PROJECT, { ...base, movedFrom: newUri.replace('org.itfti.project', 'org.itfti.funding') }), /started from is invalid/);
+  assert.equal(validateProjectRecord(PROJECT, { ...base, movedFrom: oldUri }).movedFrom, oldUri);
+});

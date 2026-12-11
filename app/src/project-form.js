@@ -67,13 +67,14 @@ export async function makeProjectRecord(fields, previous, resolveDid, now = new 
   return validateProjectRecord(PROJECT, record);
 }
 
-export function projectForm(fields, { suggestions, onInput, onSubmit, changeRows, hasTheory }) {
+export function projectForm(fields, { suggestions, onInput, onSubmit, changeRows, hasTheory, handover = false }) {
   const options = statuses.includes(fields.status) ? statuses : [...statuses, fields.status];
   return el('form', { onInput, onSubmit },
     el('fieldset', {},
       el('legend', { className: 'sr-only' }, 'Project details'),
       field('Project name', 'name', fields.name, { required: true, maxlength: '1200', help: 'Up to 120 characters.' }),
-      el('div', { className: 'project-ownership' },
+      // A page started from an offered one is the project's own.
+      handover ? el('p', { className: 'hint project-ownership' }, 'Your page will say your account runs this project.') : el('div', { className: 'project-ownership' },
         el('label', { className: 'checkbox-label' },
           el('input', { type: 'checkbox', name: 'unclaimed', checked: fields.unclaimed, 'aria-describedby': 'unclaimed-help' }),
           "I don't run this project"),
@@ -110,7 +111,7 @@ export function projectForm(fields, { suggestions, onInput, onSubmit, changeRows
         el('h2', {}, 'Support'),
         supportLinkField('How people can support this project', fields.supportProfile),
       ),
-      hasTheory && el('p', { className: 'hint' }, 'Your next theory of change will be included in the preview.'),
+      hasTheory && el('p', { className: 'hint' }, 'Your theory of change will be in the preview.'),
       el('button', { type: 'submit', className: 'button' }, 'Review before publishing'),
     ),
   );
