@@ -460,7 +460,7 @@ for (const deleteTheories of [false, true]) {
     await namedButton(page, 'Remove project').click();
     const includeTheories = page.getByRole('checkbox', { name: 'Also delete the stated theories for this project', exact: true });
     await expect(includeTheories).not.toBeChecked();
-    await expect(page.getByText(/Readings in other people’s accounts stay theirs\./)).toBeVisible();
+    await expect(page.getByText(/Assessments in other people’s accounts stay theirs\./)).toBeVisible();
     if (deleteTheories) await includeTheories.check();
     expect(account.writes).toEqual([]);
     await namedButton(page, 'Delete this project').click();

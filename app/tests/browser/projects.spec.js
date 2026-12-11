@@ -31,8 +31,13 @@ for (const [width, direction] of [[390, 'TD'], [1280, 'LR']]) {
       await expect(claims(page)).toBeHidden();
       await stated.getByText('Every link in words (7)', { exact: true }).click();
       await expect(claims(page).getByRole('listitem')).toHaveCount(7);
-      await expect(stated.getByText('7 links: 1 supported · 1 partly supported · 1 insufficient · 1 conflicting · 3 not assessed.')).toBeVisible();
-      await expect(stated.getByText(/judgements with reasons, not measurements/)).toBeVisible();
+      await expect(stated.getByText('7 links: 1 supported · 1 partly supported · 1 not enough evidence · 1 evidence conflicts · 3 not checked yet.')).toBeVisible();
+      // Each link is one short line; its full wording and details unfold inside it.
+      const first = claims(page).getByRole('listitem').first();
+      await expect(first.locator('summary')).toHaveText('Weekly drop-in workshops → Residents get help with council forms · Supported');
+      await first.locator('summary').click();
+      await expect(first).toContainText('How:');
+      await expect(stated.getByText(/the author’s judgement, with reasons. They are not measurements/)).toBeVisible();
       await expect(stated.getByText(/We do not know whether workshop participants/)).toBeVisible();
       await expect(page.locator('.toc-diagram svg')).toHaveCount(0);
     } finally {
@@ -52,8 +57,8 @@ test('a Mermaid load failure keeps the complete text', async ({ page }) => {
   await mockProjectRequests(page);
   await page.route(mermaidModule, route => route.abort());
   await page.goto(projectUrl);
-  await expect(page.getByText("The diagram couldn't be drawn.", { exact: true })).toBeVisible();
-  await statedTheory(page).getByText('Every link in words (7)', { exact: true }).click();
+  await expect(page.getByText("The diagram couldn't be drawn. Every link is in words below.", { exact: true })).toBeVisible();
+  // The words open by themselves when the diagram can't be drawn.
   await expect(claims(page).getByRole('listitem')).toHaveCount(7);
   await expect(page.locator('.toc-diagram svg')).toHaveCount(0);
 });
@@ -80,9 +85,9 @@ test('earlier versions and readings belong to the selected project', async ({ pa
   await expect(page.getByRole('heading', { name: 'How Maple Desk helps residents' })).toBeVisible();
   const versions = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Earlier versions' }) });
   await expect(versions.getByRole('link')).toHaveText([/November theory/, /October theory/]);
-  await expect(page.getByText('A reading by @withdrawn.example (withdrawn by its author)', { exact: true })).toBeVisible();
-  await expect(page.getByText('A reading by @unrelated.example', { exact: true })).toHaveCount(0);
-  const reading = page.getByText('A reading by @reader.example', { exact: true });
+  await expect(page.getByText('Assessment by @withdrawn.example (withdrawn by its author)', { exact: true })).toBeVisible();
+  await expect(page.getByText('Assessment by @unrelated.example', { exact: true })).toHaveCount(0);
+  const reading = page.getByText('Assessment by @reader.example', { exact: true });
   await reading.click();
   await expect(page.getByRole('heading', { name: 'A different way to read the work' })).toBeVisible();
   const readings = seen.filter(entry => entry.path.endsWith('.getRecord') && entry.collection === theoryCollection);
@@ -97,9 +102,9 @@ test('earlier versions and readings belong to the selected project', async ({ pa
 test('an edited reading shows a change notice without its content', async ({ page }) => {
   await mockProjectRequests(page, { editedReading: true });
   await page.goto(projectUrl);
-  const readings = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Readings', exact: true }) });
-  await expect(readings.getByText('A reading by @reader.example (changed by its author since the project listed it)', { exact: true })).toBeVisible();
-  await expect(readings.getByText('A reading by @reader.example (withdrawn by its author)', { exact: true })).toHaveCount(0);
+  const readings = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Assessments by others', exact: true }) });
+  await expect(readings.getByText('Assessment by @reader.example (changed by its author since the project listed it)', { exact: true })).toBeVisible();
+  await expect(readings.getByText('Assessment by @reader.example (withdrawn by its author)', { exact: true })).toHaveCount(0);
   await expect(readings.locator('details')).toHaveCount(0);
   await expect(readings.getByText('A revised reading', { exact: true })).toHaveCount(0);
 });
@@ -122,7 +127,7 @@ test('unclaimed pages show the holder’s matching theories and keep the notice 
   await expect(page.getByRole('heading', { name: 'Unlisted reading', exact: true })).toBeVisible();
   const disclosure = page.getByRole('complementary', { name: 'Unclaimed project', exact: true });
   await expect(disclosure).toContainText("Maple Desk hasn't claimed it and didn't write the assessment below.");
-  await expect(page.getByRole('heading', { name: 'Readings', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Assessments by others', exact: true })).toHaveCount(0);
   const versions = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Earlier versions', exact: true }) });
   await expect(versions.getByRole('link')).toHaveText([/How Maple Desk helps residents/, /November theory/, /October theory/]);
   await versions.getByRole('link', { name: /November theory/ }).click();
@@ -306,15 +311,35 @@ test('an unclaimed page offers its holder an assessment, and a theory address st
   await expect(page.getByText('No assessment at this address.', { exact: true })).toBeVisible();
 });
 
-test('an assessment says how it was made, cites its sources, and tells the project what it can do', async ({ page }) => {
+test('an assessment says who wrote it, how it was made, and what the project can do', async ({ page }) => {
+  const method = 'Read the project website on 4 December 2026. Drafted by an AI agent with ItF’s reconstruction playbook; checked by a person.';
+  await mockProjectRequests(page, { project: { unclaimed: true }, theory: { method } });
+  await page.goto(projectUrl);
+  const section = page.locator('section.work-section').filter({ has: page.getByRole('heading', { name: 'Assessment by Fictional account', exact: true }) });
+  await expect(section.locator('.toc-byline')).toHaveText('Written by Fictional account. Maple Desk hasn’t confirmed it.');
+  const about = page.getByRole('region', { name: 'About this assessment' });
+  await expect(about).toContainText('Fictional account wrote it from outside the project.');
+  await expect(about).toContainText(method);
+  await expect(about).not.toContainText('public sources');
+  const next = page.getByRole('region', { name: 'Run Maple Desk?' });
+  await expect(next.getByRole('link', { name: 'hello@citizeninfra.org' })).toHaveAttribute('href',
+    `mailto:hello@citizeninfra.org?subject=${encodeURIComponent('Maple Desk on ItFtI')}&body=${encodeURIComponent(`I run Maple Desk. About this page: http://127.0.0.1:4175${projectUrl}`)}`);
+  const key = page.getByRole('list', { name: 'Diagram key' });
+  await expect(key).toContainText('Impact: where it ends');
+  await expect(key).toContainText('Not enough evidence or evidence conflicts (said on the line), or not checked yet');
+  await expect(section.getByText(/^Where it ends: Residents get the support they are entitled to/)).toBeVisible();
+
+  // Boxes open their full text by keyboard as well as by tap.
+  const box = section.locator('.toc-diagram g.node[role="button"]').first();
+  await box.focus();
+  await page.keyboard.press('Enter');
+  await expect(section.locator('.toc-node-detail')).toBeVisible();
+  await expect(section.locator('.toc-node-detail')).toContainText('Activity:');
+});
+
+test('without a method, an assessment says it doesn’t say how it was made', async ({ page }) => {
   await mockProjectRequests(page, { project: { unclaimed: true } });
   await page.goto(projectUrl);
-  const about = page.getByRole('region', { name: 'About this assessment' });
-  await expect(about).toContainText('wrote it from outside the project, from public sources. Maple Desk hasn’t confirmed it.');
-  await expect(about.getByRole('link', { name: 'hello@citizeninfra.org' })).toHaveAttribute('href', 'mailto:hello@citizeninfra.org');
-  await expect(about).toContainText('add evidence for the links nobody has checked');
-  const key = page.getByRole('list', { name: 'Diagram key' });
-  await expect(key.getByRole('listitem').first()).toBeVisible();
-  await expect(key).toContainText('Impact: where it ends');
+  await expect(page.getByRole('region', { name: 'About this assessment' })).toContainText('It doesn’t say how it was made.');
 });
 

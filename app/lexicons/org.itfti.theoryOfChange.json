@@ -50,6 +50,12 @@
             "maxLength": 3000,
             "description": "The biggest gap or open question."
           },
+          "method": {
+            "type": "string",
+            "maxGraphemes": 300,
+            "maxLength": 3000,
+            "description": "How it was made: what was read, the tools or playbook used, and who checked it."
+          },
           "createdAt": {
             "type": "string",
             "format": "datetime"

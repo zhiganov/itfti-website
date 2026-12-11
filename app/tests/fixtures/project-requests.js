@@ -41,7 +41,9 @@ const entry = (did, collection, rkey, value, contentId = cid) => ({
   uri: `at://${did}/${collection}/${rkey}`, cid: contentId, value,
 });
 
-export async function mockProjectRequests(page, { project = {}, theories = true, siteOrigin, editedReading = false, funding = [] } = {}) {
+export async function mockProjectRequests(page, { project = {}, theories = true, siteOrigin, editedReading = false, funding = [], theory = {} } = {}) {
+  // Extra fields for every theory version served, such as method.
+  const withTheory = (record) => ({ ...record, ...theory });
   const seen = [];
   const projectRecord = {
     ...mapleDesk.project,
@@ -81,7 +83,7 @@ export async function mockProjectRequests(page, { project = {}, theories = true,
       } else if (collection === theoryCollection) {
         if (!theories) data = { records: [] };
         else {
-          const entries = [...records].map(([key, record]) => entry(owner, collection, key, record));
+          const entries = [...records].map(([key, record]) => entry(owner, collection, key, withTheory(record)));
           // The newest stated theory is in a subsequent page.
           data = query.has('cursor') ? { records: entries.slice(0, 2) } : { records: entries.slice(2), cursor: 'page-two' };
         }
@@ -93,7 +95,7 @@ export async function mockProjectRequests(page, { project = {}, theories = true,
       if (did === owner && collection === projectCollection) {
         data = entry(owner, collection, key, key === movedKey ? movedProject : projectRecord, 'updated-project-cid');
       } else if (did === owner && collection === theoryCollection && records.has(key)) {
-        data = entry(owner, collection, key, records.get(key));
+        data = entry(owner, collection, key, withTheory(records.get(key)));
       } else if (did === owner && collection === 'org.itfti.profile') {
         data = entry(owner, collection, key, {
           $type: collection, summary: 'A fictional profile for browser tests.', createdAt: '2026-12-04T10:00:00Z',

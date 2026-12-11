@@ -42,14 +42,16 @@ function loadMermaid() {
 }
 
 const kindNames = { activity: 'Activity', output: 'Output', outcome: 'Outcome', impact: 'Impact', condition: 'Condition' };
-// Dotted links: words on the line say which, except for not assessed.
+// Dotted links: the line says which, except for links not checked yet.
 function dottedLegend(record) {
   const dotted = new Set(record.links.map(({ support }) => support).filter((support) => support !== 'supported' && support !== 'partly-supported'));
   if (!dotted.size) return '';
-  const known = ['insufficient', 'conflicting'].filter((support) => dotted.has(support)).map((support) => support[0].toUpperCase() + support.slice(1));
-  const unassessed = [...dotted].some((support) => support !== 'insufficient' && support !== 'conflicting');
-  if (!known.length) return 'Not assessed';
-  return unassessed ? `${known.join(' or ')} (labelled), or not assessed (no label)` : known.join(' or ');
+  const known = [['insufficient', 'not enough evidence'], ['conflicting', 'evidence conflicts']]
+    .filter(([support]) => dotted.has(support)).map(([, words]) => words);
+  const unchecked = [...dotted].some((support) => support !== 'insufficient' && support !== 'conflicting');
+  if (!known.length) return 'Not checked yet';
+  const said = `${known.join(' or ')} (said on the line)`;
+  return `${said[0].toUpperCase()}${said.slice(1)}${unchecked ? ', or not checked yet' : ''}`;
 }
 
 const swatch = (className) => el('span', { className: `toc-swatch ${className}`, 'aria-hidden': 'true' });
@@ -71,16 +73,40 @@ function legend(record) {
     rows.map(([className, text]) => el('li', {}, swatch(className), text)));
 }
 
+const nodeLabel = (source) => `${kindNames[source.kind] || 'Activity'}: ${[source.label, source.note].filter(Boolean).join(' ')}`;
+
 export function theoryDiagram(record) {
+  const impacts = record.nodes.filter(({ kind }) => kind === 'impact');
   const scroller = el('div', { className: 'toc-diagram', role: 'region', 'aria-label': 'Theory of change diagram', tabindex: '0', hidden: true });
   const status = el('p', { className: 'hint', role: 'status' });
-  const caption = el('figcaption', { className: 'hint', hidden: true }, 'It opens at the impact. Scroll sideways to see where it starts.');
+  const scrollHint = el('span', { hidden: true }, ' Scroll sideways to see the whole diagram.');
+  const showEnd = el('button', { type: 'button', className: 'text-button', hidden: true, onClick: () => {
+    const impact = scroller.querySelector('g.node.impact');
+    if (!impact) return;
+    const box = impact.getBoundingClientRect();
+    const frame = scroller.getBoundingClientRect();
+    scroller.scrollLeft += box.left - frame.left - (scroller.clientWidth - box.width) / 2;
+    impact.focus({ preventScroll: true });
+  } }, 'Show the end');
+  const guide = el('div', { className: 'toc-guide' },
+    el('p', {}, 'Read it from what the project does to the change it hopes for. Tap or tab to a box to read it in full.', scrollHint),
+    impacts.length > 0 && el('p', {}, el('strong', {}, 'Where it ends: '), impacts.map(shortNodeLabel).join('; '), '. ', showEnd));
   const detail = el('p', { className: 'toc-node-detail', 'aria-live': 'polite', hidden: true });
-  const figure = el('figure', { className: 'toc-figure' }, legend(record), scroller, caption, detail, status);
+  const figure = el('figure', { className: 'toc-figure' }, legend(record), guide, scroller, detail, status);
   let direction;
   const updateCaption = () => {
-    caption.hidden = scroller.hidden || scroller.scrollWidth <= scroller.clientWidth;
+    const overflows = !scroller.hidden && scroller.scrollWidth > scroller.clientWidth;
+    scrollHint.hidden = !overflows;
+    showEnd.hidden = !overflows;
   };
+
+  function select(node, source) {
+    for (const other of scroller.querySelectorAll('g.node.toc-node-selected')) other.classList.remove('toc-node-selected');
+    node.classList.add('toc-node-selected');
+    detail.replaceChildren(el('strong', {}, `${kindNames[source.kind] || 'Activity'}: `), source.label, source.note ? ` ${source.note}` : '');
+    detail.hidden = false;
+    detail.scrollIntoView?.({ block: 'nearest' });
+  }
 
   async function draw(nextDirection) {
     const workspace = el('div', { className: 'toc-render-workspace', 'aria-hidden': 'true' });
@@ -100,46 +126,52 @@ export function theoryDiagram(record) {
       diagram.removeAttribute('style');
       diagram.setAttribute('width', Math.ceil(width));
       const description = diagram.querySelector('desc');
-      if (description) description.textContent = 'A theory of change. The list after the diagram gives every link in words.';
-      // Full labels on demand: a tooltip, and the label and note below on tap.
+      if (description) description.textContent = 'A theory of change. Open “Every link in words”, after the diagram, to read each link.';
+      // Full labels on demand: a tooltip, and the label and note below the
+      // diagram on tap, click, Enter or Space.
       for (const node of diagram.querySelectorAll('g.node')) {
         const index = Number(/flowchart-n(\d+)-/.exec(node.id)?.[1]);
         const source = record.nodes[index];
         if (!source) continue;
-        const full = [source.label, source.note].filter(Boolean).join(' ');
-        if (full !== shortNodeLabel(source)) {
-          const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-          title.textContent = full;
-          node.prepend(title);
-        }
-        node.addEventListener('click', () => {
-          detail.replaceChildren(el('strong', {}, `${kindNames[source.kind] || 'Activity'}: `), source.label, source.note ? ` ${source.note}` : '');
-          detail.hidden = false;
+        const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+        title.textContent = [source.label, source.note].filter(Boolean).join(' ');
+        node.prepend(title);
+        node.setAttribute('tabindex', '0');
+        node.setAttribute('role', 'button');
+        node.setAttribute('aria-label', nodeLabel(source));
+        node.addEventListener('click', () => select(node, source));
+        node.addEventListener('keydown', (event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          select(node, source);
         });
       }
       scroller.replaceChildren(diagram);
       scroller.dataset.direction = nextDirection;
       scroller.hidden = false;
       status.textContent = '';
-      updateCaption();
-      // Open at the end point, so the change it hopes for is in view.
-      const impact = diagram.querySelector('g.node.impact');
-      if (impact && scroller.scrollWidth > scroller.clientWidth) {
-        const box = impact.getBoundingClientRect();
+      // It opens at the start, where the story begins. "Where it ends" names
+      // the impact above, and "Show the end" scrolls to it.
+      scroller.scrollLeft = 0;
+      if (nextDirection === 'TD' && scroller.scrollWidth > scroller.clientWidth) {
+        // Top to bottom, the start is the top row: centre its first box.
         const frame = scroller.getBoundingClientRect();
-        const centre = box.left - frame.left + scroller.scrollLeft + box.width / 2;
-        scroller.scrollLeft = nextDirection === 'LR' ? scroller.scrollWidth : centre - scroller.clientWidth / 2;
+        const boxes = [...diagram.querySelectorAll('g.node')].map((node) => node.getBoundingClientRect());
+        const top = boxes.reduce((first, box) => (box.top < first.top - 1 || (Math.abs(box.top - first.top) <= 1 && box.left < first.left) ? box : first), boxes[0]);
+        if (top) scroller.scrollLeft = top.left - frame.left + top.width / 2 - scroller.clientWidth / 2;
       }
+      updateCaption();
     } catch {
       if (!figure.isConnected || direction !== nextDirection) return;
       scroller.hidden = true;
       updateCaption();
-      status.textContent = "The diagram couldn't be drawn.";
+      status.textContent = "The diagram couldn't be drawn. Every link is in words below.";
+      const words = figure.parentElement?.querySelector('details.toc-words');
+      if (words) words.open = true;
     } finally {
       workspace.remove();
     }
   }
-
   const observer = new ResizeObserver(([entry]) => {
     if (!figure.isConnected) {
       observer.disconnect();

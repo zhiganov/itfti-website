@@ -197,7 +197,7 @@ test('the holder marks the page moved, and the new page then says where it start
   await page.goto(newPublic);
   await expect(page.getByRole('heading', { name: 'About this record' })).toBeVisible();
   await expect(page.locator('.record-origin')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Readings' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Assessments by others' })).toHaveCount(0);
 
   await page.goto(editorProjectUrl);
   await expect(handover(page)).toContainText('Offered to @reader.example. They started their page: Maple Desk (own account).');
@@ -228,8 +228,8 @@ test('the holder marks the page moved, and the new page then says where it start
   await page.goto(newPublic);
   await expect(page.locator('.record-origin')).toHaveText(`This page started from ${mapleDesk.project.name}, a page ${holderName} made. That page now links here.`);
   await expect(page.locator('.record-source > h2 + p + .record-origin')).toHaveCount(1);
-  await expect(page.getByRole('heading', { name: 'Readings' })).toBeVisible();
-  await expect(page.getByText('A reading by @maple-desk.example')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Assessments by others' })).toBeVisible();
+  await expect(page.getByText('Assessment by @maple-desk.example')).toBeVisible();
 });
 
 test('the holder isn’t offered a page that doesn’t start from theirs', async ({ page, mockAccount }) => {

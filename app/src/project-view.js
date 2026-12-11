@@ -28,7 +28,7 @@ function supportLine(record) {
   const counts = supportCounts(record);
   if (!counts.length) return 'No links yet.';
   if (counts.length === 1) {
-    return counts[0].label === 'not assessed' ? `${linkCount(counts[0].count)}, none checked against evidence yet.` : `${linkCount(counts[0].count)}, all ${counts[0].label}.`;
+    return counts[0].label === 'not checked yet' ? `${linkCount(counts[0].count)}, none checked against evidence yet.` : `${linkCount(counts[0].count)}, all ${counts[0].label}.`;
   }
   return `${linkCount(record.links.length)}: ${counts.map(({ label, count }) => `${count} ${label}`).join(' · ')}.`;
 }
@@ -42,29 +42,48 @@ function linkDetails(entry) {
   ];
 }
 
+// One short line per link, in the diagram's words. Its full wording, how,
+// assumptions and evidence unfold inside it.
+function linkItem(entry, sameSupport) {
+  const line = [`${entry.fromShort} → ${entry.toShort}`, !sameSupport && ` · ${entry.support}`, entry.condition && ' · condition'];
+  const full = (entry.from !== entry.fromShort || entry.to !== entry.toShort) && el('p', {}, `${entry.from} → ${entry.to}.`);
+  const details = linkDetails(entry).filter(Boolean);
+  if (!full && !details.length) return el('li', {}, el('p', { className: 'toc-claim' }, line));
+  return el('li', {}, el('details', { className: 'toc-link' }, el('summary', {}, line), full, details));
+}
+
+const sourcesOf = (record) => [...new Map(record.links.flatMap(({ evidence = [] }) => evidence)
+  .map((source) => [source.url || source.title, source])).values()];
+
 // The diagram leads. Every link in words stays on the page, folded under it,
-// as the diagram's text alternative.
-function theoryContent(record, { holder = null, projectName = '' } = {}) {
+// as the diagram's text alternative. An assessment says who wrote it first,
+// how it was made last, and what the project can do about it.
+function theoryContent(record, { holder = null, projectName = '', unclaimed = false, pageUrl = '' } = {}) {
   const links = tocLinks(record);
-  const sources = [...new Map(record.links.flatMap(({ evidence = [] }) => evidence).map((source) => [source.url || source.title, source])).values()];
-  const unassessed = links.filter(({ support }) => support === 'Not assessed').length;
+  const sameSupport = new Set(links.map(({ support }) => support)).size === 1;
+  const sources = sourcesOf(record);
+  const name = projectName || 'The project';
+  const mailto = `${CONTACT_MAIL}?subject=${encodeURIComponent(`${projectName || 'A project'} on ItFtI`)}${pageUrl
+    ? `&body=${encodeURIComponent(`I run ${projectName || 'this project'}. About this page: ${window.location.origin}${pageUrl}`)}` : ''}`;
   return [
-    record.period && el('p', { className: 'hint' }, record.period),
+    holder && el('p', { className: 'toc-byline' }, `Written by ${holder.name}. ${name} hasn’t confirmed it.`),
+    el('p', { className: 'hint' }, record.createdAt && ['Published ', recordDate(record.createdAt)], record.createdAt && record.period && ' · ', record.period),
     record.uncertainty && el('p', { className: 'toc-uncertainty' }, el('strong', {}, 'Main uncertainty: '), record.uncertainty),
-    el('p', { className: 'toc-support' }, supportLine(record), ' ',
-      el('span', { className: 'hint' }, 'Support labels are judgements with reasons, not measurements.')),
+    el('p', { className: 'toc-support' }, supportLine(record),
+      el('span', { className: 'hint' }, 'Support labels are the author’s judgement, with reasons. They are not measurements.')),
     links.length > 0 && theoryDiagram(record),
     links.length > 0 && el('details', { className: 'toc-words' },
       el('summary', {}, `Every link in words (${links.length})`),
-      el('ol', { className: 'toc-claims', 'aria-label': 'Theory of change in words' }, links.map(entry => el('li', {},
-        el('p', { className: 'toc-claim' }, `${entry.from} → ${entry.to}. `, el('strong', {}, `${entry.support}.`), entry.condition ? ' A condition.' : ''),
-        linkDetails(entry))))),
+      el('ol', { className: 'toc-claims', 'aria-label': 'Theory of change in words' }, links.map((entry) => linkItem(entry, sameSupport)))),
     holder && el('section', { className: 'toc-about', 'aria-label': 'About this assessment' },
       el('h3', {}, 'How this assessment was made'),
-      el('p', {}, `${holder.name} wrote it from outside the project, from public sources. ${projectName || 'The project'} hasn’t confirmed it.`),
-      sources.length > 0 && el('p', {}, 'Sources it cites: ', sources.map(({ title, url }, index) => [index > 0 && ', ', url ? link(httpsUrl(url), title) : title]), '.'),
-      unassessed > 0 && el('p', {}, `If you run ${projectName || 'this project'}: email `, link(CONTACT_MAIL, CONTACT_EMAIL),
-        ' to have this page handed to your account. You can then publish this assessment as your own, correct it, or add evidence for the links nobody has checked.')),
+      el('p', {}, `${holder.name} wrote it from outside the project.`),
+      record.method ? el('p', {}, record.method) : el('p', { className: 'hint' }, 'It doesn’t say how it was made.'),
+      sources.length > 0 && el('p', {}, 'Sources it cites: ', sources.map(({ title, url }, index) => [index > 0 && ', ', url ? link(httpsUrl(url), title) : title]), '.')),
+    unclaimed && el('section', { className: 'toc-next', 'aria-labelledby': 'toc-next-title' },
+      el('h3', { id: 'toc-next-title' }, `Run ${projectName || 'this project'}?`),
+      el('p', {}, 'Email ', link(mailto, CONTACT_EMAIL), ' to have this page handed to your account. You can then publish this assessment as your own, correct it, or add evidence for links not checked yet.'),
+      el('p', { className: 'hint' }, 'Your account is a Bluesky account. ', link('/#account-creation', 'How accounts work'), '.')),
   ];
 }
 
@@ -202,13 +221,12 @@ const theoryTitle = (holder) => holder ? `Assessment by ${holder.name}` : 'Theor
 
 // A project without a theory of change shows no theory section to visitors:
 // an absence is not news about the project. Its own address still says so.
-export function theorySection(record, holder, { version = false, projectName = '' } = {}) {
+export function theorySection(record, holder, { version = false, projectName = '', pageUrl = '' } = {}) {
   const kind = holder ? 'assessment' : 'stated theory of change';
   if (!record && !version) return null;
   return section(theoryTitle(holder), record ? [
     el('h3', {}, record.title),
-    version && el('p', { className: 'hint' }, recordDate(record.createdAt)),
-    theoryContent(record, { holder, projectName }),
+    theoryContent(record, { holder, projectName, unclaimed: !!holder, pageUrl }),
   ] : el('p', {}, `No ${kind} at this address.`));
 }
 
@@ -227,7 +245,8 @@ async function showTheory(slot, api, did, key, projectUri, project, holder) {
     const all = await api.listTheories(did);
     if (!slot.isConnected) return;
     const [current, ...earlier] = projectTheories(all, projectUri, project);
-    const view = current ? theorySection(current.record, holder, { projectName: project.name }) : signedInHint() === did ? startTheory(holder, key) : null;
+    const view = current ? theorySection(current.record, holder, { projectName: project.name, pageUrl: projectPath(did, key) })
+      : signedInHint() === did ? startTheory(holder, key) : null;
     slot.replaceChildren(...(view ? [view] : []));
     if (earlier.length) {
       slot.append(section('Earlier versions', el('ul', { className: 'plain-links' },
@@ -251,7 +270,8 @@ async function readingView(api, reference, projectUris) {
   const [reading, name] = await Promise.allSettled([
     api.readTheory(did, ref.key), accountLabel(api, did),
   ]);
-  const label = `A reading by ${name.value || did}`;
+  const author = name.value || did;
+  const label = `Assessment by ${author}`;
   if (reading.status === 'rejected') {
     return reading.reason instanceof InvalidProjectRecord ? null : el('p', {}, `${label} (unavailable)`);
   }
@@ -268,14 +288,14 @@ async function readingView(api, reference, projectUris) {
   }
   if (record.view !== 'inferred' || !projectUris.includes(record.project.uri)) return null;
   return el('details', { className: 'toc-reading' }, el('summary', {}, label),
-    el('h3', {}, record.title), theoryContent(record));
+    el('h3', {}, record.title), theoryContent(record, { holder: { name: author } }));
 }
 
 // A page started from an offered one can keep the readings of the page it
 // replaced, once the handover is complete.
 async function showReadings(slot, api, readings, projectUris) {
   const views = await Promise.all(readings.map(reference => readingView(api, reference, projectUris)));
-  if (slot.isConnected && views.some(Boolean)) slot.replaceChildren(section('Readings', views));
+  if (slot.isConnected && views.some(Boolean)) slot.replaceChildren(section('Assessments by others', views));
 }
 
 export function summaryFirstLine(summary) {
@@ -387,7 +407,7 @@ export async function publicProject(main, api, path) {
       const selected = record?.project.uri === projectUri && allowsTheoryView(record.view, project) ? record : null;
       main.replaceChildren(...[el('h1', {}, project.name),
         holder && unclaimedNotice(project, holder, !!selected), link(projectPath(did, key), 'Back to the project'),
-        theorySection(selected, holder, { version: true, projectName: project.name })].filter(Boolean));
+        theorySection(selected, holder, { version: true, projectName: project.name, pageUrl: projectPath(did, key) })].filter(Boolean));
       return;
     }
     const contributors = el('div');

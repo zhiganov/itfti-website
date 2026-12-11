@@ -1,12 +1,13 @@
 const nodeIdPattern = /^[a-z0-9-]{1,32}$/;
 const nodeKinds = new Set(['activity', 'output', 'outcome', 'impact', 'condition']);
+// Visible words for each support value. The record values stay as they are.
 const supportStyles = new Map([
   ['supported', { arrow: '==>', label: 'supported' }],
   ['partly-supported', { arrow: '-->', label: 'partly supported' }],
-  ['insufficient', { arrow: '-.->', label: 'insufficient' }],
-  ['conflicting', { arrow: '-.->', label: 'conflicting' }],
+  ['insufficient', { arrow: '-.->', label: 'not enough evidence' }],
+  ['conflicting', { arrow: '-.->', label: 'evidence conflicts' }],
 ]);
-const notAssessed = { arrow: '-.->', label: 'not assessed' };
+const notAssessed = { arrow: '-.->', label: 'not checked yet' };
 
 // Diagram labels stay short; the full label is shown on demand. A first clause
 // is kept whole up to this length, so it isn't cut mid-phrase.
@@ -59,6 +60,10 @@ export function shortNodeLabel(node) {
   const full = plainText(node.label);
   const clause = full.split(/[,;:(]|\s[-–—]\s/)[0].trim() || full;
   if ([...clause].length <= SHORT_MAX) return clause;
+  // Prefer ending at a whole phrase: before a joining word, if enough is left.
+  const joins = [...clause.matchAll(/ (?:and|while|through|with|by|for|so|to|in|at) /g)]
+    .map(({ index }) => index).filter((index) => index >= 15 && index <= SHORT_MAX);
+  if (joins.length) return clause.slice(0, joins.at(-1));
   let cut = '';
   for (const word of clause.split(' ')) {
     const next = cut ? `${cut} ${word}` : word;
@@ -105,14 +110,18 @@ function sentence(text) {
 }
 
 // Every link as data, for pages that show the short line first and the
-// details on demand. Labels are the full ones.
+// details on demand: full and short labels for both ends.
 export function tocLinks(record) {
   const indexes = indexNodes(record);
   return record.links.map((link) => {
     const support = describeLink({ support: link.support }).label;
+    const from = record.nodes[indexes.get(link.from)];
+    const to = record.nodes[indexes.get(link.to)];
     return {
-      from: plainText(record.nodes[indexes.get(link.from)].label),
-      to: plainText(record.nodes[indexes.get(link.to)].label),
+      from: plainText(from.label),
+      to: plainText(to.label),
+      fromShort: shortNodeLabel(from),
+      toShort: shortNodeLabel(to),
       support: support[0].toUpperCase() + support.slice(1),
       condition: link.relation === 'condition',
       mechanism: plainText(link.mechanism ?? ''),

@@ -754,7 +754,7 @@ export async function editProject(main, context, key) {
     const versions = versionsFor();
     return el('section', { className: 'unpublish-section' }, el('h2', {}, 'Remove this project'),
       removal !== 'project' ? el('button', { className: 'text-button', onClick: () => changeRemoval('project') }, 'Remove project') : [
-        el('p', {}, `Delete “${loaded.record.name}” from your account. Readings in other people’s accounts stay theirs. Funding entries stay in your account until you remove them under Funding.`),
+        el('p', {}, `Delete “${loaded.record.name}” from your account. Assessments in other people’s accounts stay theirs. Funding entries stay in your account until you remove them under Funding.`),
         versions.length > 0 ? [
           el('label', { className: 'checkbox-label' }, checkbox, `Also delete the ${kind} for this project`),
           el('ul', { className: 'plain-links' }, versions.map(({ record }) => el('li', {}, record.title))),
@@ -792,7 +792,7 @@ export async function editProject(main, context, key) {
         el('p', { className: 'hint' }, view ? `${holderName} wrote it from outside the project, as their view of how it works. ` : '',
           link(projectPath(offered.did, offered.key, theory.key), 'Read it (opens in a new tab)', NEW_TAB)),
         theoryOption('adopt', 'Publish it as your project’s theory of change', 'A new version in your account. Your page says the project stands behind it.'),
-        view && theoryOption('reading', `Keep it as ${holderName}’s view`, 'It stays in their account. Your page lists it under Readings once the move is complete.'),
+        view && theoryOption('reading', `Keep it as ${holderName}’s view`, 'It stays in their account. Your page lists it under Assessments by others once the move is complete.'),
         theoryOption('leave', 'Leave it out', 'You can add a theory of change later.'),
         !view && el('p', { className: 'hint' }, 'It was the project’s own theory, so you can publish it as yours or leave it out.')),
       funding.length > 0 && el('p', {}, funding.length === 1
