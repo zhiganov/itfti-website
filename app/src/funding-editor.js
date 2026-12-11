@@ -1,7 +1,7 @@
 import { hasFundingScope, newProjectKey } from './api.js';
 import { el, field, link, notice } from './dom.js';
-import { FUNDING, fundingForProject, sortFunding, validateProjectRecord } from './projects.js';
-import { fundingItem, fundingLabel } from './project-view.js';
+import { FUNDING, fundingForProject, projectPageHolder, sortFunding, validateProjectRecord } from './projects.js';
+import { fundingAttribution, fundingItem, fundingLabel } from './project-view.js';
 
 const outcomes = ['', 'awarded', 'pending', 'rejected', 'withdrawn'];
 const outcomeNames = { '': 'Choose an outcome', awarded: 'Awarded', pending: 'Waiting for a decision', rejected: 'Not funded', withdrawn: 'Withdrawn' };
@@ -82,6 +82,7 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
   let statusLink = false;
   let fieldError = null; // { field, message }
   let focusAfterDraw = '';
+  let holderName = '';
 
   const unclaimed = () => project().record.unclaimed === true;
   const keyOf = (entry) => entry.key.replace(/[^a-zA-Z0-9-]/g, '');
@@ -103,6 +104,7 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
   }
 
   async function load() {
+    if (unclaimed()) holderName = (await projectPageHolder(api, did)).name;
     try {
       const listed = fundingForProject(await api.listFunding(did), project().uri);
       if (!ownsRoute()) return;
@@ -193,13 +195,17 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
     });
   }
 
+  // The entry exactly as the project page will show it, attribution included.
   function preview(values) {
     try {
-      const record = makeFundingRecord(values, project().uri, editing.entry?.record, { unclaimed: false });
+      const record = makeFundingRecord(values, project().uri, editing.entry?.record, { unclaimed: unclaimed() });
       if (!record.funder.name || !record.funder.website) throw new Error();
-      return el('ul', { className: 'plain-links funding-list' }, fundingItem({ record }));
+      return el('div', {}, unclaimed() && fundingAttribution(holderName, project().record.name),
+        el('ul', { className: 'plain-links funding-list' }, fundingItem({ record })));
     } catch {
-      return el('p', { className: 'hint' }, 'Fill in the funder, its website and the outcome to see the entry.');
+      return el('p', { className: 'hint' }, unclaimed()
+        ? 'Fill in the funder, its website, the outcome and an evidence link to see the entry.'
+        : 'Fill in the funder, its website and the outcome to see the entry.');
     }
   }
 
@@ -262,7 +268,9 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
     el('h3', { tabindex: '-1' }, title),
     el('fieldset', {},
       el('legend', { className: 'sr-only' }, title),
-      el('p', { className: 'hint' }, 'Funder and outcome are required. Everything else is optional.'),
+      el('p', { className: 'hint' }, evidenceRequired
+        ? 'The funder, its website, the outcome and an evidence link are required. Everything else is optional.'
+        : 'The funder, its website and the outcome are required. Everything else is optional.'),
       control('Funder', 'funderName', { required: true, maxlength: '1200' }),
       control("Funder's website", 'website', { type: 'url', required: true, maxlength: '2048', help: 'The funder’s own site. Entries with the same site belong to the same funder.' }),
       outcome,

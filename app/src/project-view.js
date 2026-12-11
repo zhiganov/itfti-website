@@ -76,6 +76,12 @@ export function fundingItem({ record }) {
     record.evidence && el('p', {}, link(record.evidence, ['Evidence', el('span', { className: 'sr-only' }, ` for ${fundingLabel(record)}`)])));
 }
 
+// Said in full on unclaimed pages, and in the editor's preview of them.
+export function fundingAttribution(holder, projectName) {
+  return el('p', { className: 'funding-attribution' },
+    `${holder || 'The account that made this page'} says ${projectName || 'this project'} received or applied for this funding. ${projectName || 'The project'} hasn’t confirmed it. Each entry links to its evidence.`);
+}
+
 // On an unclaimed page the holder's statements show only with public evidence,
 // and the page says in so many words who makes them.
 export function fundingSection(entries, { unclaimed = false, holder = '', projectName = '' } = {}) {
@@ -84,9 +90,7 @@ export function fundingSection(entries, { unclaimed = false, holder = '', projec
   const other = sorted.filter(({ record }) => record.outcome !== 'awarded');
   if (!sorted.length) return null;
   return section('Funding',
-    unclaimed
-      ? el('p', {}, `${holder || 'The account that made this page'} says ${projectName || 'this project'} received or applied for this funding. ${projectName || 'The project'} hasn’t confirmed it. Each entry links to its evidence.`)
-      : el('p', { className: 'hint' }, 'Stated by the project.'),
+    unclaimed ? fundingAttribution(holder, projectName) : el('p', { className: 'hint' }, 'Stated by the project.'),
     awarded.length > 0 && [el('h3', { className: 'funding-group' }, 'Awarded'),
       el('ul', { className: 'plain-links funding-list' }, awarded.map(fundingItem))],
     other.length > 0 && [el('h3', { className: 'funding-group' }, 'Other applications'),

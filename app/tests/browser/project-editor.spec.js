@@ -563,7 +563,10 @@ test('on a page for a project the account doesn\'t run, funding needs an evidenc
   await section.getByRole('button', { name: 'Add funding', exact: true }).click();
   await fillFunding(page);
   await expect(page.getByLabel('Evidence link', { exact: true })).toHaveAttribute('required', '');
+  await expect(section.locator('.funding-preview')).toContainText('and an evidence link to see the entry');
   await page.getByLabel('Evidence link', { exact: true }).fill('https://riverside-trust.example/grants/maple-desk');
+  await expect(section.locator('.funding-preview')).toContainText('Fictional Neighbours Network says Maple Desk received or applied for this funding. Maple Desk hasn’t confirmed it.');
+  await expect(section.locator('.funding-preview')).toContainText('Riverside Trust');
   await section.getByRole('checkbox', { name: 'I approve this entry for anyone to read.', exact: true }).check();
   await section.getByRole('button', { name: 'Publish funding', exact: true }).click();
   await expect(section.getByText('Funding entry published.', { exact: true })).toBeVisible();
