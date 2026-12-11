@@ -244,7 +244,7 @@ test('an area page lists its projects, including those held by accounts without 
   await expect(toolLibrary.getByRole('link')).toHaveAttribute('href', `/project/${encodeURIComponent(noProfileDid)}/3mwcj3b6uak2h`);
   await expect(toolLibrary).toContainText('· paused');
   await expect(toolLibrary.locator('.project-list-summary')).toHaveText('Lend tools.');
-  await expect(toolLibrary).toContainText('Page made by @tool-library.example');
+  await expect(toolLibrary).toContainText('Page made by @tool-library.example, not by the project');
   await expect(projects.locator('li').first()).toContainText('Published by @maple-desk.example');
   for (const name of ['Hidden project', 'Moved project']) await expect(page.getByText(name)).toHaveCount(0);
   await expect(projects.locator('li')).toHaveCount(2);
