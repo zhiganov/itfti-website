@@ -231,6 +231,35 @@ test('a theory-only draft leaves existing project fields and CID untouched', asy
   expect(account.writes[0].body.record.project).toEqual({ uri: project.uri, cid: project.cid });
 });
 
+test('"Add a theory of change" lands on a guide to getting a theory, then the import publishes it', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  const project = account.getRecord(projectCollection, projectKey);
+  await page.goto(editorProjectUrl);
+  await expect(page.getByRole('heading', { name: 'Import a project draft', exact: true })).toBeVisible();
+  await expect(page.locator('#add-theory')).toHaveCount(0);
+
+  await page.goto(`${editorProjectUrl}?add=theory`);
+  const guide = page.getByRole('region', { name: 'Add a theory of change', exact: true });
+  await expect(guide).toBeFocused();
+  await expect(guide).toContainText('This app has no theory editor.');
+  await expect(guide).toContainText(`stated theory of change for ${project.value.name}, projectUri ${project.uri}.`);
+  await expect(guide.getByRole('link', { name: 'Install ItF', exact: true }))
+    .toHaveAttribute('href', 'https://itfti.org/itf#install');
+  await expect(guide.getByRole('link', { name: 'Install ItF', exact: true })).toHaveAttribute('target', '_blank');
+  await expect(page.getByLabel('Project draft JSON', { exact: true })).toBeVisible();
+  await expectNoOverflow(page, 1280);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoOverflow(page, 390);
+
+  await pasteDraft(page, { format: mapleDraft.format, projectUri: project.uri, theoryOfChange: mapleDraft.theoryOfChange });
+  await expect(page.getByText(`Theory ready for review: ${mapleDraft.theoryOfChange.title}`, { exact: true })).toBeVisible();
+  await expect(guide).toHaveCount(0);
+  await review(page);
+  await approveAndPublish(page, 'Publish changes');
+  await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
+  expectWrites(account, ['createRecord', theoryCollection]);
+});
+
 test('the unclaimed draft previews and publishes an outside reading after approval', async ({ page, mockAccount }) => {
   const account = await mockAccount();
   await page.goto(newEditorUrl);

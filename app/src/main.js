@@ -5,7 +5,7 @@ import '@fontsource/libre-franklin/600.css';
 import './styles.css';
 import { auth } from './auth.js';
 import { createApi, hasProjectScope } from './api.js';
-import { APP_ORIGIN } from './config.js';
+import { APP_ORIGIN, ITF_INSTALL_URL } from './config.js';
 import { makeRecord, profilePath, recordUri, validDid, graphemes, recordsEqual } from './profile.js';
 import { applyProfileDraft, DRAFT_MAX_BYTES, parseProfileDraft } from './draft.js';
 import { el, link, field, notice, supportLinkField } from './dom.js';
@@ -42,7 +42,6 @@ let activeUrl = window.location.pathname + window.location.search + window.locat
 
 const relaxedStyles = (path) => path.startsWith('/project/') || path.startsWith('/projects/');
 const AUTH_RETURN_KEY = 'itfti:oauth-project-return';
-const ITF_INSTALL_URL = 'https://itfti.org/itf';
 
 function projectEditRoute(path) {
   if (path === PROJECTS_PATH) return { list: true };
