@@ -48,6 +48,7 @@ export async function projectPageHolder(api, did) {
   const handle = identity?.handle && identity.handle !== 'handle.invalid' ? identity.handle : did;
   return {
     name: identity?.displayName?.trim() || (handle === did ? did : `@${handle}`),
+    handle: handle === did ? did : `@${handle}`,
     url: `https://bsky.app/profile/${encodeURIComponent(handle)}`,
   };
 }

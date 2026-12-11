@@ -110,7 +110,6 @@ details[open] summary { margin-bottom: 16px; }
 .offered-panel h2 { margin-bottom: 12px; }
 .offered-panel > * + * { margin-top: 12px; }
 .offered-panel ul { margin: 8px 0 0; padding-inline-start: 1.5em; }
-.offered-panel:focus { outline: none; }
 .offered-theory { margin-block: 20px 24px; }
 .offered-theory legend { font: 700 1.15rem var(--display); margin-bottom: 8px; }
 .choice-label { display: flex; gap: 12px; align-items: start; margin-top: 14px; font-weight: 600; }
@@ -121,7 +120,6 @@ details[open] summary { margin-bottom: 16px; }
 .project-offer .hint { margin-top: 12px; }
 .handover-section { padding-top: 26px; margin-top: 36px; border-top: 4px solid var(--ink); max-width: 68ch; }
 .handover-section h2 { margin-bottom: 16px; }
-.handover-section h2:focus, .handover-warning:focus { outline: none; }
 .handover-section > * + * { margin-top: 14px; }
 .handover-steps { padding-inline-start: 1.5em; margin: 0; }
 .handover-steps li + li { margin-top: 6px; }
@@ -129,6 +127,11 @@ details[open] summary { margin-bottom: 16px; }
 .handover-link input { width: 100%; }
 .handover-link .actions { align-items: center; }
 .handover-lookup .button { margin-top: 8px; }
+.origin-note { padding: 20px 0 0; border-top: 8px solid var(--ink); border-bottom: 0; font-weight: 400; max-width: 68ch; }
+.origin-note > p:first-child { font-weight: 600; }
+.origin-note > * + * { margin-top: 8px; }
+.left-behind ul { margin-top: 12px; }
+.left-behind li + li { margin-top: 8px; }
 .origin-note a, .record-origin a { font-weight: 600; }
 .theory-guide { margin-bottom: 32px; padding-top: 20px; border-top: 8px solid var(--ink); max-width: 68ch; }
 .theory-guide h2 { margin-bottom: 12px; }

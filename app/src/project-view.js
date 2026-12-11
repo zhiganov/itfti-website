@@ -265,7 +265,7 @@ async function verifiedOrigin(api, project, projectUri) {
     const uri = `at://${did}/${PROJECT}/${ref.key}`;
     const old = await api.readProject(did, ref.key);
     if (uri !== project.movedFrom || !handoverAgrees(uri, old?.record, projectUri, project)) return null;
-    return { uri, did, key: ref.key, pageName: old.record.name, name: await accountLabel(api, did) };
+    return { uri, did, key: ref.key, pageName: old.record.name, name: (await projectPageHolder(api, did)).name };
   } catch {
     return null;
   }
@@ -366,7 +366,8 @@ export async function publicProject(main, api, path) {
       void publicProject(main, api, path);
     };
     const offered = project.offeredTo && signedInHint() === project.offeredTo
-      && offerPrompt(project, projectUri, holder?.name || publisher || did);
+      && offerPrompt(project, projectUri, (holder || await projectPageHolder(api, did)).name);
+    if (!main.isConnected) return;
     main.replaceChildren(...[el('h1', {}, project.name), disclosure || projectByline(did, publisher, project), offered,
       ...projectDetails(project), funding, contributors, theory, readings,
       projectSource(project, projectUri, result.source, refresh, publisher || holder?.name)].filter(Boolean));

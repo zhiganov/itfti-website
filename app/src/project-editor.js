@@ -39,11 +39,9 @@ export async function listEditableProjects(main, { api, signedIn, ownsRoute, rel
             record.offeredTo && el('span', { className: 'hint project-list-status' }, ' · offered to another account'))))
           : el('p', {}, 'You haven’t published a project yet.')),
       moved.length > 0 && el('section', { className: 'work-section' }, el('h2', {}, 'Moved'),
-        el('p', { className: 'hint' }, 'You handed these pages to other accounts. Each old address now points to the new page.'),
-        el('ul', { className: 'plain-links' }, moved.map(({ record }) => {
-          const ref = recordRef(record.movedTo, PROJECT);
-          return el('li', {}, link(projectPath(ref.actor, ref.key), record.name), el('span', { className: 'hint project-list-status' }, ' · now on its new page'));
-        }))));
+        el('p', { className: 'hint' }, 'You handed these pages to other accounts. Each old page now links to the new one.'),
+        el('ul', { className: 'plain-links' }, moved.map(({ key, record }) =>
+          el('li', {}, link(projectEditorPath(key), record.name), el('span', { className: 'hint project-list-status' }, ' · moved'))))));
   } catch {
     if (ownsRoute()) main.replaceChildren(heading('Your projects', signOut),
       notice('Your projects could not be loaded.', true), button('Reload from account', reload));
@@ -54,7 +52,6 @@ async function loadProject(api, did, key) {
   const entry = await api.readProject(did, key);
   if (!entry) throw new Error('No published project at this address.');
   const record = validateProjectRecord(PROJECT, entry.record);
-  if (record.movedTo) throw new Error('This page moved to another account. Open it from Your projects, under Moved.');
   const uri = `at://${did}/${PROJECT}/${key}`;
   const [theories, origin] = await Promise.all([api.listTheories(did), record.movedFrom && originStatus(api, uri, record)]);
   return { ...entry, record, uri, theories, origin: origin || null };
@@ -119,7 +116,7 @@ async function loadOffered(api, did, uri) {
     }
   }));
   return {
-    uri: offeredUri, did: holderDid, key: ref.key, record, holderName: holder.name, readings,
+    uri: offeredUri, did: holderDid, key: ref.key, record, holderName: holder.name, holderHandle: holder.handle, readings,
     theory: projectTheories(theories, offeredUri, record)[0] || null,
     funding: sortFunding(fundingForProject(funding, offeredUri)).map(({ record: entry }) => withoutManaged(entry)),
     started: started || null,
@@ -256,6 +253,7 @@ export async function editProject(main, context, key) {
   let offerInput = '';
   let offerCandidate = null;
   let confirmMove = false;
+  let handoverError = '';
   let confirmWithdraw = false;
   let leftBehind = { theories: [], funding: [] };
   let moved = null;
@@ -309,7 +307,7 @@ export async function editProject(main, context, key) {
     const [holder, projects] = await Promise.all([projectPageHolder(api, to), api.listProjects(to).catch(() => null)]);
     const started = projects?.find(({ key: theirs, record }) =>
       handoverAgrees(loaded.uri, loaded.record, `at://${to}/${PROJECT}/${theirs}`, record, { confirmed: false }));
-    offer = { did: to, name: holder.name, checked: projects !== null, started: started ? { key: started.key, name: started.record.name } : null };
+    offer = { did: to, name: holder.name, handle: holder.handle, checked: projects !== null, started: started ? { key: started.key, name: started.record.name } : null };
   }
 
   async function saveHolderRecord(change) {
@@ -333,7 +331,7 @@ export async function editProject(main, context, key) {
       const handle = identity?.handle && identity.handle !== 'handle.invalid' ? `@${identity.handle}` : target;
       offerCandidate = { did: target, name: holder.name, handle, url: holder.url };
       setStatus();
-    }, { redraw: false, focus: '#handover-confirm' });
+    }, { local: true, redraw: false, focus: '#handover-confirm' });
   }
 
   function makeOffer() {
@@ -345,8 +343,8 @@ export async function editProject(main, context, key) {
       offerCandidate = null;
       offerInput = '';
       await refreshOffer();
-      setStatus(`Offered to ${name}. We don’t notify them, so send them the link below.`);
-    }, { focus: '#handover h2' });
+      setStatus(`Offered to ${name}.`);
+    }, { local: true, focus: '#handover h2' });
   }
 
   function withdrawOffer() {
@@ -365,7 +363,7 @@ export async function editProject(main, context, key) {
       confirmMove = false;
       confirmWithdraw = false;
       setStatus('Offer withdrawn.');
-    }, { focus: '#handover h2' });
+    }, { local: true, focus: '#handover h2' });
   }
 
   function checkOffer() {
@@ -373,7 +371,7 @@ export async function editProject(main, context, key) {
     return run('Checking for their page…', async () => {
       await refreshOffer();
       setStatus(offer?.started ? `${offer.name} has started their page.` : `${offer?.name || 'The account'} hasn’t started their page yet.`);
-    }, { focus: '#handover h2' });
+    }, { local: true, focus: '#handover h2' });
   }
 
   // Before the move, list what stays behind in this account: theory versions
@@ -393,7 +391,7 @@ export async function editProject(main, context, key) {
       };
       confirmMove = true;
       setStatus();
-    }, { focus: '#move-warning' });
+    }, { local: true, focus: '#move-warning' });
   }
 
   function markMoved(removeLeftBehind) {
@@ -412,19 +410,20 @@ export async function editProject(main, context, key) {
       let removed = 0;
       let failed = 0;
       if (removeLeftBehind) {
-        for (const entry of leftBehind.theories) {
-          try { await api.deleteTheory(signedIn, entry.key, entry.cid); removed++; } catch { failed++; }
+        const remaining = { theories: [], funding: [] };
+        for (const [kind, remove] of [['theories', api.deleteTheory], ['funding', api.deleteFunding]]) {
+          for (const entry of leftBehind[kind]) {
+            try { await remove(signedIn, entry.key, entry.cid); removed++; } catch { failed++; remaining[kind].push(entry); }
+          }
         }
-        for (const entry of leftBehind.funding) {
-          try { await api.deleteFunding(signedIn, entry.key, entry.cid); removed++; } catch { failed++; }
-        }
+        leftBehind = remaining;
       }
-      moved = { did: target, key: offer.started.key, name: latest.record.name, holderName: name, removeLeftBehind, removed, failed };
+      moved = { did: target, key: offer.started.key, name: latest.record.name, holderName: name, removed, failed };
       offer = null;
       confirmMove = false;
       setDirty(false);
       setStatus();
-    }, { focus: 'h1' });
+    }, { local: true, focus: 'h1' });
   }
 
   function versionsFor(project = loaded?.record) {
@@ -447,9 +446,10 @@ export async function editProject(main, context, key) {
     setStatus(error.message || 'The change could not be completed.', true);
   }
 
-  async function run(progress, work, { redraw = true, focus = '' } = {}) {
+  async function run(progress, work, { redraw = true, focus = '', local = false } = {}) {
     if (working || !ownsRoute()) return;
     working = true;
+    if (local) handoverError = '';
     setWorking(true);
     setStatus(progress);
     showStatus();
@@ -458,7 +458,14 @@ export async function editProject(main, context, key) {
     try {
       await work();
     } catch (error) {
-      if (ownsRoute()) fail(error);
+      if (ownsRoute()) {
+        fail(error);
+        // Show handover problems in the handover section, next to the action.
+        if (local && !mustReload && !needsApproval) {
+          handoverError = statusText;
+          setStatus();
+        }
+      }
     } finally {
       working = false;
       setWorking(false);
@@ -472,7 +479,8 @@ export async function editProject(main, context, key) {
           for (const control of disabled) control.disabled = false;
           showStatus();
         }
-        if (focus && !statusError) main.querySelector(focus)?.focus();
+        if (handoverError && local) main.querySelector('#handover-error')?.focus();
+        else if (focus && !statusError) main.querySelector(focus)?.focus();
       }
     }
   }
@@ -777,7 +785,7 @@ export async function editProject(main, context, key) {
     }
     const view = theory?.record.view === 'inferred';
     return el('section', attrs, title,
-      el('p', {}, `${holderName} offered you this page. Its details are copied into the form below. Change what you like, then publish.`),
+      el('p', {}, `${holderName}${offered.holderHandle !== holderName ? ` (${offered.holderHandle})` : ''} offered you this page. Its details are copied into the form below. Change what you like, then publish.`),
       el('p', {}, `After that, ${holderName} marks the old page moved. Anyone who opens it then finds a link to yours.`),
       theory && !offered.fromDraft && el('fieldset', { className: 'offered-theory' },
         el('legend', {}, `Theory of change: ${theory.record.title}`),
@@ -791,9 +799,11 @@ export async function editProject(main, context, key) {
         ? 'One funding entry is copied as a draft. You review it under Funding after your page is published. Do that before you leave this tab, or it is lost.'
         : `${funding.length} funding entries are copied as drafts. You review each one under Funding after your page is published. Do that before you leave this tab, or they are lost.`),
       readings.length > 0 && el('div', {},
-        el('p', {}, readings.length === 1 ? 'Also copied: the reading this page lists.' : `Also copied: the ${readings.length} readings this page lists.`),
-        el('ul', { className: 'plain-list' }, readings.map(({ title: readingTitle, author }) => el('li', {}, `${readingTitle}, by ${author}`))),
-        el('p', { className: 'hint' }, 'They show on your page once the move is complete.')));
+        el('p', {}, readings.length === 1
+          ? 'Also copied: a reading this page lists, another account’s view of how the project works.'
+          : `Also copied: ${readings.length} readings this page lists, other accounts’ views of how the project works.`),
+        el('ul', {}, readings.map(({ title: readingTitle, author }) => el('li', {}, `${readingTitle}, by ${author}`))),
+        el('p', { className: 'hint' }, readings.length === 1 ? 'It shows on your page once the move is complete.' : 'They show on your page once the move is complete.')));
   }
 
   function originNote() {
@@ -830,7 +840,8 @@ export async function editProject(main, context, key) {
 
   function handoverSection() {
     const head = el('h2', { tabindex: '-1' }, 'Hand this page over');
-    const section = (...body) => el('section', { className: 'editor-section handover-section', id: 'handover' }, head, ...body);
+    const problem = handoverError && el('div', { id: 'handover-error', tabindex: '-1' }, notice(handoverError, true));
+    const section = (...body) => el('section', { className: 'editor-section handover-section', id: 'handover' }, head, problem, ...body);
     if (offer) {
       const { name, started, checked } = offer;
       if (started) {
@@ -847,13 +858,13 @@ export async function editProject(main, context, key) {
                 leftBehind.funding.length && `${leftBehind.funding.length} funding ${leftBehind.funding.length === 1 ? 'entry' : 'entries'}`].filter(Boolean).join(' and '),
             ]),
             leftCount > 0 && el('p', { className: 'hint' }, 'If you keep them, they stay in your account but no longer show anywhere. Theories their page keeps as a reading are never removed.'),
-            actions(button('Mark this page moved', () => markMoved(remove.checked)), button('Not yet', () => { collect(); confirmMove = false; draw(); }, true)),
+            actions(button('Mark this page moved', () => markMoved(remove.checked)), button('Not yet', () => { collect(); confirmMove = false; draw(); main.querySelector('#handover .actions button')?.focus(); }, true)),
           ] : actions(button('Mark this page moved…', prepareMove)),
           !confirmMove && !confirmWithdraw && el('button', { type: 'button', className: 'text-button', onClick: withdrawOffer }, 'Withdraw the offer'));
       }
       return section(
         el('p', {}, checked ? `Offered to ${name}. They haven’t started their page yet.` : `Offered to ${name}. Their projects could not be checked.`),
-        el('p', {}, `We don’t notify them. Send them this link. They sign in as ${name}, then choose what to keep.`),
+        el('p', {}, `We don’t notify them. Send them this link. They sign in with ${offer.handle || name}, then choose what to keep.`),
         copyField(startLink()),
         actions(button('Check again', checkOffer, true)),
         el('button', { type: 'button', className: 'text-button', onClick: withdrawOffer }, 'Withdraw the offer'));
@@ -876,15 +887,46 @@ export async function editProject(main, context, key) {
           offerCandidate.handle !== offerCandidate.name ? ` (${offerCandidate.handle})` : '', '?'),
         el('p', {}, link(offerCandidate.url, 'Check their Bluesky profile (opens in a new tab)', NEW_TAB)),
         el('p', { className: 'hint' }, 'Anyone can see who a page is offered to. You can withdraw the offer until the page moves.'),
-        actions(button('Offer this page', makeOffer), button('Cancel', () => { offerCandidate = null; draw(); }, true)),
+        actions(button('Offer this page', makeOffer), button('Cancel', () => { offerCandidate = null; draw(); main.querySelector('#handover-account')?.focus(); }, true)),
       ] : lookup);
+  }
+
+  // A moved page's theory versions and funding entries no longer show anywhere.
+  // The holder can still remove them here.
+  function leftBehindSection() {
+    const { theories, funding } = leftBehind;
+    if (!theories.length && !funding.length) return null;
+    const row = (label, onRemove) => el('li', {}, label, ' ',
+      el('button', { type: 'button', className: 'text-button', onClick: onRemove }, 'Remove', el('span', { className: 'sr-only' }, ` ${label}`)));
+    return el('section', { className: 'editor-section left-behind', id: 'left-behind' },
+      el('h2', { tabindex: '-1' }, 'Left in your account'),
+      el('p', { className: 'hint' }, 'These no longer show anywhere. Theories the new page keeps as a reading aren’t listed.'),
+      el('ul', { className: 'plain-links' },
+        theories.map((entry) => row(`Theory of change: ${entry.record.title}`, () => removeLeftBehind('theories', entry))),
+        funding.map((entry) => row(`Funding: ${entry.record.funder.name}${entry.record.year ? `, ${entry.record.year}` : ''}`,
+          () => removeLeftBehind('funding', entry)))));
+  }
+
+  function removeLeftBehind(kind, entry) {
+    return run('Removing it from your account…', async () => {
+      await (kind === 'theories' ? api.deleteTheory : api.deleteFunding)(signedIn, entry.key, entry.cid);
+      if (!ownsRoute()) return;
+      leftBehind = { ...leftBehind, [kind]: leftBehind[kind].filter(({ key: other }) => other !== entry.key) };
+      moved = { ...moved, removed: 0, failed: 0 };
+      setStatus('Removed from your account.');
+    }, { focus: '#left-behind h2, h1' });
   }
 
   function withdrawConfirm() {
     return [
       el('p', { id: 'withdraw-warning', className: 'handover-warning', tabindex: '-1' },
         `${offer.name} has already published a page from this one. If you withdraw, their page stays, but this page won’t link to it.`),
-      actions(button('Withdraw the offer', withdrawOffer), button('Keep the offer', () => { collect(); confirmWithdraw = false; draw(); }, true)),
+      actions(button('Withdraw the offer', withdrawOffer), button('Keep the offer', () => {
+        collect();
+        confirmWithdraw = false;
+        draw();
+        main.querySelector('#handover > .text-button')?.focus();
+      }, true)),
     ];
   }
 
@@ -933,13 +975,12 @@ export async function editProject(main, context, key) {
       return;
     }
     if (moved) {
-      const { removeLeftBehind, removed, failed } = moved;
+      const { removed = 0, failed = 0 } = moved;
       main.append(el('p', { className: 'lede' }, 'This page now links to ', link(projectPath(moved.did, moved.key), moved.name),
         `, ${moved.holderName}’s page.`),
-      el('p', {}, !removeLeftBehind ? 'Its theory versions and funding entries stay in your account but no longer show anywhere.'
-        : failed ? `${removed} of its records were removed from your account. ${failed} could not be removed.`
-          : 'Its theory versions and funding entries were removed from your account.'),
-      el('p', {}, 'It is listed under Moved in Your projects.'),
+      removed > 0 && el('p', {}, failed ? `${removed} of ${removed + failed} were removed from your account. Remove the rest below.`
+        : 'What it left in your account was removed.'),
+      leftBehindSection(),
       actions(link(PROJECTS_PATH, 'Back to your projects')));
       return;
     }
@@ -1024,6 +1065,20 @@ export async function editProject(main, context, key) {
     stagedFunding = [...offered.funding];
     importOpen = false;
     setDirty(true);
+  }
+  if (loaded?.record.movedTo) {
+    const ref = recordRef(loaded.record.movedTo, PROJECT);
+    const newDid = await api.resolveDid(ref.actor).catch(() => ref.actor);
+    const [next, holder, funding] = await Promise.all([
+      api.readProject(newDid, ref.key).catch(() => null), projectPageHolder(api, newDid), api.listFunding(did).catch(() => []),
+    ]);
+    if (!ownsRoute()) return;
+    const kept = new Set((next?.record.readings || []).map(({ uri }) => uri));
+    moved = { did: newDid, key: ref.key, name: next?.record.name || loaded.record.name, holderName: holder.name };
+    leftBehind = {
+      theories: versionsFor().filter((entry) => !kept.has(`at://${did}/${THEORY}/${entry.key}`)),
+      funding: fundingForProject(funding, loaded.uri),
+    };
   }
   if (loaded?.record.offeredTo) {
     try { await refreshOffer(); } catch { offer = { did: loaded.record.offeredTo, name: loaded.record.offeredTo, checked: false, started: null }; }
