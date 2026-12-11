@@ -1,6 +1,6 @@
 # Make itfti-website the platform's home
 
-**Status:** proposed, 2026-12-11; step 1 done the same day. Decided by Artem: the lexicons and platform designs belong to the platform (app + server), not to the ItF skill.
+**Status:** in progress. Steps 1 and 2 done 2026-12-11; step 3 in review. Decided by Artem: the lexicons and platform designs belong to the platform (app + server), not to the ItF skill.
 
 ## Why
 
@@ -22,8 +22,8 @@ The record lexicons and the platform's design docs grew up in `impact-to-funding
 ## Order
 
 1. ~~**Reconcile the drift** first: diff the server's `org.itfti.project.json` against the app's, and settle which is right.~~ Done 2026-12-11: every lexicon the three repos share is identical, so there was nothing to settle.
-2. **Copy into itfti-website** (lexicons, docs, examples), fix relative links inside them, one PR.
-3. **Drift checks:** a script in the skill and one in itfti-server that compare their copies with itfti-website's `app/lexicons/` (by commit-pinned URL or a vendored copy plus hash), run in CI.
+2. ~~**Copy into itfti-website** (lexicons, docs, examples), fix relative links inside them, one PR.~~ Done 2026-12-11 in #116: `docs/design/`, `docs/design/examples/`, `app/lexicons/draft/`. Issue numbers that mean impact-to-funding are written `ItF#N`.
+3. **Drift checks:** a script in the skill and one in itfti-server that compare their copies with itfti-website's `app/lexicons/` (by commit-pinned URL or a vendored copy plus hash), run in CI. In review 2026-12-11: impact-to-funding#227 and itfti-server#55. Each fetches `main` rather than a pinned commit and also runs daily, so a change here shows up in their CI the next morning.
 4. **Leave stubs in `impact-to-funding`:** each moved doc becomes a one-line pointer for a release, so old links and release notes still resolve. Update ItF's docs index.
 5. **Update inbound links** elsewhere: about 30 files across the skill, the app, the server, itfti-brain and harmonica-brain.
 6. **Transfer #177 and #102.**
