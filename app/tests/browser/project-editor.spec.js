@@ -286,8 +286,10 @@ test('the unclaimed draft previews and publishes an outside reading after approv
   expect(account.writes[1].body.record).toMatchObject({ view: 'inferred', project: { uri: stored.uri, cid: stored.cid } });
   await publicLink(page).click();
   await expect(disclosure.getByText(attribution, { exact: true })).toBeVisible();
-  await expect(disclosure.getByRole('link', { name: /Contact the page holder on Bluesky/ }))
-    .toHaveAttribute('href', 'https://bsky.app/profile/maple-desk.example');
+  await expect(disclosure).toContainText(`If you run ${alderDraft.project.name} and want this page claimed, changed or removed, email hello@citizeninfra.org.`);
+  await expect(disclosure.getByRole('link', { name: 'hello@citizeninfra.org', exact: true }))
+    .toHaveAttribute('href', 'mailto:hello@citizeninfra.org');
+  await expect(disclosure.getByRole('link', { name: /Bluesky/ })).toHaveCount(0);
   await expect(outsideHeading).toBeVisible();
   await expect(page.locator('main').getByText('false', { exact: true })).toHaveCount(0);
 
