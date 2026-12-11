@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import mapleDesk from '../fixtures/maple-desk.json' with { type: 'json' };
-import { mockProjectRequests, owner, projectKey, projectUrl, earlierKeys, inferredTheoryKey, movedKey, recentKey, theoryCollection, projectCollection, fundingCollection } from '../fixtures/project-requests.js';
+import { contributor, mockProjectRequests, owner, projectKey, projectUrl, earlierKeys, inferredTheoryKey, movedKey, recentKey, theoryCollection, projectCollection, fundingCollection } from '../fixtures/project-requests.js';
 
 const mermaidModule = /\/(?:\.vite\/deps\/mermaid\.js|assets\/mermaid\.core-[^/]+\.js)(?:\?|$)/;
 const claims = (page) => page.getByRole('list', { name: 'Theory of change in words' });
@@ -187,6 +187,36 @@ test('home and profile skip Mermaid and profiles link only current projects', as
   await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Theory of change', exact: true })).toHaveCount(0);
   expect(mermaidRequests).toEqual([]);
+});
+
+test('a profile lists the projects that name its owner, and only they see how to be removed', async ({ page }) => {
+  await mockProjectRequests(page, { theories: false });
+  const profileUrl = `/profile/${encodeURIComponent(contributor)}`;
+  await page.goto(profileUrl);
+  const named = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Contributes to', exact: true }) });
+  await expect(named.getByRole('link', { name: 'Maple Desk', exact: true })).toHaveAttribute('href', projectUrl);
+  await expect(named).toContainText('Named by the project.');
+  await expect(named).toContainText('this person hasn’t confirmed it');
+  // A moved page is not listed, and visitors get no removal link.
+  await expect(named.getByRole('link', { name: 'Old Maple Desk' })).toHaveCount(0);
+  await expect(named.getByRole('link', { name: /Ask to be removed/ })).toHaveCount(0);
+  // The person named, signed in on this device, can ask to be removed.
+  await page.evaluate((did) => localStorage.setItem('itfti.signedInDid', did), contributor);
+  await page.reload();
+  const remove = named.getByRole('link', { name: 'Ask to be removed from Maple Desk', exact: true });
+  await expect(remove).toHaveAttribute('href', /^mailto:hello@citizeninfra\.org\?subject=Remove%20me%20from%20Maple%20Desk%20on%20ItFtI&body=/);
+  await expect(named).toContainText('Only you see the links to ask to be removed.');
+  // The project's own profile doesn't list its own project here.
+  await page.goto(`/profile/${encodeURIComponent(owner)}`);
+  await expect(page.getByRole('link', { name: 'Maple Desk', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Contributes to' })).toHaveCount(0);
+});
+
+test('an unclaimed page says who named the person', async ({ page }) => {
+  await mockProjectRequests(page, { theories: false, project: { unclaimed: true } });
+  await page.goto(`/profile/${encodeURIComponent(contributor)}`);
+  await expect(page.locator('section').filter({ has: page.getByRole('heading', { name: 'Contributes to' }) }))
+    .toContainText('Named by @maple-desk.example, which made this page. The project hasn’t claimed it.');
 });
 
 test('a project run by its holder names the publisher and shows the record source', async ({ page }) => {

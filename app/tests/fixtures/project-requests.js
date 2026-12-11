@@ -30,7 +30,7 @@ const readers = authors.map((author, i) => ({
   key: readingKeys[i],
   title: ['A different way to read the work', '', 'Unrelated reading'][i],
 }));
-const contributor = 'did:web:mira.example';
+export const contributor = 'did:web:mira.example';
 const movedProject = {
   ...mapleDesk.project,
   name: 'Old Maple Desk',
@@ -58,6 +58,14 @@ export async function mockProjectRequests(page, { project = {}, theories = true,
     seen.push({ method: request.method(), path: url.pathname, collection: url.searchParams.get('collection'), cid: url.searchParams.get('cid') });
     if (request.method() !== 'GET') return route.abort();
     const query = url.searchParams;
+    if (url.origin === 'https://mcp.itfti.org' && url.pathname === '/api/projects') {
+      // The index: pages that name an account as a contributor, moved ones included.
+      const named = query.get('contributor');
+      const projects = [[projectKey, projectRecord], [movedKey, movedProject]]
+        .filter(([, value]) => named && (value.contributors || projectRecord.contributors).includes(named))
+        .map(([key, value]) => ({ uri: `at://${owner}/${projectCollection}/${key}`, did: owner, key, handle: handle(owner), displayName: '', record: { ...value, contributors: projectRecord.contributors }, cid }));
+      return route.fulfill({ json: { projects, cursor: null } });
+    }
     let status = 200;
     let data;
     if (url.pathname === '/.well-known/did.json' && [owner, contributor, ...readers.map(({ did }) => did)].map(handle).includes(url.hostname)) {

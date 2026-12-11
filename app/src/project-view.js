@@ -354,12 +354,43 @@ function offerPrompt(project, projectUri, holderName) {
     el('p', { className: 'hint' }, 'If you don’t want it, tell them. They can withdraw the offer.'));
 }
 
+// A project that names this person, with who named them. On their own
+// profile, a way to ask to be removed if it was a mistake.
+function contributionItem(entry, own) {
+  const { did, key, record } = entry;
+  const holder = handleOf(entry) || entry.displayName?.trim() || NO_HANDLE;
+  const href = projectPath(did, key);
+  const mailto = `${CONTACT_MAIL}?subject=${encodeURIComponent(`Remove me from ${record.name} on ItFtI`)}&body=${encodeURIComponent(
+    `I'm named as a contributor to ${record.name}, but I don't want to be listed. The page: ${window.location.origin}${href}`)}`;
+  return projectListItem(href, record,
+    el('p', { className: 'hint' }, record.unclaimed ? `Named by ${holder}, which made this page. The project hasn’t claimed it.` : 'Named by the project.'),
+    own && el('p', { className: 'hint' }, 'Named by mistake? ', link(mailto, `Ask to be removed from ${record.name}`)));
+}
+
+async function showContributions(slot, api, did) {
+  try {
+    const own = signedInHint() === did;
+    // A person's own projects are listed above; here only other accounts' pages.
+    const named = (await api.projectsWhere({ contributor: did }))
+      .filter(({ did: holder, record }) => holder !== did && !record.movedTo && record.name && !suppressedDids.has(holder));
+    if (!slot.isConnected || !named.length) return;
+    slot.append(section('Contributes to',
+      el('p', { className: 'hint' }, 'Projects that list this person as a contributor. The projects say so; this person hasn’t confirmed it.'),
+      own && el('p', { className: 'hint' }, 'Only you see the links to ask to be removed.'),
+      el('ul', { className: 'plain-links project-list' }, named.map((entry) => contributionItem(entry, own)))));
+  } catch {
+    if (slot.isConnected) slot.append(el('p', { className: 'hint' }, 'Projects that name this person could not be loaded.'));
+  }
+}
+
 export async function showProfileProjects(main, api, did) {
   const slot = el('div');
+  const contributions = el('div');
   // Provenance closes the page, as on project pages.
   const source = main.querySelector(':scope > .record-source');
-  if (source) source.before(slot);
-  else main.append(slot);
+  if (source) source.before(slot, contributions);
+  else main.append(slot, contributions);
+  void showContributions(contributions, api, did);
   try {
     const projects = (await api.listProjects(did)).filter(({ record }) => !record.movedTo);
     if (slot.isConnected && projects.length) slot.append(section('Projects',
