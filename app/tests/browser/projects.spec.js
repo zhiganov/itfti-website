@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import mapleDesk from '../fixtures/maple-desk.json' with { type: 'json' };
 import { mockProjectRequests, owner, projectKey, projectUrl, earlierKeys, inferredTheoryKey, movedKey, recentKey, theoryCollection, projectCollection, fundingCollection } from '../fixtures/project-requests.js';
 
 const mermaidModule = /\/(?:\.vite\/deps\/mermaid\.js|assets\/mermaid\.core-[^/]+\.js)(?:\?|$)/;
@@ -61,6 +62,21 @@ test('a Mermaid load failure keeps the complete text', async ({ page }) => {
   // The words open by themselves when the diagram can't be drawn.
   await expect(claims(page).getByRole('listitem')).toHaveCount(7);
   await expect(page.locator('.toc-diagram svg')).toHaveCount(0);
+});
+
+test('a link’s fold shows its nodes’ notes, and a non-HTTPS source stays as text', async ({ page }) => {
+  const links = structuredClone(mapleDesk.theory.links);
+  links[0].evidence[1].url = 'http://example.org/maple-desk/workshop-notes';
+  await mockProjectRequests(page, { theory: { links } });
+  await page.goto(projectUrl);
+  await statedTheory(page).getByText('Every link in words (7)', { exact: true }).click();
+  const first = claims(page).getByRole('listitem').first();
+  await first.locator('summary').click();
+  await expect(first).toContainText('Weekly drop-in workshops: Residents can bring council forms to a workshop.');
+  await expect(first.getByRole('link', { name: 'Attendance log (January to June)', exact: true }))
+    .toHaveAttribute('href', 'https://example.org/maple-desk/attendance');
+  await expect(first.getByRole('link', { name: 'Workshop notes', exact: true })).toHaveCount(0);
+  await expect(first).toContainText('Workshop notes');
 });
 
 test('an invalid project shows an explanation', async ({ page }) => {

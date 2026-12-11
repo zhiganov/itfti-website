@@ -3,12 +3,18 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import mapleDesk from './fixtures/maple-desk.json' with { type: 'json' };
 import { InvalidProjectRecord, PROJECT, THEORY, validateProjectRecord } from '../src/projects.js';
-import { tocToMermaid, tocToText } from '../src/toc-mermaid.mjs';
+import { tocLinks, tocToMermaid, tocToText } from '../src/toc-mermaid.mjs';
 
 test('the copied generator reproduces the pinned Maple Desk diagram', async () => {
   const expected = await readFile(new URL('./fixtures/maple-desk.mmd', import.meta.url), 'utf8');
   assert.equal(tocToMermaid(mapleDesk.theory), expected);
   assert.match(tocToText(mapleDesk.theory), /Supported\. How: people bring forms and get help on the spot\./);
+});
+
+test('each node note goes with the first link that mentions its node', () => {
+  const links = tocLinks(mapleDesk.theory);
+  assert.deepEqual(links[0].notes, [{ label: 'Weekly drop-in workshops', note: 'Residents can bring council forms to a workshop.' }]);
+  assert.ok(links.slice(1).every(({ notes }) => notes.length === 0));
 });
 
 test('project records use the copied lexicons and graphs must connect existing nodes', () => {
