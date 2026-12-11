@@ -287,7 +287,7 @@ test('without a theory of change, visitors see no theory section and the signed-
   const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Theory of change', exact: true }) });
   await expect(section).toContainText('You haven’t published a theory of change for this project yet.');
   await expect(section).toContainText('Visitors don’t see this section until you publish one.');
-  await expect(section.getByRole('link', { name: 'Add a theory of change', exact: true })).toHaveAttribute('href', `/projects/edit/${projectKey}`);
+  await expect(section.getByRole('link', { name: 'Add a theory of change', exact: true })).toHaveAttribute('href', `/projects/edit/${projectKey}?add=theory`);
 });
 
 test('an unclaimed page offers its holder an outside reading, and a theory address still says when nothing is there', async ({ page }) => {
@@ -295,7 +295,7 @@ test('an unclaimed page offers its holder an outside reading, and a theory addre
   await page.goto(projectUrl);
   await page.evaluate((did) => localStorage.setItem('itfti.signedInDid', did), owner);
   await page.reload();
-  await expect(page.getByRole('link', { name: 'Add an outside reading', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Add an outside reading', exact: true })).toHaveAttribute('href', `/projects/edit/${projectKey}?add=reading`);
   await page.goto(`${projectUrl}/toc/3mwcj3b6uak3z`);
   await expect(page.getByText('No outside reading at this address.', { exact: true })).toBeVisible();
 });

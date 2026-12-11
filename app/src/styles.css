@@ -106,6 +106,12 @@ summary { cursor: pointer; text-decoration: underline; text-underline-offset: .2
 details[open] summary { margin-bottom: 16px; }
 .editor-body form > fieldset > .button { margin-top: 8px; }
 .editor-body form > fieldset > .hint { margin-top: 12px; }
+.theory-guide { margin-bottom: 32px; padding-bottom: 24px; border-bottom: 4px solid var(--ink); max-width: 68ch; }
+.theory-guide h2 { margin-bottom: 12px; }
+.theory-guide ol { padding-inline-start: 1.5em; margin: 16px 0 0; }
+.theory-guide li + li { margin-top: 12px; }
+.theory-guide-ask { margin-top: 6px; padding-left: 14px; border-left: 2px solid var(--ink); font-family: var(--mono, ui-monospace, monospace); font-size: .9375rem; overflow-wrap: anywhere; user-select: all; }
+.theory-guide:focus { outline: none; }
 .review-note { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 4px solid var(--ink); font-weight: 600; }
 .work-section { padding-top: 26px; margin-top: 36px; border-top: 4px solid var(--ink); }
 .work-section h2 { margin-bottom: 20px; }

@@ -1,5 +1,6 @@
 import { newProjectKey } from './api.js';
 import { el, field, link, notice } from './dom.js';
+import { ITF_INSTALL_URL } from './config.js';
 import { DRAFT_MAX_BYTES } from './draft.js';
 import { recordsEqual } from './profile.js';
 import { parseProjectDraft } from './project-draft.js';
@@ -53,6 +54,25 @@ function projectChanged(previous, candidate) {
   return !recordsEqual(before, after);
 }
 
+const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' };
+const ADD_MODES = new Set(['theory', 'reading']);
+
+// The app publishes theories but doesn't write them: ItF drafts one with the
+// person, and this panel says how to get from here to an importable draft.
+function theoryGuide(mode, project) {
+  const reading = mode === 'reading';
+  const ask = reading
+    ? `Prepare an app.itfti.org project draft with an inferred theory of change for the unclaimed project ${project.record.name}, projectUri ${project.uri}.`
+    : `Prepare an app.itfti.org project draft with our stated theory of change for ${project.record.name}, projectUri ${project.uri}.`;
+  return el('section', { className: 'theory-guide', id: 'add-theory', tabindex: '-1', 'aria-labelledby': 'add-theory-title' },
+    el('h2', { id: 'add-theory-title' }, reading ? 'Add an outside reading' : 'Add a theory of change'),
+    el('p', {}, 'You write it with ItF in your AI agent, then import it here. This app has no theory editor.'),
+    el('ol', {},
+      el('li', {}, link(`${ITF_INSTALL_URL}#install`, 'Install ItF', NEW_TAB), ' in Claude, Codex or another agent.'),
+      el('li', {}, 'Ask it:', el('p', { className: 'theory-guide-ask' }, ask)),
+      el('li', {}, 'Paste the JSON it gives you into the box below, or choose the file. You review the theory before anything is published.')));
+}
+
 function draftImport({ pasted, open, onToggle, onImport, onPasteChange }) {
   const file = field('Choose a project draft', 'project-draft-file', '', {
     type: 'file', accept: '.json,application/json',
@@ -62,6 +82,8 @@ function draftImport({ pasted, open, onToggle, onImport, onPasteChange }) {
     onImport(new FormData(form).get('project-draft-json'), file.querySelector('input').files[0]);
   } },
   el('p', {}, 'Paste JSON or choose a file from ItF. Import changes this tab only.'),
+  el('p', { className: 'hint' }, 'ItF prepares drafts in your AI agent. A draft can hold project details, a theory of change and funding. ',
+    link(`${ITF_INSTALL_URL}#install`, 'Get ItF (opens in a new tab)', NEW_TAB), '.'),
   field('Project draft JSON', 'project-draft-json', pasted, {
     multiline: true, rows: '4', spellcheck: 'false', onInput: (event) => onPasteChange(event.target.value),
   }),
@@ -128,6 +150,9 @@ export async function editProject(main, context, key) {
   let statusSlot;
   let pasted = '';
   let importOpen = true;
+  const addParam = new URLSearchParams(window.location.search).get('add');
+  const addMode = key && ADD_MODES.has(addParam) ? addParam : null;
+  let guideFocused = false;
   let form;
   let fundingEditor = null;
   let stagedFunding = [];
@@ -517,7 +542,7 @@ export async function editProject(main, context, key) {
         el('ul', { className: 'plain-links' }, el('li', {}, link(PROJECTS_PATH, 'Back to your projects')),
           publicLink && el('li', {}, publicLink)),
       ),
-      el('div', { className: 'editor-body' }, draftImport({
+      el('div', { className: 'editor-body' }, addMode && loaded && !stagedTheory && theoryGuide(addMode, loaded), draftImport({
         pasted, open: importOpen, onImport: importDraft,
         onToggle: (event) => { if (event.target.isConnected) importOpen = event.target.open; },
         onPasteChange: (value) => { pasted = value; setDirty(true); },
@@ -532,6 +557,11 @@ export async function editProject(main, context, key) {
             ? `${importedFunding === 1 ? 'One funding entry' : `${importedFunding} funding entries`} ready for review under Funding.`
             : `${importedFunding === 1 ? 'One funding entry' : `${importedFunding} funding entries`} can be published once the project is.`)),
         form, loaded && versionList(), fundingPanel(), loaded && removalSection())));
+    const guide = !guideFocused && main.querySelector('#add-theory');
+    if (guide) {
+      guideFocused = true;
+      guide.focus();
+    }
   }
 
   function finishWithoutTheory() {

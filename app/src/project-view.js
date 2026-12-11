@@ -183,7 +183,8 @@ function startTheory(holder, key) {
     el('p', {}, holder ? 'You haven’t published an outside reading for this project yet.'
       : 'You haven’t published a theory of change for this project yet.'),
     el('p', { className: 'hint' }, 'Visitors don’t see this section until you publish one.'),
-    link(`/projects/edit/${encodeURIComponent(key)}`, holder ? 'Add an outside reading' : 'Add a theory of change', { className: 'button secondary' }));
+    link(`/projects/edit/${encodeURIComponent(key)}?add=${holder ? 'reading' : 'theory'}`,
+      holder ? 'Add an outside reading' : 'Add a theory of change', { className: 'button secondary' }));
 }
 
 async function showTheory(slot, api, did, key, projectUri, project, holder) {
