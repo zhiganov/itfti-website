@@ -48,19 +48,23 @@ test('the holder offers a page to another account, then withdraws the offer', as
   await page.goto(editorProjectUrl);
   await expect(handover(page).getByRole('heading', { name: 'Hand this page over' })).toBeVisible();
 
-  await handover(page).getByLabel('Their handle or DID', { exact: true }).fill('@maple-desk.example');
+  await handover(page).getByLabel('Their Bluesky handle', { exact: true }).fill('@maple-desk.example');
   await namedButton(handover(page), 'Find account').click();
   await expect(page.getByText('That’s your own account. Enter the account you want to give this page to.')).toBeVisible();
 
-  await handover(page).getByLabel('Their handle or DID', { exact: true }).fill('reader.example');
+  await handover(page).getByLabel('Their Bluesky handle', { exact: true }).fill('reader.example');
   await namedButton(handover(page), 'Find account').click();
   await expect(page.locator('#handover-confirm')).toHaveText('Offer this page to @reader.example?');
   await expect(page.locator('#handover-confirm')).toBeFocused();
+  await expect(handover(page).getByRole('link', { name: 'Check their Bluesky profile (opens in a new tab)' })).toHaveAttribute('href', 'https://bsky.app/profile/reader.example');
+  // Controls the lookup disabled are usable again, including the reused Funding ones.
+  await expect(page.getByRole('button', { name: 'Add funding', exact: true })).toBeEnabled();
   expect(account.writes).toEqual([]);
   await namedButton(handover(page), 'Offer this page').click();
 
-  await expect(handover(page)).toContainText('Offered to @reader.example.');
-  await expect(handover(page)).toContainText('Waiting for @reader.example to start their page from this one.');
+  await expect(handover(page)).toContainText('Offered to @reader.example. They haven’t started their page yet.');
+  await expect(handover(page).getByLabel('Link to send them')).toHaveValue(new RegExp(`/projects/edit/new\\?from=${encodeURIComponent(oldUri).replace(/[.%]/g, '\\$&')}$`));
+  await expect(page.locator('.editor-context').getByRole('link', { name: 'Handover: offered to @reader.example' })).toHaveAttribute('href', '#handover');
   expect(account.writes).toHaveLength(1);
   expect(account.writes[0]).toMatchObject({ action: 'putRecord', body: { swapRecord: before.cid, record: { offeredTo: reader } } });
   expect(account.writes[0].body.record.name).toBe(before.value.name);
@@ -70,7 +74,7 @@ test('the holder offers a page to another account, then withdraws the offer', as
 
   await namedButton(handover(page), 'Withdraw the offer').click();
   await expect(page.getByText('Offer withdrawn.', { exact: true })).toBeVisible();
-  await expect(handover(page).getByLabel('Their handle or DID', { exact: true })).toBeVisible();
+  await expect(handover(page).getByLabel('Their Bluesky handle', { exact: true })).toBeVisible();
   expect(account.writes).toHaveLength(2);
   expect(account.writes[1].body.record).not.toHaveProperty('offeredTo');
   // The withdrawal swaps against the record the offer wrote, not the original.
@@ -101,12 +105,16 @@ test('the offered account starts its own page, adopting the theory and bringing 
   const panel = page.getByRole('region', { name: `Starting from ${mapleDesk.project.name}` });
   await expect(panel).toBeFocused();
   await expect(panel).toContainText(`${holderName} offered you this page.`);
-  await expect(panel).toContainText('One funding entry comes across as a draft.');
+  await expect(panel).toContainText('One funding entry is copied as a draft.');
+  await expect(panel.getByRole('link', { name: 'Read it (opens in a new tab)' })).toHaveAttribute('href', `/project/${encodeURIComponent(owner)}/${projectKey}/toc/${recentKey}`);
   await expect(page.getByLabel('Project name', { exact: true })).toHaveValue(mapleDesk.project.name);
-  await expect(page.getByRole('checkbox', { name: "I don't run this project" })).not.toBeChecked();
-  await expect(panel.getByRole('radio', { name: /Publish it as our theory of change/ })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: "I don't run this project" })).toHaveCount(0);
+  await expect(page.getByText('Your page will say your account runs this project.')).toBeVisible();
+  await expect(panel.getByRole('radio', { name: /Publish it as your project’s theory of change/ })).toBeChecked();
   // A stated theory can't become someone else's outside reading.
-  await expect(panel.getByRole('radio', { name: /outside reading/ })).toHaveCount(0);
+  await expect(panel.getByRole('radio', { name: /Keep it as/ })).toHaveCount(0);
+  await expect(panel).toContainText('Also copied: the reading this page lists.');
+  await expect(panel).toContainText('External Maple reading, by @reader.example');
 
   await namedButton(page, 'Review before publishing').click();
   await expect(page.getByText(`It starts from ${mapleDesk.project.name} by ${holderName}. After you publish, they mark that page moved.`)).toBeVisible();
@@ -114,7 +122,7 @@ test('the offered account starts its own page, adopting the theory and bringing 
   await approveAndPublish(page, 'Publish project');
 
   await expect(page.getByText(`Published to your account. ${holderName} can now mark the old page moved.`)).toBeVisible();
-  await expect(page.locator('.origin-note')).toContainText(`Waiting for ${holderName} to mark ${mapleDesk.project.name} moved.`);
+  await expect(page.locator('.origin-note')).toContainText(`${holderName} still needs to mark ${mapleDesk.project.name} moved.`);
   const [projectWrite, theoryWrite] = account.writes;
   expect(projectWrite).toMatchObject({ action: 'createRecord', body: { repo: reader, collection: projectCollection } });
   expect(projectWrite.body.record).toMatchObject({ name: mapleDesk.project.name, movedFrom: oldUri });
@@ -132,8 +140,8 @@ test('an outside reading can stay a reading by the holder', async ({ page, mockA
   offerTo(account, reader, { unclaimed: true });
   await page.goto(startUrl);
   const panel = page.locator('#offered');
-  await expect(panel).toContainText(`${holderName} wrote it as an outside reading.`);
-  await expect(panel.getByRole('radio', { name: `Keep it as an outside reading by ${holderName}` })).toBeChecked();
+  await expect(panel).toContainText(`${holderName} wrote it from outside the project, as their view of how it works.`);
+  await expect(panel.getByRole('radio', { name: `Keep it as ${holderName}’s view` })).toBeChecked();
   await namedButton(page, 'Review before publishing').click();
   await approveAndPublish(page, 'Publish project');
   await expect(page.locator('.origin-note')).toBeVisible();
@@ -159,7 +167,9 @@ test('leaving the theory out writes only the project, with the old page’s read
 test('a page not offered to the account can’t be started from, and a withdrawn offer stops the publish', async ({ page, mockAccount }) => {
   const account = await mockAccount({ existing: true, signedInAs: reader });
   await page.goto(startUrl);
-  await expect(page.getByText('This page isn’t offered to your account. Ask the account that holds it to offer it to you.')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Can’t start from this page' })).toBeVisible();
+  await expect(page.getByText(`You’re signed in as @reader.example. ${holderName} hasn’t offered ${mapleDesk.project.name} to this account.`)).toBeVisible();
+  await expect(page.getByRole('link', { name: `Back to ${mapleDesk.project.name}` })).toHaveAttribute('href', `/project/${encodeURIComponent(owner)}/${projectKey}`);
   await expect(page.getByLabel('Project name', { exact: true })).toHaveCount(0);
 
   offerTo(account, reader);
@@ -189,22 +199,28 @@ test('the holder marks the page moved, and the new page then says where it start
   await expect(page.getByRole('heading', { name: 'Readings' })).toHaveCount(0);
 
   await page.goto(editorProjectUrl);
-  await expect(handover(page)).toContainText('@reader.example started their page: Maple Desk (own account).');
+  await expect(handover(page)).toContainText('Offered to @reader.example. They started their page: Maple Desk (own account).');
   await namedButton(handover(page), 'Mark this page moved…').click();
-  await expect(handover(page)).toContainText('This page will then only lead to theirs.');
+  await expect(page.locator('#move-warning')).toBeFocused();
+  await expect(page.locator('#move-warning')).toContainText('You can’t undo this.');
+  // Two stated versions can go; the holder's inferred one is kept as their reading.
+  const remove = handover(page).getByRole('checkbox', { name: 'Also remove from my account: 2 theory versions' });
+  await expect(remove).not.toBeChecked();
   expect(account.writes).toEqual([]);
   await namedButton(handover(page), 'Mark this page moved').click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'Page moved' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Maple Desk (own account)' })).toHaveAttribute('href', newPublic);
+  await expect(page.getByText('Its theory versions and funding entries stay in your account but no longer show anywhere.')).toBeVisible();
   expect(account.writes).toHaveLength(1);
   expect(account.writes[0].body.record).toMatchObject({ movedTo: newUri });
   expect(account.writes[0].body.record).not.toHaveProperty('offeredTo');
 
   await page.goto(`/project/${encodeURIComponent(owner)}/${projectKey}`);
-  await expect(page.getByRole('heading', { level: 1, name: 'This project moved' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'This page moved' })).toBeVisible();
   await page.goto(newPublic);
-  await expect(page.locator('.record-origin')).toHaveText('Started from an earlier page by @maple-desk.example, which now leads here.');
+  await expect(page.locator('.record-origin')).toHaveText(`This page started from ${mapleDesk.project.name}, a page @maple-desk.example made. That page now links here.`);
+  await expect(page.locator('.record-source > h2 + p + .record-origin')).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Readings' })).toBeVisible();
   await expect(page.getByText('A reading by @maple-desk.example')).toBeVisible();
 });
@@ -216,6 +232,55 @@ test('the holder isn’t offered a page that doesn’t start from theirs', async
     $type: projectCollection, name: 'Unrelated page', movedFrom: `at://${owner}/${projectCollection}/3mwcj3b6uak2g`, createdAt: '2026-12-05T10:00:00Z',
   }, reader);
   await page.goto(editorProjectUrl);
-  await expect(handover(page)).toContainText('Waiting for @reader.example to start their page from this one.');
+  await expect(handover(page)).toContainText('Offered to @reader.example. They haven’t started their page yet.');
   await expect(namedButton(handover(page), 'Mark this page moved…')).toHaveCount(0);
 });
+
+test('the holder can remove what stays behind, and finds the page under Moved', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, withTheories: true });
+  offerTo(account, reader);
+  account.store(fundingCollection, '3mwcj3b6uak5a', grant);
+  account.store(projectCollection, newKey, {
+    $type: projectCollection, name: 'Maple Desk (own account)', movedFrom: oldUri, createdAt: '2026-12-05T10:00:00Z',
+  }, reader);
+  await page.goto(editorProjectUrl);
+  await namedButton(handover(page), 'Mark this page moved…').click();
+  await handover(page).getByRole('checkbox', { name: 'Also remove from my account: 2 theory versions and 1 funding entry' }).check();
+  await namedButton(handover(page), 'Mark this page moved').click();
+  await expect(page.getByText('Its theory versions and funding entries were removed from your account.')).toBeVisible();
+  expect(account.writes.map(({ action, body }) => `${action} ${body.collection}`)).toEqual([
+    `putRecord ${projectCollection}`, `deleteRecord ${theoryCollection}`, `deleteRecord ${theoryCollection}`, `deleteRecord ${fundingCollection}`,
+  ]);
+  // Another project's theory and other accounts' records stay.
+  expect(account.getRecord(theoryCollection, inferredTheoryKey)).toBeDefined();
+
+  await page.getByRole('link', { name: 'Back to your projects' }).click();
+  const moved = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Moved', exact: true }) });
+  await expect(moved.getByRole('link', { name: mapleDesk.project.name })).toHaveAttribute('href', `/project/${encodeURIComponent(reader)}/${newKey}`);
+});
+
+test('withdrawing after their page exists asks first, and their editor then says so', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  offerTo(account, reader);
+  account.store(projectCollection, newKey, {
+    $type: projectCollection, name: 'Maple Desk (own account)', movedFrom: oldUri, createdAt: '2026-12-05T10:00:00Z',
+  }, reader);
+  await page.goto(editorProjectUrl);
+  await namedButton(handover(page), 'Withdraw the offer').click();
+  await expect(page.locator('#withdraw-warning')).toBeFocused();
+  await expect(page.locator('#withdraw-warning')).toHaveText('@reader.example has already published a page from this one. If you withdraw, their page stays, but this page won’t link to it.');
+  expect(account.writes).toEqual([]);
+  await namedButton(handover(page), 'Withdraw the offer').click();
+  await expect(page.getByText('Offer withdrawn.', { exact: true })).toBeVisible();
+  expect(account.writes[0].body.record).not.toHaveProperty('offeredTo');
+});
+
+test('the new owner learns when the offer was withdrawn', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, signedInAs: reader });
+  account.store(projectCollection, newKey, {
+    $type: projectCollection, name: 'Maple Desk (own account)', movedFrom: oldUri, createdAt: '2026-12-05T10:00:00Z',
+  }, reader);
+  await page.goto(`/projects/edit/${newKey}`);
+  await expect(page.locator('.origin-note')).toHaveText(`${holderName} withdrew the offer of ${mapleDesk.project.name}. Your page stands on its own.`);
+});
+

@@ -265,17 +265,17 @@ async function verifiedOrigin(api, project, projectUri) {
     const uri = `at://${did}/${PROJECT}/${ref.key}`;
     const old = await api.readProject(did, ref.key);
     if (uri !== project.movedFrom || !handoverAgrees(uri, old?.record, projectUri, project)) return null;
-    return { uri, did, key: ref.key, name: await accountLabel(api, did) };
+    return { uri, did, key: ref.key, pageName: old.record.name, name: await accountLabel(api, did) };
   } catch {
     return null;
   }
 }
 
 function showOrigin(main, origin) {
-  const source = main.querySelector('.record-source .record-uri');
-  if (!origin || !source) return;
-  source.before(el('p', { className: 'record-origin' }, 'Started from ',
-    link(projectPath(origin.did, origin.key), 'an earlier page'), ` by ${origin.name}, which now leads here.`));
+  const published = main.querySelector('.record-source > h2 + p');
+  if (!origin || !published) return;
+  published.after(el('p', { className: 'record-origin' }, 'This page started from ',
+    link(projectPath(origin.did, origin.key), origin.pageName), `, a page ${origin.name} made. That page now links here.`));
 }
 
 // Shown only to the account a page is offered to. The hint is not a sign-in;
@@ -283,8 +283,9 @@ function showOrigin(main, origin) {
 function offerPrompt(project, projectUri, holderName) {
   return el('aside', { className: 'project-offer', 'aria-label': 'Offered to you' },
     el('p', {}, el('strong', {}, `${holderName} offered this page to your account.`),
-      ' Start your own page from it: you choose what to keep. Then they mark this page moved, and its links lead to yours.'),
-    link(`/projects/edit/new?from=${encodeURIComponent(projectUri)}`, 'Start your page from this one', { className: 'button' }));
+      ' Start your own page from it and choose what to keep. Then they mark this page moved, and anyone who opens it finds a link to yours.'),
+    link(`/projects/edit/new?from=${encodeURIComponent(projectUri)}`, 'Start your page from this one', { className: 'button' }),
+    el('p', { className: 'hint' }, 'If you don’t want it, tell them. They can withdraw the offer.'));
 }
 
 export async function showProfileProjects(main, api, did) {
@@ -329,7 +330,13 @@ export async function publicProject(main, api, path) {
     const project = validateProjectRecord(PROJECT, result.record);
     if (project.movedTo) {
       const ref = recordRef(project.movedTo, PROJECT);
-      main.replaceChildren(el('h1', {}, 'This project moved'), link(projectPath(ref.actor, ref.key), 'Open the new project record'));
+      const [next, holder] = await Promise.all([
+        api.resolveDid(ref.actor).then((newDid) => api.readProject(newDid, ref.key)).catch(() => null),
+        accountLabel(api, ref.actor),
+      ]);
+      if (!main.isConnected) return;
+      main.replaceChildren(el('h1', {}, 'This page moved'),
+        el('p', { className: 'lede' }, link(projectPath(ref.actor, ref.key), `Go to ${next?.record?.name || project.name}`), `, now held by ${holder}.`));
       return;
     }
     const projectUri = `at://${did}/${PROJECT}/${key}`;
