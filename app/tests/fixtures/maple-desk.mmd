@@ -7,14 +7,14 @@ flowchart LR
   n3["Council keeps the same application process"]:::condition
   n4["Residents complete applications on their own"]:::outcome
   n5["Fewer missed deadlines"]:::outcome
-  n6["Residents get the support they are entitled to"]:::impact
+  n6[["Residents get the support they are entitled to"]]:::impact
   n0 ==>|"supported"| n2
   n1 -->|"partly supported"| n2
-  n2 -.->|"insufficient"| n4
-  n2 -.->|"conflicting"| n5
-  n3 -.->|"condition, not assessed"| n4
-  n4 -.->|"not assessed"| n6
-  n5 -.->|"not assessed"| n6
+  n2 -.->|"not enough evidence"| n4
+  n2 -.->|"evidence conflicts"| n5
+  n3 -.->|"condition"| n4
+  n4 -.-> n6
+  n5 -.-> n6
   classDef activity fill:#fff,stroke:#8a0000
   classDef output fill:#fff,stroke:#8a0000
   classDef outcome fill:#fbeaea,stroke:#8a0000

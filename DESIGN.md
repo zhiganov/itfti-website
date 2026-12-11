@@ -220,10 +220,21 @@ Footer display type uses its own local roles above, not a larger global heading 
 The app shares the site's ink, paper, slab heads and square controls. Its own stylesheet (`app/src/styles.css`) sets local values: filled buttons with a 3px border and 12px 22px padding, inputs with a 2px border at least 48px high, and a 1280px content width. Sections are divided by 2px or 4px rules. Context panels are topped by an 8px rule. Status is said in words, never in a badge.
 
 #### Diagrams, disabled controls and states
-- **Theory-of-change diagrams** follow The One Ink Rule. Every node is paper with an ink rule; node kinds differ by rule weight and style, not fill: activities and outputs 1px, outcomes 2px, impacts 3px, conditions dashed. Edge labels sit on paper with a little room around the words. The shared generator's light fills are mapped to ink in the app (`inkDiagram` in `app/src/theory-diagram.js`).
+- **Theory-of-change diagrams** follow The One Ink Rule. Every node is paper with an ink rule; node kinds differ by rule weight, style and shape, not fill: activities and outputs 1px, outcomes 2px, conditions dashed, and impacts 3px with double side bars, the end point. Boxes show a short label; the full label opens on tap, click or Enter. Line style carries support (thick supported, plain partly supported, dotted the rest), so words sit only on assessed links and conditions. Edge labels sit on paper with a little room around the words. The shared generator's light fills are mapped to ink in the app (`inkDiagram` in `app/src/theory-diagram.js`).
 - **Disabled controls** stay in full ink, never a faded tint. A dashed rule says "not now" (The Line Form Rule): a dashed border on buttons, a dashed underline on text buttons. Placeholders are ink in italic.
 - **A report's state** (Withdrawn, Corrected) is a bold word on its own line, not a bordered badge.
 - **List items** wrap like paragraphs (`text-wrap: pretty`), so a single word isn't left on a last line. Theory claims keep a 62ch measure.
+
+#### Theory section
+A theory of change reads like a short report. On an unclaimed page it is headed "Assessment by [holder]". In order:
+1. The title (h3), then on an assessment a bold line: "Written by [holder]. [Project] hasn't confirmed it."
+2. A hint line: "Published [date] · [period]".
+3. "Main uncertainty:" in bold, then the count by support in words ("14 links, none checked against evidence yet."), with a hint saying support labels are the author's judgement when any link is labelled.
+4. The diagram: a key of only the kinds and lines it uses, one line on how to read it, "Where it ends:" naming the impact with a "Show the end" text button when the diagram scrolls. It opens at the start.
+5. "Every link in words (N)" folded: one short line per link in the diagram's words; each unfolds to its full wording, how, assumptions and evidence. It is the diagram's text alternative and opens by itself if the diagram can't be drawn.
+6. On an assessment, "How this assessment was made" (who, the record's method, the sources it cites) and on an unclaimed page "Run [project]?" with the contact email, each after a 2px rule.
+
+Visible support words are supported, partly supported, not enough evidence, evidence conflicts and not checked yet. Prose here keeps a 60ch measure.
 
 #### Record dates
 Dates are en-GB long dates in UTC, such as "4 December 2026". Each is a `time` element carrying the ISO datetime.

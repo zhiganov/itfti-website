@@ -141,7 +141,7 @@ function theoryGuide(mode, project) {
     ? `Prepare an app.itfti.org project draft with an inferred theory of change for the unclaimed project ${project.record.name}, projectUri ${project.uri}.`
     : `Prepare an app.itfti.org project draft with our stated theory of change for ${project.record.name}, projectUri ${project.uri}.`;
   return el('section', { className: 'theory-guide', id: 'add-theory', tabindex: '-1', 'aria-labelledby': 'add-theory-title' },
-    el('h2', { id: 'add-theory-title' }, reading ? 'Add an outside reading' : 'Add a theory of change'),
+    el('h2', { id: 'add-theory-title' }, reading ? 'Add an assessment' : 'Add a theory of change'),
     el('p', {}, 'You write it with ItF in your AI agent, then import it here. This app has no theory editor.'),
     el('ol', {},
       el('li', {}, link(`${ITF_INSTALL_URL}#install`, 'Install ItF', NEW_TAB), ' in Claude, Codex or another agent.'),
@@ -735,7 +735,7 @@ export async function editProject(main, context, key) {
     const unclaimed = loaded.record.unclaimed === true;
     const versions = versionsFor();
     return el('section', { className: 'editor-section' },
-      el('h2', {}, unclaimed ? 'Outside reading versions' : 'Theory of change versions'),
+      el('h2', {}, unclaimed ? 'Assessment versions' : 'Theory of change versions'),
       versions.length ? el('ul', { className: 'plain-links project-versions' }, versions.map((entry) =>
         el('li', {},
           link(projectPath(did, key, entry.key), entry.record.title),
@@ -745,20 +745,20 @@ export async function editProject(main, context, key) {
             el('p', {}, 'Delete this version from your account?'),
             actions(button('Delete this version', () => removeVersion(entry)), button('Keep this version', () => changeRemoval(null), true)))
             : el('button', { className: 'text-button', onClick: () => changeRemoval(entry) }, 'Remove version'))))
-        : el('p', {}, unclaimed ? 'No outside reading has been published.' : 'No stated theory of change has been published.'));
+        : el('p', {}, unclaimed ? 'No assessment has been published.' : 'No stated theory of change has been published.'));
   }
 
   function removalSection() {
     const checkbox = el('input', { type: 'checkbox' });
-    const kind = loaded.record.unclaimed === true ? 'outside readings' : 'stated theories';
+    const kind = loaded.record.unclaimed === true ? 'assessments' : 'stated theories';
     const versions = versionsFor();
     return el('section', { className: 'unpublish-section' }, el('h2', {}, 'Remove this project'),
       removal !== 'project' ? el('button', { className: 'text-button', onClick: () => changeRemoval('project') }, 'Remove project') : [
-        el('p', {}, `Delete “${loaded.record.name}” from your account. Readings in other people’s accounts stay theirs. Funding entries stay in your account until you remove them under Funding.`),
+        el('p', {}, `Delete “${loaded.record.name}” from your account. Assessments in other people’s accounts stay theirs. Funding entries stay in your account until you remove them under Funding.`),
         versions.length > 0 ? [
           el('label', { className: 'checkbox-label' }, checkbox, `Also delete the ${kind} for this project`),
           el('ul', { className: 'plain-links' }, versions.map(({ record }) => el('li', {}, record.title))),
-        ] : el('p', {}, loaded.record.unclaimed ? 'There are no outside readings to delete.' : 'There are no stated theory versions to delete.'),
+        ] : el('p', {}, loaded.record.unclaimed ? 'There are no assessments to delete.' : 'There are no stated theory versions to delete.'),
         actions(button('Delete this project', () => removeProject(checkbox.checked)),
           button('Keep this project', () => changeRemoval(null), true)),
       ]);
@@ -792,7 +792,7 @@ export async function editProject(main, context, key) {
         el('p', { className: 'hint' }, view ? `${holderName} wrote it from outside the project, as their view of how it works. ` : '',
           link(projectPath(offered.did, offered.key, theory.key), 'Read it (opens in a new tab)', NEW_TAB)),
         theoryOption('adopt', 'Publish it as your project’s theory of change', 'A new version in your account. Your page says the project stands behind it.'),
-        view && theoryOption('reading', `Keep it as ${holderName}’s view`, 'It stays in their account. Your page lists it under Readings once the move is complete.'),
+        view && theoryOption('reading', `Keep it as ${holderName}’s view`, 'It stays in their account. Your page lists it under Assessments by others once the move is complete.'),
         theoryOption('leave', 'Leave it out', 'You can add a theory of change later.'),
         !view && el('p', { className: 'hint' }, 'It was the project’s own theory, so you can publish it as yours or leave it out.')),
       funding.length > 0 && el('p', {}, funding.length === 1
@@ -950,7 +950,7 @@ export async function editProject(main, context, key) {
         el('button', { className: 'text-button', onClick: backToEditing }, 'Back to editing')),
       el('article', { className: 'project-preview' }, el('h2', { className: 'preview-project-name' }, project.name),
         holder && unclaimedNotice(project, holder, !!theory),
-        projectDetails(project), contributors, theorySection(theory, holder)),
+        projectDetails(project), contributors, theorySection(theory, holder, { projectName: project.name })),
       el('section', { className: 'publication-confirmation' }, el('h2', {}, 'Ready to make this public?'),
         el('p', {}, 'Other services may keep copies of public records.'),
         el('label', { className: 'checkbox-label' }, approve, 'I approve this content for anyone to read.'),
