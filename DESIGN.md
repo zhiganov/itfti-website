@@ -245,6 +245,11 @@ A hint line (0.875rem) under a project's h1: "Published by [account link]. Updat
 #### About this record
 The colophon closes every project page, after the same 4px rule as the other sections; its text keeps an 850px measure. It names who published the record ("Published by @handle, the account that runs this project.", or "…, the account that made this page, not by the project.") and says ItFtI does not certify its claims. A claimed page gives the update date once, in its byline; an unclaimed page has no byline, so the colophon gives it. Then a link to the source record, the record URI at 0.8125rem, and a "Refresh from source" text button. On profile pages the project list is placed before it, so provenance still closes the page.
 
+#### Drafts in the editor
+- The import box is "Import a draft from ItF". It says a draft can hold project details, a theory of change and funding entries, and that each part is published on its own.
+- After an import, one note lists what arrived and where: "Project details", "Theory of change" and "N funding entries", each with a text button that moves focus to its section. Buttons, not hash links, so the page keeps the draft.
+- Waiting funding drafts are listed under "From your draft (N)" above any open funding form. They are kept on this device until each is published or discarded, they count as unsaved work for the leave warning, and they survive signing in again.
+
 #### Handing a page over
 - **The holder's section** sits at the end of the project editor, before Remove this project, with a link in the editor's side panel that also says the offer's state ("Handover: offered to @x"). Idle, it shows the three steps as a short numbered list, then the account lookup. Once offered, it says so in one line, says we don't notify them, and gives the start link in a read-only field with a Copy button.
 - **A step that can't be undone** opens below a 2px rule, starts with "You can't undo this." in bold, and receives focus before its button can be pressed. Cancel paths return focus to the control that reopens the step. Errors from these steps show inside the section, not at the top of the page.
