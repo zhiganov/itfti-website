@@ -118,6 +118,19 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
     return { profiles: data.profiles, cursor: data.cursor };
   }
 
+  async function projectsByArea(input, cursor = null) {
+    const area = normaliseArea(input);
+    if (!area) throw new Error('Choose an area of impact.');
+    const query = new URLSearchParams({ area, limit: '12' });
+    if (cursor) query.set('cursor', cursor);
+    const { response, data } = await read(`${PROFILE_INDEX}/api/projects?${query}`);
+    if (!response.ok || !Array.isArray(data?.projects) ||
+      !(data.cursor === null || (typeof data.cursor === 'string' && data.cursor))) {
+      throw new Error('The project index is unavailable.');
+    }
+    return { projects: data.projects, cursor: data.cursor };
+  }
+
   async function resolveDid(input) {
     const value = input.trim().replace(/^@/, '');
     if (validDid(value)) return value;
@@ -334,7 +347,7 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
 
   return {
     resolveDid, readRecord, readIdentity, publish, unpublish,
-    listAreas, profilesByArea,
+    listAreas, profilesByArea, projectsByArea,
     readProject: (did, key) => readProjectRecord(did, PROJECT, key),
     readTheory: (did, key) => readProjectRecord(did, THEORY, key),
     listProjects: (did) => listProjectRecords(did, PROJECT),

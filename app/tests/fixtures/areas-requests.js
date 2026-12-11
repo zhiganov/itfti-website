@@ -26,6 +26,7 @@ const suggestions = [
 export async function mockAreaRequests(page, {
   siteOrigin,
   searchProfiles,
+  searchProjects,
   suggestionsReady,
   suggestionsStatus = 200,
 } = {}) {
@@ -41,6 +42,12 @@ export async function mockAreaRequests(page, {
     did: owner, handle: 'maple-desk.example', displayName: 'Maple Desk volunteers',
     record: { ...profileRecord, areas: [repairArea] }, cid: profile.cid,
   };
+  const indexedProject = {
+    uri: `at://${owner}/${projectCollection}/${projectKey}`, did: owner, key: projectKey,
+    handle: 'maple-desk.example', displayName: 'Maple Desk volunteers',
+    record: account.getRecord(projectCollection, projectKey).value, cid: project.cid,
+  };
+  const projectRequests = [];
   const searchRequests = [];
   const suggestionRequests = [];
   await page.route(`${indexOrigin}/api/**`, async route => {
@@ -66,8 +73,19 @@ export async function mockAreaRequests(page, {
         json: result ?? { error: 'Unavailable' },
       });
     }
+    if (request.method() === 'GET' && url.pathname === '/api/projects') {
+      const query = { area: url.searchParams.get('area'), cursor: url.searchParams.get('cursor') };
+      projectRequests.push(query);
+      const result = searchProjects
+        ? searchProjects(query, indexedProject)
+        : { projects: query.area === repairArea ? [indexedProject] : [], cursor: null };
+      return route.fulfill({
+        status: result ? 200 : 503, headers,
+        json: result ?? { error: 'Unavailable' },
+      });
+    }
     account.unexpected.push(`${request.method()} ${url.origin}${url.pathname}`);
     return route.abort();
   });
-  return { ...account, indexedProfile, searchRequests, suggestionRequests };
+  return { ...account, indexedProfile, indexedProject, searchRequests, projectRequests, suggestionRequests };
 }
