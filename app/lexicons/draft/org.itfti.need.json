@@ -1,0 +1,74 @@
+{
+  "lexicon": 1,
+  "id": "org.itfti.need",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A request for bounded help. It assigns nothing: replies and acceptance happen elsewhere. In a space, only the space's readers see it.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": [
+          "summary",
+          "status",
+          "validUntil",
+          "createdAt"
+        ],
+        "properties": {
+          "summary": {
+            "type": "string",
+            "maxGraphemes": 300,
+            "maxLength": 3000,
+            "description": "What help is needed, in the person's own words."
+          },
+          "effort": {
+            "type": "string",
+            "maxGraphemes": 80,
+            "maxLength": 800,
+            "description": "Rough effort, e.g. \"about two hours\"."
+          },
+          "neededBy": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "project": {
+            "type": "ref",
+            "ref": "org.itfti.defs#projectRef"
+          },
+          "scope": {
+            "type": "ref",
+            "ref": "org.itfti.defs#scope"
+          },
+          "howToRespond": {
+            "type": "string",
+            "maxGraphemes": 200,
+            "maxLength": 2000,
+            "description": "A channel the person chose. Not a contact list."
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 32,
+            "knownValues": [
+              "open",
+              "met",
+              "withdrawn"
+            ]
+          },
+          "validUntil": {
+            "type": "string",
+            "format": "datetime",
+            "description": "Stop showing after this. Expiry is the default."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "lexicon": 1,
+  "id": "org.itfti.concern",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "An objection or open concern about a decision, in its author's own words and repo. Withdrawing it sets status to withdrawn rather than deleting it, so the record keeps it.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": [
+          "decision",
+          "text",
+          "status",
+          "createdAt"
+        ],
+        "properties": {
+          "decision": {
+            "type": "ref",
+            "ref": "org.itfti.defs#strongRef"
+          },
+          "text": {
+            "type": "string",
+            "maxGraphemes": 1000,
+            "maxLength": 10000
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 32,
+            "knownValues": [
+              "open",
+              "withdrawn",
+              "resolved"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    }
+  }
+}

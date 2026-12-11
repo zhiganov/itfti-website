@@ -1,0 +1,68 @@
+{
+  "lexicon": 1,
+  "id": "org.itfti.decision",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "A decision on an exact version of something, made under the group's own rule. Records what was decided; it doesn't choose the rule. Objections are separate org.itfti.concern records in their authors' own repos.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": [
+          "subject",
+          "outcome",
+          "createdAt"
+        ],
+        "properties": {
+          "subject": {
+            "type": "ref",
+            "ref": "org.itfti.defs#strongRef",
+            "description": "The exact version decided on."
+          },
+          "summary": {
+            "type": "string",
+            "maxGraphemes": 300,
+            "maxLength": 3000
+          },
+          "rule": {
+            "type": "string",
+            "maxGraphemes": 300,
+            "maxLength": 3000,
+            "description": "The rule used, in the group's words, e.g. \"consent: two weeks, no open objection\"."
+          },
+          "ruleRef": {
+            "type": "string",
+            "format": "uri",
+            "description": "Where the rule is written down, if anywhere."
+          },
+          "approvedBy": {
+            "type": "array",
+            "maxLength": 50,
+            "items": {
+              "type": "string",
+              "format": "did"
+            }
+          },
+          "outcome": {
+            "type": "string",
+            "maxLength": 32,
+            "knownValues": [
+              "approved",
+              "rejected",
+              "deferred"
+            ]
+          },
+          "supersedes": {
+            "type": "ref",
+            "ref": "org.itfti.defs#strongRef",
+            "description": "An earlier decision this one replaces. The earlier one stays readable."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime"
+          }
+        }
+      }
+    }
+  }
+}
