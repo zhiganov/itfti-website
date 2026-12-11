@@ -35,8 +35,8 @@ function theoryContent(record) {
 
 export function projectDetails(record) {
   return [
-    record.status && el('p', { className: 'hint' }, 'Status: ', record.status),
     record.summary && el('p', { className: 'work-summary' }, linkedText(record.summary)),
+    record.status && el('p', { className: 'hint' }, 'Status: ', record.status),
     areaTags(record.areas),
     record.links?.length > 0 && section('Project links', el('ul', { className: 'plain-links' },
       record.links.map(entry => el('li', {}, link(httpsUrl(entry.url), entry.label))))),
@@ -117,13 +117,16 @@ export function projectByline(did, label, project) {
     'Published by ', link(profilePath(did), label), '. Updated ', lastUpdate(project), '.');
 }
 
-export function projectSource(project, projectUri, source, onRefresh) {
+// Names who published the record. A claimed page already gives the date in
+// its byline, so only an unclaimed page repeats it here.
+export function projectSource(project, projectUri, source, onRefresh, publisher = '') {
+  const who = publisher ? `${publisher}, ` : '';
   return el('section', { className: 'record-source' },
     el('h2', {}, 'About this record'),
     el('p', {}, project.unclaimed
-      ? 'Published by the account that made this page, not by the project. Claims and linked reports belong to their authors; ItFtI does not certify them.'
-      : 'Published by the account that runs this project. Claims and linked reports belong to their authors; ItFtI does not certify them.'),
-    el('p', {}, 'Updated ', lastUpdate(project), '.'),
+      ? `Published by ${who}the account that made this page, not by the project. Claims and linked reports belong to their authors; ItFtI does not certify them.`
+      : `Published by ${who}the account that runs this project. Claims and linked reports belong to their authors; ItFtI does not certify them.`),
+    project.unclaimed && el('p', {}, 'Updated ', lastUpdate(project), '.'),
     source && link(source, 'Read the source record'),
     el('p', { className: 'record-uri' }, projectUri),
     el('button', { className: 'text-button', type: 'button', onClick: onRefresh }, 'Refresh from source'));
@@ -321,7 +324,7 @@ export async function publicProject(main, api, path) {
     };
     main.replaceChildren(...[el('h1', {}, project.name), disclosure || projectByline(did, publisher, project),
       ...projectDetails(project), funding, contributors, theory, readings,
-      projectSource(project, projectUri, result.source, refresh)].filter(Boolean));
+      projectSource(project, projectUri, result.source, refresh, publisher || holder?.name)].filter(Boolean));
     await Promise.all([
       showTheory(theory, api, did, key, projectUri, project, holder).then(record => {
         if (record && disclosure?.isConnected) disclosure.querySelector('.project-reading-attribution').hidden = false;

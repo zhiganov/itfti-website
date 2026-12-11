@@ -171,8 +171,10 @@ test('a project run by its holder names the publisher and shows the record sourc
     .toHaveAttribute('href', `/profile/${encodeURIComponent(owner)}`);
   await expect(byline.locator('time')).toHaveAttribute('datetime', '2026-12-04T12:00:00Z');
   const about = page.locator('section').filter({ has: page.getByRole('heading', { name: 'About this record', exact: true }) });
-  await expect(about).toContainText('Published by the account that runs this project.');
-  await expect(about.locator('time')).toHaveAttribute('datetime', '2026-12-04T12:00:00Z');
+  await expect(about).toContainText('Published by @maple-desk.example, the account that runs this project.');
+  await expect(about.locator('time')).toHaveCount(0);
+  const order = await page.locator('main > :is(.work-summary, p.hint)').evaluateAll(nodes => nodes.map(node => node.className));
+  expect(order.indexOf('work-summary')).toBeLessThan(order.findIndex((name, i) => name === 'hint' && i > 0));
   await expect(about.getByRole('link', { name: 'Read the source record', exact: true }))
     .toHaveAttribute('href', /^https:\/\/pds\.example\.org\/xrpc\/com\.atproto\.repo\.getRecord\?.*rkey=3mwcj3b6uak2f/);
   await expect(about.getByText(`at://${owner}/org.itfti.project/${projectKey}`, { exact: true })).toBeVisible();
@@ -190,7 +192,8 @@ test('an unclaimed page keeps its notice instead of a publisher line', async ({ 
   await expect(page.getByRole('complementary', { name: 'Unclaimed project', exact: true })).toBeVisible();
   await expect(page.locator('.project-byline')).toHaveCount(0);
   const about = page.locator('section').filter({ has: page.getByRole('heading', { name: 'About this record', exact: true }) });
-  await expect(about).toContainText('Published by the account that made this page, not by the project.');
+  await expect(about).toContainText('Published by Fictional account, the account that made this page, not by the project.');
+  await expect(about.locator('time')).toHaveAttribute('datetime', '2026-12-04T12:00:00Z');
   await expect(about.getByRole('button', { name: 'Refresh from source' })).toBeVisible();
 });
 

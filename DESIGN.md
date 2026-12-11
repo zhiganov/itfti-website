@@ -223,10 +223,10 @@ The app shares the site's ink, paper, slab heads and square controls. Its own st
 Dates are en-GB long dates in UTC, such as "4 December 2026". Each is a `time` element carrying the ISO datetime.
 
 #### Provenance byline
-A hint line (0.875rem) under a project's h1: "Published by [account link]. Updated [date]." On an unclaimed page the disclosure replaces it. That aside says who made the page and that the project hasn't claimed it, and closes with a 2px rule.
+A hint line (0.875rem) under a project's h1: "Published by [account link]. Updated [date]." On an unclaimed page the disclosure replaces it. That aside says who made the page and that the project hasn't claimed it, and closes with a 2px rule. The date stays on one line. Under the byline the project's summary comes first, then its status in hint size.
 
 #### About this record
-The colophon closes every project page, after a 2px rule. It says who published the record and that ItFtI does not certify its claims. Then the update date, a link to the source record, the record URI at 0.8125rem, and a "Refresh from source" text button. On profile pages the project list is placed before it, so provenance still closes the page.
+The colophon closes every project page, after the same 4px rule as the other sections; its text keeps an 850px measure. It names who published the record ("Published by @handle, the account that runs this project.", or "…, the account that made this page, not by the project.") and says ItFtI does not certify its claims. A claimed page gives the update date once, in its byline; an unclaimed page has no byline, so the colophon gives it. Then a link to the source record, the record URI at 0.8125rem, and a "Refresh from source" text button. On profile pages the project list is placed before it, so provenance still closes the page.
 
 #### Funding list
 A Funding section with up to two h3 sub-heads: Awarded, then Other applications. Each entry is one list item:
@@ -250,7 +250,7 @@ On an unclaimed page the funding hint is replaced by a full sentence at body siz
 - It closes with "Is something missing or wrong?": a link for the funder to publish a funder file, a link to report a wrong statement, and a link for builders to add funding to their projects.
 
 #### Project list item
-Used on profile and area pages. The project name as a link, then its status in hint size after a middle dot. Below, the first non-empty line of the summary, capped at 68ch. On area pages a hint line names the holder: "Published by @handle", or "Page made by @handle" for an unclaimed page. More rows load with a secondary button under the list; focus moves to the first new row.
+Used on profile and area pages. The project name as a link, then its status in hint size after a middle dot. Below, the first non-empty line of the summary, capped at 68ch. On area pages a hint line names the holder: "Published by @handle", or "Page made by @handle, not by the project" for an unclaimed page. More rows load with a secondary button under the list; focus moves to the first new row.
 
 #### Text buttons
 Row actions are text buttons: Edit, Remove, Review and publish, Discard, Refresh from source, and suggested tags. No border or fill. Red text with a 2px underline at 0.22em offset, 10px vertical padding, at least 44px high. In a row they wrap in one line with 4px by 20px gaps. Each one names its row for screen readers, such as "Edit Riverside Trust, 2025". Filled and secondary slabs are kept for a form's own actions and for adding a record.

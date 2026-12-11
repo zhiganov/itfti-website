@@ -126,7 +126,7 @@ function projectRows(seen) {
       seen.add(uri);
       const holder = typeof entry.handle === 'string' && entry.handle && entry.handle !== 'handle.invalid' ? `@${entry.handle}` : entry.did;
       rows.push(projectListItem(projectPath(entry.did, entry.key), record,
-        el('p', { className: 'hint' }, record.unclaimed ? `Page made by ${holder}` : `Published by ${holder}`)));
+        el('p', { className: 'hint' }, record.unclaimed ? `Page made by ${holder}, not by the project` : `Published by ${holder}`)));
     }
     return rows;
   };
