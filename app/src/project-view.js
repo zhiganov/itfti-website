@@ -170,11 +170,11 @@ export function summaryFirstLine(summary) {
   return typeof summary === 'string' ? summary.split('\n').map(line => line.trim()).find(Boolean) || '' : '';
 }
 
-export function projectListItem(href, record) {
+export function projectListItem(href, record, ...extra) {
   const summary = summaryFirstLine(record.summary);
   return el('li', {}, link(href, record.name),
     record.status && el('span', { className: 'hint project-list-status' }, ` · ${record.status}`),
-    summary && el('p', { className: 'project-list-summary' }, summary));
+    summary && el('p', { className: 'project-list-summary' }, summary), extra);
 }
 
 export async function showProfileProjects(main, api, did) {

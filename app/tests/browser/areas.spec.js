@@ -81,7 +81,7 @@ test('area results append the next page and hide a suppressed DID', async ({ pag
   }));
   await page.goto(areaPath(repairArea));
   await expect(heading(page, repairArea)).toBeVisible();
-  await expect(page.getByText('Projects will appear here once they are indexed.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Projects will appear here once they are indexed.', { exact: true })).toHaveCount(0);
   const first = page.getByRole('link', { name: state.indexedProfile.displayName, exact: true });
   await expect(first).toHaveAttribute('href', profilePath(owner));
   await expect(page.getByText('Hidden repair group', { exact: true })).toHaveCount(0);
@@ -138,6 +138,7 @@ test('empty, whitespace and malformed area paths never search the index', async 
     await expect(heading(page, 'This area address is incomplete')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Back to impact profiles', exact: true })).toHaveAttribute('href', '/');
     expect(state.searchRequests, url).toEqual([]);
+    expect(state.projectRequests, url).toEqual([]);
   }
 });
 
@@ -211,3 +212,60 @@ for (const [width, height] of [[390, 844], [1280, 900]]) {
     if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/area-page-${width}.png`, fullPage: true });
   });
 }
+
+test('an area page lists its projects, including those held by accounts without a profile', async ({ page, mockAreas }) => {
+  const noProfileDid = 'did:web:tool-library.example';
+  const hiddenDid = 'did:web:hidden-repair.example';
+  const state = await mockAreas({
+    searchProfiles: () => ({ profiles: [], cursor: null }),
+    searchProjects({ cursor }, first) {
+      if (cursor === null) return {
+        projects: [
+          first,
+          { ...first, did: noProfileDid, key: '3mwcj3b6uak2h', handle: 'tool-library.example', displayName: '',
+            record: { ...first.record, name: 'Tool Library', status: 'paused', summary: 'Lend tools.\nSecond line.', unclaimed: true } },
+          { ...first, did: hiddenDid, key: '3mwcj3b6uak2i', record: { ...first.record, name: 'Hidden project' } },
+          { ...first, key: '3mwcj3b6uak2j', record: { ...first.record, name: 'Moved project', movedTo: first.uri } },
+          { ...first, key: '3mwcj3b6uak2k', record: { ...first.record, name: '' } },
+        ],
+        cursor: 'next',
+      };
+      return { projects: [first, { ...first, key: '3mwcj3b6uak2m', record: { ...first.record, name: 'Repair Café' } }], cursor: null };
+    },
+  });
+  await page.route('**/src/moderation.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: `export const suppressedDids = new Set([${JSON.stringify(hiddenDid)}]);`,
+  }));
+  await page.goto(areaPath(repairArea));
+  const projects = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Published projects', exact: true }) });
+  await expect(projects.getByRole('link', { name: 'Maple Desk', exact: true })).toHaveAttribute('href', projectUrl);
+  const toolLibrary = projects.locator('li').filter({ has: page.getByRole('link', { name: 'Tool Library', exact: true }) });
+  await expect(toolLibrary.getByRole('link')).toHaveAttribute('href', `/project/${encodeURIComponent(noProfileDid)}/3mwcj3b6uak2h`);
+  await expect(toolLibrary).toContainText('· paused');
+  await expect(toolLibrary.locator('.project-list-summary')).toHaveText('Lend tools.');
+  await expect(toolLibrary).toContainText('Page made by @tool-library.example');
+  await expect(projects.locator('li').first()).toContainText('Published by @maple-desk.example');
+  for (const name of ['Hidden project', 'Moved project']) await expect(page.getByText(name)).toHaveCount(0);
+  await expect(projects.locator('li')).toHaveCount(2);
+  await expect(page.getByText('No published profiles use this area yet.', { exact: true })).toBeVisible();
+  await button(page, 'Load more projects').click();
+  await expect(projects.getByRole('link', { name: 'Repair Café', exact: true })).toBeVisible();
+  await expect(projects.locator('li')).toHaveCount(3);
+  await expect(button(page, 'Load more projects')).toBeHidden();
+  expect(state.projectRequests).toEqual([{ area: repairArea, cursor: null }, { area: repairArea, cursor: 'next' }]);
+});
+
+test('an area without projects says so, and a project index failure leaves profiles working', async ({ page, mockAreas }) => {
+  let unavailable = true;
+  const state = await mockAreas({ searchProjects: ({ area }, first) => unavailable ? null : { projects: area === repairArea ? [first] : [], cursor: null } });
+  await page.goto(areaPath(repairArea));
+  await expect(page.getByRole('alert')).toHaveText('The project index is unavailable. Try again.');
+  await expect(page.getByRole('link', { name: state.indexedProfile.displayName, exact: true })).toBeVisible();
+  unavailable = false;
+  await button(page, 'Try again').click();
+  await expect(page.getByRole('link', { name: 'Maple Desk', exact: true })).toBeVisible();
+  await page.goto(areaPath('wildflower walks'));
+  await expect(page.getByText('No published projects use this area yet.', { exact: true })).toBeVisible();
+  await expect(button(page, 'Load more projects')).toBeHidden();
+});

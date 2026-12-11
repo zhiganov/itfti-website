@@ -1,6 +1,8 @@
 import { el, field, link, notice } from './dom.js';
 import { normaliseArea, profilePath, validDid } from './profile.js';
 import { suppressedDids } from './moderation.js';
+import { PROJECT, projectPath, validRkey, validateProjectRecord } from './projects.js';
+import { projectListItem } from './project-view.js';
 
 export const AREA_PREFIX = '/area/';
 
@@ -62,6 +64,89 @@ export function areasField(value, suggestions) {
   return wrapper;
 }
 
+// One paged list on an area page, read from the public index.
+function indexedList(main, { title, fetchPage, entries, rowsFor, loading, empty, unavailable, more: moreText }) {
+  const list = el('ul', { className: 'plain-links area-results project-list' });
+  const status = el('div', { 'aria-live': 'polite' });
+  const cursors = new Set();
+  let cursor = null;
+  let busy = false;
+  const more = el('button', { className: 'button secondary', type: 'button', hidden: true, onClick: load }, moreText);
+  let shown = 0;
+
+  async function load() {
+    if (busy) return;
+    const focusWasOnMore = document.activeElement === more;
+    let focusTarget = more;
+    busy = true;
+    more.disabled = true;
+    status.replaceChildren(notice(loading));
+    try {
+      const page = await fetchPage(cursor);
+      if (!main.isConnected) return;
+      if (page.cursor && cursors.has(page.cursor)) throw new Error('Repeated index cursor.');
+      cursor = page.cursor;
+      if (cursor) cursors.add(cursor);
+      const rows = rowsFor(entries(page));
+      shown += rows.length;
+      list.append(...rows);
+      status.replaceChildren();
+      if (!shown && !cursor) status.append(el('p', {}, empty));
+      more.textContent = moreText;
+      if (rows.length) focusTarget = rows[0].querySelector('a');
+      else if (!cursor) focusTarget = list.lastElementChild?.querySelector('a');
+      more.hidden = !cursor;
+    } catch {
+      if (!main.isConnected) return;
+      status.replaceChildren(notice(unavailable, true));
+      more.textContent = 'Try again';
+      more.hidden = false;
+    } finally {
+      busy = false;
+      more.disabled = false;
+      if (focusWasOnMore && main.isConnected && [more, document.body].includes(document.activeElement)) {
+        focusTarget?.focus();
+      }
+    }
+  }
+
+  return { section: el('section', { className: 'work-section' }, el('h2', {}, title), list, status, more), load };
+}
+
+function projectRows(seen) {
+  return (projects) => {
+    const rows = [];
+    for (const entry of projects) {
+      if (!validDid(entry?.did) || !validRkey(entry.key) || suppressedDids.has(entry.did)) continue;
+      const uri = `${entry.did}/${entry.key}`;
+      if (seen.has(uri)) continue;
+      let record;
+      try { record = validateProjectRecord(PROJECT, entry.record); } catch { continue; }
+      if (record.movedTo) continue;
+      seen.add(uri);
+      const holder = typeof entry.handle === 'string' && entry.handle && entry.handle !== 'handle.invalid' ? `@${entry.handle}` : entry.did;
+      rows.push(projectListItem(projectPath(entry.did, entry.key), record,
+        el('p', { className: 'hint' }, record.unclaimed ? `Page made by ${holder}` : `Published by ${holder}`)));
+    }
+    return rows;
+  };
+}
+
+function profileRows(seen) {
+  return (profiles) => {
+    const rows = [];
+    for (const entry of profiles) {
+      if (!validDid(entry?.did) || suppressedDids.has(entry.did) || seen.has(entry.did)) continue;
+      seen.add(entry.did);
+      const name = typeof entry.displayName === 'string' ? entry.displayName.trim() : '';
+      const handle = typeof entry.handle === 'string' && entry.handle ? `@${entry.handle}` : '';
+      rows.push(el('li', {}, link(profilePath(entry.did), name || handle || entry.did),
+        name && handle && el('p', { className: 'hint' }, handle)));
+    }
+    return rows;
+  };
+}
+
 export function publicArea(main, api, path) {
   const tag = routeTag(path);
   document.title = tag ? `${tag} · ItFtI` : 'Areas of impact · ItFtI';
@@ -71,63 +156,29 @@ export function publicArea(main, api, path) {
     return;
   }
 
-  const profiles = el('ul', { className: 'plain-links area-results' });
-  const status = el('div', { 'aria-live': 'polite' });
-  const shown = new Set();
-  const cursors = new Set();
-  let cursor = null;
-  let loading = false;
-  const more = el('button', { className: 'button secondary', type: 'button', hidden: true, onClick: load }, 'Load more profiles');
+  const projects = indexedList(main, {
+    title: 'Published projects',
+    fetchPage: (cursor) => api.projectsByArea(tag, cursor),
+    entries: (page) => page.projects,
+    rowsFor: projectRows(new Set()),
+    loading: 'Loading projects…',
+    empty: 'No published projects use this area yet.',
+    unavailable: 'The project index is unavailable. Try again.',
+    more: 'Load more projects',
+  });
+  const profiles = indexedList(main, {
+    title: 'Published profiles',
+    fetchPage: (cursor) => api.profilesByArea(tag, cursor),
+    entries: (page) => page.profiles,
+    rowsFor: profileRows(new Set()),
+    loading: 'Loading profiles…',
+    empty: 'No published profiles use this area yet.',
+    unavailable: 'The profile index is unavailable. Try again.',
+    more: 'Load more profiles',
+  });
 
-  main.append(el('h1', {}, tag),
-    el('p', { className: 'lede' }, 'Projects will appear here once they are indexed.'),
-    el('section', { className: 'work-section' },
-      el('h2', {}, 'Published profiles'), profiles, status, more),
+  main.append(el('h1', {}, tag), projects.section, profiles.section,
     link('/', 'Back to impact profiles', { className: 'next-link' }));
-
-  async function load() {
-    if (loading) return;
-    const focusWasOnMore = document.activeElement === more;
-    let focusTarget = more;
-    loading = true;
-    more.disabled = true;
-    status.replaceChildren(notice('Loading profiles…'));
-    try {
-      const page = await api.profilesByArea(tag, cursor);
-      if (!main.isConnected) return;
-      if (page.cursor && cursors.has(page.cursor)) throw new Error('Repeated profile cursor.');
-      cursor = page.cursor;
-      if (cursor) cursors.add(cursor);
-
-      const rows = [];
-      for (const entry of page.profiles) {
-        if (!validDid(entry?.did) || suppressedDids.has(entry.did) || shown.has(entry.did)) continue;
-        shown.add(entry.did);
-        const name = typeof entry.displayName === 'string' ? entry.displayName.trim() : '';
-        const handle = typeof entry.handle === 'string' && entry.handle ? `@${entry.handle}` : '';
-        rows.push(el('li', {}, link(profilePath(entry.did), name || handle || entry.did),
-          name && handle && el('p', { className: 'hint' }, handle)));
-      }
-      profiles.append(...rows);
-      status.replaceChildren();
-      if (!shown.size && !cursor) status.append(el('p', {}, 'No published profiles use this area yet.'));
-      more.textContent = 'Load more profiles';
-      if (rows.length) focusTarget = rows[0].querySelector('a');
-      else if (!cursor) focusTarget = profiles.lastElementChild?.querySelector('a');
-      more.hidden = !cursor;
-    } catch {
-      if (!main.isConnected) return;
-      status.replaceChildren(notice('The profile index is unavailable. Try again.', true));
-      more.textContent = 'Try again';
-      more.hidden = false;
-    } finally {
-      loading = false;
-      more.disabled = false;
-      if (focusWasOnMore && main.isConnected && [more, document.body].includes(document.activeElement)) {
-        focusTarget?.focus();
-      }
-    }
-  }
-
-  void load();
+  void projects.load();
+  void profiles.load();
 }
