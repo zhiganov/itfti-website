@@ -237,7 +237,7 @@ test('"Add a theory of change" lands on a guide to getting a theory, then the im
   const account = await mockAccount({ existing: true });
   const project = account.getRecord(projectCollection, projectKey);
   await page.goto(editorProjectUrl);
-  await expect(page.getByRole('heading', { name: 'Import a project draft', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Import a draft from ItF', exact: true })).toBeVisible();
   await expect(page.locator('#add-theory')).toHaveCount(0);
 
   await page.goto(`${editorProjectUrl}?add=theory`);
@@ -254,7 +254,7 @@ test('"Add a theory of change" lands on a guide to getting a theory, then the im
   await expectNoOverflow(page, 390);
 
   await pasteDraft(page, { format: mapleDraft.format, projectUri: project.uri, theoryOfChange: mapleDraft.theoryOfChange });
-  await expect(page.getByText(`Theory ready for review: ${mapleDraft.theoryOfChange.title}`, { exact: true })).toBeVisible();
+  await expect(page.locator('.project-import-result').getByText(`Theory of change: “${mapleDraft.theoryOfChange.title}”, shown when you review the project.`)).toBeVisible();
   await expect(guide).toHaveCount(0);
   await review(page);
   await approveAndPublish(page, 'Publish changes');
@@ -376,7 +376,7 @@ test('at 1280px the pasted Maple draft and its preview fit without a write', asy
   await expect(projectName(page)).toHaveValue(mapleDraft.project.name);
   const draft = page.getByLabel('Project draft JSON', { exact: true });
   await expect(draft).toBeHidden();
-  await page.getByText('Import a project draft', { exact: true }).click();
+  await page.getByText('Import a draft from ItF', { exact: true }).click();
   await expect(draft).toBeVisible();
   await expectNoOverflow(page, 1280);
   await review(page);
@@ -566,12 +566,12 @@ test('funding in a draft waits for the project, then each entry is reviewed befo
     { funder: { name: 'Riverside Trust', website: 'https://riverside-trust.example' }, outcome: 'awarded', year: 2025 },
     { funder: { name: 'Hillside Fund', website: 'https://hillside.example' }, outcome: 'rejected' },
   ] });
-  await expect(page.getByText('2 funding entries can be published once the project is.', { exact: true })).toBeVisible();
+  await expect(page.getByText('2 funding entries: waiting until the project is published, then reviewed under Funding.', { exact: true })).toBeVisible();
   await expect(fundingSection(page)).toHaveCount(0);
   await review(page);
   await approveAndPublish(page, 'Publish project');
   const section = fundingSection(page);
-  await expect(section.getByRole('heading', { name: 'From your draft', exact: true })).toBeVisible();
+  await expect(section.getByRole('heading', { name: 'From your draft (2)', exact: true })).toBeVisible();
   await section.getByRole('button', { name: 'Discard', exact: true }).nth(1).click();
   await section.getByRole('button', { name: 'Review and publish', exact: true }).click();
   await expect(page.getByLabel('Funder', { exact: true })).toHaveValue('Riverside Trust');
@@ -579,11 +579,40 @@ test('funding in a draft waits for the project, then each entry is reviewed befo
   await section.getByRole('checkbox', { name: 'I approve this entry for anyone to read.', exact: true }).check();
   await section.getByRole('button', { name: 'Publish funding', exact: true }).click();
   await expect(section.getByText('Funding entry published.', { exact: true })).toBeVisible();
-  await expect(section.getByRole('heading', { name: 'From your draft', exact: true })).toHaveCount(0);
+  await expect(section.getByRole('heading', { name: /^From your draft/ })).toHaveCount(0);
   const [written] = fundingWrites(account);
   const projectWrite = account.writes.find(({ body }) => body.collection === projectCollection);
   expect(written.body.record.project).toBe(`at://${owner}/${projectCollection}/${projectWrite.body.rkey}`);
   expect(fundingWrites(account)).toHaveLength(1);
+});
+
+test('draft funding shows above an open form, is kept on this device, and the import says where everything went', async ({ page, mockAccount, context }) => {
+  const account = await mockAccount({ existing: true });
+  const project = account.getRecord(projectCollection, projectKey);
+  await page.goto(editorProjectUrl);
+  const section = fundingSection(page);
+  // The owner on 11 December had opened Add funding before importing.
+  await section.getByRole('button', { name: 'Add funding', exact: true }).click();
+  await pasteDraft(page, { format: mapleDraft.format, projectUri: project.uri, funding: [
+    { funder: { name: 'Riverside Trust', website: 'https://riverside-trust.example' }, outcome: 'awarded', year: 2025 },
+  ] });
+  const result = page.locator('.project-import-result');
+  await expect(result).toContainText('1 funding entry: waiting under Funding, kept on this device.');
+  await result.getByRole('button', { name: 'Review funding', exact: true }).click();
+  await expect(section).toBeFocused();
+  await expect(section.getByRole('heading', { name: 'From your draft (1)', exact: true })).toBeVisible();
+  await expect(section.getByText('Kept on this device until you publish or discard each one.')).toBeVisible();
+  await expect(section.getByLabel('Funder', { exact: true })).toBeVisible();
+
+  // A new tab on the same device still has it.
+  const again = await context.newPage();
+  await mockProjectEditorRequests(again, { siteOrigin: new URL(page.url()).origin, existing: true });
+  await again.goto(editorProjectUrl);
+  await expect(fundingSection(again).getByRole('heading', { name: 'From your draft (1)', exact: true })).toBeVisible();
+  await fundingSection(again).getByRole('button', { name: 'Discard', exact: true }).click();
+  await expect(fundingSection(again).getByRole('heading', { name: /^From your draft/ })).toHaveCount(0);
+  expect(await again.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('itfti.fundingDrafts.')))).toEqual([]);
+  expect(fundingWrites(account)).toEqual([]);
 });
 
 test('on a page for a project the account doesn\'t run, funding needs an evidence link', async ({ page, mockAccount }) => {
