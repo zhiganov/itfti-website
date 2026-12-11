@@ -90,6 +90,17 @@ components:
     backgroundColor: "{colors.red-wash}"
     textColor: "{colors.seal-red}"
     rounded: "{rounded.none}"
+  text-button:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.seal-red}"
+    rounded: "{rounded.none}"
+    padding: "10px 0"
+    height: "44px"
+  funding-preview:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.seal-red}"
+    rounded: "{rounded.none}"
+    padding: "12px 16px"
 ---
 
 # Design System: ItFtI
@@ -204,6 +215,46 @@ Show real outputs rather than describing them. An exhibit is an image of somethi
 The close is a full-width seal-red field, outside the inset page wrapper, with paper text and generous spacing. A seven-column oversized statement sits opposite CIBC's four-column introduction; the same 12-column grid and gutters remain. At 900px and below, these stack in reading order. A lower ruled course carries the ItFtI wordmark and the builder, funder and organisation-needs links. Licence notes and the seal explanation close the section; there is no personal byline.
 
 Footer display type uses its own local roles above, not a larger global heading scale: 3–6rem on desktop and 2.4–4rem on phones, with 14px secondary notes. The support action is a square paper slab with red text; paper focus outlines remain visible against the field. All ordinary footer links inherit paper, including hover, and selection reverses to red on paper. No new colour, shadow, texture, raster asset or client script is introduced.
+
+### App (app.itfti.org)
+The app shares the site's ink, paper, slab heads and square controls. Its own stylesheet (`app/src/styles.css`) sets local values: filled buttons with a 3px border and 12px 22px padding, inputs with a 2px border at least 48px high, and a 1280px content width. Sections are divided by 2px or 4px rules. Context panels are topped by an 8px rule. Status is said in words, never in a badge.
+
+#### Record dates
+Dates are en-GB long dates in UTC, such as "4 December 2026". Each is a `time` element carrying the ISO datetime.
+
+#### Provenance byline
+A hint line (0.875rem) under a project's h1: "Published by [account link]. Updated [date]." On an unclaimed page the disclosure replaces it. That aside says who made the page and that the project hasn't claimed it, and closes with a 2px rule.
+
+#### About this record
+The colophon closes every project page, after a 2px rule. It says who published the record and that ItFtI does not certify its claims. Then the update date, a link to the source record, the record URI at 0.8125rem, and a "Refresh from source" text button. On profile pages the project list is placed before it, so provenance still closes the page.
+
+#### Funding list
+A Funding section with up to two h3 sub-heads: Awarded, then Other applications. Each entry is one list item:
+- The funder name in bold, linked to the funder's website when it is https.
+- A hint-size details line, each part after a middle dot: programme · year · kind · amount. Amounts are whole currency units.
+- An entry not awarded says its outcome in words on its own hint line: Waiting for a decision, Not funded or Withdrawn.
+- An Evidence link on its own line. A screen-reader-only span adds the entry's name, such as "for Riverside Trust, 2025".
+
+On a claimed page a hint under the heading says "Stated by the project." Outcome is grouping and words, never colour or a badge (The Line Form Rule).
+
+#### Unclaimed attribution
+On an unclaimed page the funding hint is replaced by a full sentence at body size: "[Holder] says [project] received or applied for this funding. [Project] hasn't confirmed it. Each entry links to its evidence." Provenance is said in full, never shortened into a hint. Only entries with an evidence link show. The editor's preview uses the same sentence.
+
+#### Project list item
+Used on profile and area pages. The project name as a link, then its status in hint size after a middle dot. Below, the first non-empty line of the summary, capped at 68ch. On area pages a hint line names the holder: "Published by @handle", or "Page made by @handle" for an unclaimed page. More rows load with a secondary button under the list; focus moves to the first new row.
+
+#### Text buttons
+Row actions are text buttons: Edit, Remove, Review and publish, Discard, Refresh from source, and suggested tags. No border or fill. Red text with a 2px underline at 0.22em offset, 10px vertical padding, at least 44px high. In a row they wrap in one line with 4px by 20px gaps. Each one names its row for screen readers, such as "Edit Riverside Trust, 2025". Filled and secondary slabs are kept for a form's own actions and for adding a record.
+
+#### Per-record publishing
+Each funding entry is its own public record, published on its own, not with the project review. The editor shows how one record is published:
+- The form opens with its h3 focused. One hint says which fields are required; everything else is optional. No asterisks.
+- Labels sit above fields and help sits below. Amount and currency share a row (2fr to 1fr, 16px gap), on phones too.
+- Rarely needed fields sit in a details disclosure. It opens when it already holds a value.
+- "This is how it will read on the project page" (slab h4), then a live preview inside a 2px dashed rule (12px 16px padding). It is drawn by the same code as the public page, attribution included. Dashed means draft: The Line Form Rule at panel weight.
+- An explicit approval checkbox (22px, red accent): "I approve this entry for anyone to read." Publishing without it shows an error and moves focus to the box.
+- An error appears directly under its field: 600 weight, 6px above, tied to the field with aria-describedby and aria-invalid. Focus moves to that field. Progress and results go to a live notice between 2px rules.
+- Remove asks in place, with a filled "Remove entry" and a secondary "Keep entry". Keep returns focus to the row's Edit button. Cancel returns it to Edit, or to Add funding for a new entry.
 
 ## Do's and Don'ts
 

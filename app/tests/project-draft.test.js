@@ -53,7 +53,7 @@ test('wrapper and part validation problems are reported as separate lines', () =
     message: [
       'Unknown draft field "anything".',
       `format must be "${format}".`,
-      'Include project, theoryOfChange, or both.',
+      'Include project, theoryOfChange, funding, or more than one of them.',
     ].join('\n'),
   });
   assert.throws(() => parse({ format, project: {}, theoryOfChange: {} }), {

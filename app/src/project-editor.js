@@ -6,6 +6,7 @@ import { parseProjectDraft } from './project-draft.js';
 import { allowsTheoryView, PROJECT, THEORY, projectPageHolder, projectPath, recordRef, validateProjectRecord } from './projects.js';
 import { contributorSection, projectDetails, projectTheories, theorySection, unclaimedNotice } from './project-view.js';
 import { collectProjectFields, fieldsFromProject, makeProjectRecord, projectForm } from './project-form.js';
+import { createFundingEditor } from './funding-editor.js';
 
 export const PROJECTS_PATH = '/projects/edit';
 export const projectEditorPath = (key) => `${PROJECTS_PATH}/${key ? encodeURIComponent(key) : 'new'}`;
@@ -85,7 +86,18 @@ function checkTheoryForProject(theory, project) {
 }
 
 export async function editProject(main, context, key) {
-  const { api, signedIn, ownsRoute, loginAgain, reload, replaceEditorKey, setDirty, setWorking, signOut } = context;
+  const { api, signedIn, ownsRoute, loginAgain, reload, replaceEditorKey, setWorking, signOut } = context;
+  // The project form and the funding form each track their own unsaved work.
+  let projectDirty = false;
+  let fundingDirty = false;
+  const setDirty = (value) => {
+    projectDirty = value;
+    context.setDirty(projectDirty || fundingDirty);
+  };
+  const setFundingDirty = (value) => {
+    fundingDirty = value;
+    context.setDirty(projectDirty || fundingDirty);
+  };
   const did = signedIn.sub;
   let loaded = null;
   if (key) {
@@ -117,6 +129,23 @@ export async function editProject(main, context, key) {
   let pasted = '';
   let importOpen = true;
   let form;
+  let fundingEditor = null;
+  let stagedFunding = [];
+  let importedFunding = 0;
+
+  // Funding entries need the project's address, so they wait until it exists.
+  function fundingPanel() {
+    if (!loaded) return null;
+    if (!fundingEditor) {
+      fundingEditor = createFundingEditor({
+        api, signedIn, project: () => loaded, ownsRoute, loginAgain, setDirty: setFundingDirty,
+        publicUrl: () => projectPath(did, key),
+      });
+      if (stagedFunding.length) fundingEditor.stage(stagedFunding);
+      stagedFunding = [];
+    }
+    return fundingEditor.element;
+  }
 
   function collect() {
     if (form) fields = collectProjectFields(form, fields);
@@ -200,7 +229,15 @@ export async function editProject(main, context, key) {
         key = targetKey;
         fields = targetFields;
         stagedTheory = null;
+        fundingEditor = null;
+        stagedFunding = [];
         replaceEditorKey(key);
+      }
+      importedFunding = draft.funding?.length ?? 0;
+      if (draft.funding) {
+        if (loaded) fundingPanel();
+        if (fundingEditor) fundingEditor.stage(structuredClone(draft.funding));
+        else stagedFunding.push(...structuredClone(draft.funding));
       }
       if (draft.project) {
         const incoming = fieldsFromProject(draft.project);
@@ -397,7 +434,7 @@ export async function editProject(main, context, key) {
     const versions = versionsFor();
     return el('section', { className: 'unpublish-section' }, el('h2', {}, 'Remove this project'),
       removal !== 'project' ? el('button', { className: 'text-button', onClick: () => changeRemoval('project') }, 'Remove project') : [
-        el('p', {}, `Delete “${loaded.record.name}” from your account. Readings in other people’s accounts stay theirs.`),
+        el('p', {}, `Delete “${loaded.record.name}” from your account. Readings in other people’s accounts stay theirs. Funding entries stay in your account until you remove them under Funding.`),
         versions.length > 0 ? [
           el('label', { className: 'checkbox-label' }, checkbox, `Also delete the ${kind} for this project`),
           el('ul', { className: 'plain-links' }, versions.map(({ record }) => el('li', {}, record.title))),
@@ -490,7 +527,11 @@ export async function editProject(main, context, key) {
           el('button', { className: 'text-button', onClick: () => {
             collect(); stagedTheory = null; setStatus('Theory draft removed from this tab.'); draw();
           } }, 'Remove theory draft')),
-        form, loaded && versionList(), loaded && removalSection())));
+        importedFunding > 0 && el('div', { className: 'review-note project-import-result', tabindex: '-1' },
+          el('p', {}, loaded
+            ? `${importedFunding === 1 ? 'One funding entry' : `${importedFunding} funding entries`} ready for review under Funding.`
+            : `${importedFunding === 1 ? 'One funding entry' : `${importedFunding} funding entries`} can be published once the project is.`)),
+        form, loaded && versionList(), fundingPanel(), loaded && removalSection())));
   }
 
   function finishWithoutTheory() {

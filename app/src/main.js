@@ -185,7 +185,7 @@ function loginView(main, message = '', { returnTo, account = '' } = {}) {
   main.replaceChildren(el('h1', {}, returnTo ? 'Your projects' : 'Your impact profile'),
     el('p', { className: 'lede' }, 'Sign in with the account that will hold your record.'),
     el('p', {}, 'You’ll approve access on your account provider’s own page. ItFtI never asks for your password.'),
-    el('p', {}, 'The app asks to write profile, project and theory-of-change records. If you signed in before, approve the new access to use projects.'),
+    el('p', {}, 'The app asks to write profile, project, theory-of-change and funding records. If you signed in before, approve the new access to use projects or add funding.'),
   );
   const status = el('div', { 'aria-live': 'polite' });
   if (message) status.append(notice(message, true));
@@ -587,7 +587,7 @@ function privacy(main) {
     el('h2', {}, 'What publication means'),
     el('p', {}, 'Preview and approve the impact content before it is written. Browser confirmation is the default for agent writes: you confirm the exact action on mcp.itfti.org, signed in as the same account.'),
     el('p', {}, 'At sign-in, Allow this app to publish or remove text-only ItFtI records lets that client publish, edit and remove your profile, projects and theory text after you approve each exact change in chat. New theory-of-change diagrams still need your browser. The client must show the account and the exact change and wait for your approval. The server checks the grant, the change and the record revision; it relies on the client for the approval itself. Some apps run tools without asking unless you change their settings, so set this connection’s write tools to ask every time. Existing connections keep browser confirmation until you opt in.'),
-    el('p', {}, 'The app and the MCP request access to your ItFtI profile, project and theory-of-change records. Neither gets access to your Bluesky bio, posts, follows or private messages. The app reads public names and bios from Bluesky.'),
+    el('p', {}, 'The app requests access to your ItFtI profile, project, theory-of-change and funding records. The MCP requests access to your profile, project and theory-of-change records. Neither gets access to your Bluesky bio, posts, follows or private messages. The app reads public names and bios from Bluesky.'),
     el('p', {}, 'Unpublishing deletes the ItFtI record from your PDS. Refreshing this app then reads its absence. A successful MCP profile removal also removes the profile’s index entry after verifying the source is gone. Changes made elsewhere reach the index through network updates and may take longer. Other services may already have copied the public record; deletion cannot recall those copies.'),
     el('h2', {}, 'Claims, corrections and takedowns'),
     el('p', {}, 'Profiles are accounts of work published by their authors. ItFtI does not certify impact or verify linked claims. Authors can correct their record or unpublish it.'),

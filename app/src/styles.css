@@ -129,6 +129,18 @@ details[open] summary { margin-bottom: 16px; }
 .plain-links { padding-left: 20px; }
 .plain-links li + li { margin-top: 12px; }
 .project-list p { margin-top: 4px; max-width: 68ch; }
+.funding-list p { margin-top: 4px; }
+.funding-group { margin-top: 24px; }
+.funding-form h3 { margin: 20px 0 12px; }
+.funding-form fieldset > .hint:first-of-type { margin-bottom: 16px; }
+.funding-form h4 { margin: 28px 0 8px; font-family: var(--display); }
+.funding-preview { padding: 12px 16px; border: 2px dashed var(--ink); margin-bottom: 16px; }
+.funding-preview .funding-list { padding-left: 20px; }
+.funding-amount { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 0 16px; }
+.funding-more { margin-bottom: 8px; }
+.funding-more > summary { cursor: pointer; font-weight: 600; margin-bottom: 12px; }
+.funding-entry-actions { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 4px; }
+.field-error { margin-top: 6px; font-weight: 600; }
 .publication-confirmation, .unpublish-section { margin-top: 44px; padding-top: 24px; border-top: 4px solid var(--ink); }
 .publication-confirmation h2, .unpublish-section h2 { margin-bottom: 16px; }
 .checkbox-label { display: flex; gap: 12px; align-items: start; margin-block: 24px; font-weight: 600; max-width: 60ch; }

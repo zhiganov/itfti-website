@@ -9,6 +9,7 @@ export const inferredTheoryKey = '3mwcj3b6uak35';
 export const earlierKeys = ['3mwcj3b6uak33', '3mwcj3b6uak32'];
 export const projectCollection = 'org.itfti.project';
 export const theoryCollection = 'org.itfti.theoryOfChange';
+export const fundingCollection = 'org.itfti.funding';
 const cid = mapleDesk.theory.project.cid;
 const editedCid = 'bafkreifp4qcqnyxpinrwjzlxyqugcmrjp6i3g7axydamxvyf2ln3kysfqa';
 const projectUri = `at://${owner}/${projectCollection}/${projectKey}`;
@@ -40,7 +41,7 @@ const entry = (did, collection, rkey, value, contentId = cid) => ({
   uri: `at://${did}/${collection}/${rkey}`, cid: contentId, value,
 });
 
-export async function mockProjectRequests(page, { project = {}, theories = true, siteOrigin, editedReading = false } = {}) {
+export async function mockProjectRequests(page, { project = {}, theories = true, siteOrigin, editedReading = false, funding = [] } = {}) {
   const seen = [];
   const projectRecord = {
     ...mapleDesk.project,
@@ -75,6 +76,8 @@ export async function mockProjectRequests(page, { project = {}, theories = true,
           entry(owner, collection, projectKey, projectRecord),
           entry(owner, collection, movedKey, movedProject),
         ] };
+      } else if (collection === fundingCollection) {
+        data = { records: funding.map(({ key, record, repo = owner }) => entry(repo, collection, key, record)) };
       } else if (collection === theoryCollection) {
         if (!theories) data = { records: [] };
         else {
