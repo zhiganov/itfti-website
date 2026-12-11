@@ -144,6 +144,9 @@ details[open] summary { margin-bottom: 16px; }
 .offered-theory > .hint:last-child { margin-top: 14px; }
 .project-offer .button { margin-top: 12px; }
 .project-offer .hint { margin-top: 12px; }
+.named-prompt { margin-top: 24px; }
+.named-prompt ul { margin-top: 12px; }
+.contribution-source { margin-top: 4px; }
 .handover-section { padding-top: 26px; margin-top: 36px; border-top: 4px solid var(--ink); max-width: 68ch; }
 .handover-section h2 { margin-bottom: 16px; }
 .handover-section > * + * { margin-top: 14px; }

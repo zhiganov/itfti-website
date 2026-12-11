@@ -2,7 +2,7 @@ import { el, link, notice } from './dom.js';
 import { CONTACT_EMAIL, CONTACT_MAIL } from './config.js';
 import { httpsUrl, profilePath, validDid } from './profile.js';
 import { linkedText, reportView } from './views.js';
-import { suppressedDids } from './moderation.js';
+import { contributorHidden, suppressedDids } from './moderation.js';
 import {
   allowsTheoryView, funderHost, funderPath, fundingForProject, handoverAgrees, InvalidProjectRecord, parseProjectPath, PROJECT, THEORY, projectPageHolder,
   projectPath, recordRef, sortFunding, validateProjectRecord,
@@ -197,9 +197,9 @@ export function projectSource(project, projectUri, source, onRefresh, publisher 
     el('button', { className: 'text-button', type: 'button', onClick: onRefresh }, 'Refresh from source'));
 }
 
-export async function contributorSection(api, contributors, unclaimed) {
+export async function contributorSection(api, contributors, unclaimed, projectUri = '') {
   const names = await Promise.all([...new Set(contributors)].map(async did => {
-    if (suppressedDids.has(did)) return null;
+    if (suppressedDids.has(did) || contributorHidden(projectUri, did)) return null;
     // A contributor is named by handle. A value that isn't a DID is left out.
     return validDid(did) ? el('li', {}, link(profilePath(did), await accountLabel(api, did))) : null;
   }));
@@ -208,8 +208,8 @@ export async function contributorSection(api, contributors, unclaimed) {
     el('ul', { className: 'plain-links' }, names)) : null;
 }
 
-async function showContributors(slot, api, project) {
-  const view = await contributorSection(api, project.contributors, project.unclaimed);
+async function showContributors(slot, api, project, projectUri) {
+  const view = await contributorSection(api, project.contributors, project.unclaimed, projectUri);
   if (slot.isConnected && view) slot.replaceChildren(view);
 }
 
@@ -354,43 +354,62 @@ function offerPrompt(project, projectUri, holderName) {
     el('p', { className: 'hint' }, 'If you don’t want it, tell them. They can withdraw the offer.'));
 }
 
-// A project that names this person, with who named them. On their own
-// profile, a way to ask to be removed if it was a mistake.
-function contributionItem(entry, own) {
+// A project that names this person, with who named them. An unclaimed page's
+// naming is said in full, at body size, as on funder pages.
+function contributionItem(entry) {
   const { did, key, record } = entry;
   const holder = handleOf(entry) || entry.displayName?.trim() || NO_HANDLE;
-  const href = projectPath(did, key);
-  const mailto = `${CONTACT_MAIL}?subject=${encodeURIComponent(`Remove me from ${record.name} on ItFtI`)}&body=${encodeURIComponent(
-    `I'm named as a contributor to ${record.name}, but I don't want to be listed. The page: ${window.location.origin}${href}`)}`;
-  return projectListItem(href, record,
-    el('p', { className: 'hint' }, record.unclaimed ? `Named by ${holder}, which made this page. The project hasn’t claimed it.` : 'Named by the project.'),
-    own && el('p', { className: 'hint' }, 'Named by mistake? ', link(mailto, `Ask to be removed from ${record.name}`)));
+  return projectListItem(projectPath(did, key), record,
+    record.unclaimed
+      ? el('p', { className: 'contribution-source' }, `Named by ${holder}, which made this page. The project hasn’t claimed it.`)
+      : el('p', { className: 'hint' }, 'Named by the project; not confirmed.'));
 }
 
-async function showContributions(slot, api, did) {
+// Only for the person named, on their own profile. The hint is not a sign-in:
+// asking to be hidden goes by email and is checked by a person.
+function namedPrompt(named, did) {
+  const profile = `${window.location.origin}${profilePath(did)}`;
+  const mailto = (record, href) => `${CONTACT_MAIL}?subject=${encodeURIComponent(`Hide me on ${record.name} on ItFtI`)}&body=${encodeURIComponent(
+    `I'm named as a contributor to ${record.name} and don't want to be shown there.\nThe page: ${window.location.origin}${href}\nMy profile: ${profile}`)}`;
+  return el('aside', { className: 'project-offer named-prompt', 'aria-label': 'For you only' },
+    el('p', {}, el('strong', {}, 'Only you see this.'), ' You can’t confirm these yet. Don’t want to be shown on one? Ask ItFtI to hide it: we stop showing you on that project’s page and here in this app. The project’s own record isn’t changed.'),
+    el('ul', { className: 'plain-links' }, named.map(({ did: holder, key, record }) => {
+      const href = projectPath(holder, key);
+      return el('li', {}, link(mailto(record, href), `Ask to hide me on ${record.name}`));
+    })),
+    el('p', { className: 'hint' }, 'These links open an email. You can also write to ', link(CONTACT_MAIL, CONTACT_EMAIL), ' with the project’s address.'));
+}
+
+async function showContributions(slot, api, did, { hasProfile = true } = {}) {
+  slot.replaceChildren();
   try {
     const own = signedInHint() === did;
     // A person's own projects are listed above; here only other accounts' pages.
     const named = (await api.projectsWhere({ contributor: did }))
-      .filter(({ did: holder, record }) => holder !== did && !record.movedTo && record.name && !suppressedDids.has(holder));
+      .filter(({ did: holder, key, record }) => holder !== did && !record.movedTo && record.name && !suppressedDids.has(holder)
+        && !contributorHidden(`at://${holder}/${PROJECT}/${key}`, did));
     if (!slot.isConnected || !named.length) return;
-    slot.append(section('Contributes to',
-      el('p', { className: 'hint' }, 'Projects that list this person as a contributor. The projects say so; this person hasn’t confirmed it.'),
-      own && el('p', { className: 'hint' }, 'Only you see the links to ask to be removed.'),
-      el('ul', { className: 'plain-links project-list' }, named.map((entry) => contributionItem(entry, own)))));
+    slot.append(section('Named as a contributor',
+      el('p', {}, 'These projects name this person as a contributor. This person hasn’t confirmed it.'),
+      !hasProfile && el('p', {}, 'This account hasn’t published an ItFtI profile. The list comes from other people’s project pages.'),
+      el('ul', { className: 'plain-links project-list' }, named.map(contributionItem)),
+      own && namedPrompt(named, did)));
   } catch {
-    if (slot.isConnected) slot.append(el('p', { className: 'hint' }, 'Projects that name this person could not be loaded.'));
+    if (slot.isConnected) {
+      slot.append(el('p', { className: 'hint' }, 'Projects that name this person could not be loaded. ',
+        el('button', { type: 'button', className: 'text-button', onClick: () => showContributions(slot, api, did, { hasProfile }) }, 'Try again')));
+    }
   }
 }
 
-export async function showProfileProjects(main, api, did) {
+export async function showProfileProjects(main, api, did, { hasProfile = true } = {}) {
   const slot = el('div');
   const contributions = el('div');
   // Provenance closes the page, as on project pages.
   const source = main.querySelector(':scope > .record-source');
   if (source) source.before(slot, contributions);
   else main.append(slot, contributions);
-  void showContributions(contributions, api, did);
+  void showContributions(contributions, api, did, { hasProfile });
   try {
     const projects = (await api.listProjects(did)).filter(({ record }) => !record.movedTo);
     if (slot.isConnected && projects.length) slot.append(section('Projects',
@@ -472,7 +491,7 @@ export async function publicProject(main, api, path) {
       showTheory(theory, api, did, key, projectUri, project, holder).then(record => {
         if (record && disclosure?.isConnected) disclosure.querySelector('.project-reading-attribution').hidden = false;
       }),
-      project.contributors?.length && showContributors(contributors, api, project),
+      project.contributors?.length && showContributors(contributors, api, project, projectUri),
       showFunding(funding, api, did, projectUri, project, holder),
       (project.movedFrom ? verifiedOrigin(api, project, projectUri) : Promise.resolve(null)).then(origin => {
         if (main.isConnected) showOrigin(main, origin);

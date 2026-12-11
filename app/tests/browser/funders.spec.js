@@ -38,7 +38,8 @@ test('a funder page lists the projects that say it funded them, with a notice an
       entry(7, { outcome: 'rejected', project: { ...entry(0).project, key: '3mwcj3b6uak2m', name: 'Not awarded' } }),
     ] });
   await page.route('**/src/moderation.js', route => route.fulfill({
-    contentType: 'application/javascript', body: `export const suppressedDids = new Set([${JSON.stringify(hidden)}]);`,
+    contentType: 'application/javascript', body: `export const suppressedDids = new Set([${JSON.stringify(hidden)}]);
+export const contributorHidden = () => false;`,
   }));
   await page.goto('/funder/www.Riverside-Trust.example');
   await expect(page.getByRole('heading', { level: 1, name: 'Riverside Trust', exact: true })).toBeVisible();

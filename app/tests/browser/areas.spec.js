@@ -77,7 +77,8 @@ test('area results append the next page and hide a suppressed DID', async ({ pag
   });
   await page.route('**/src/moderation.js', route => route.fulfill({
     contentType: 'application/javascript',
-    body: `export const suppressedDids = new Set([${JSON.stringify(hiddenDid)}]);`,
+    body: `export const suppressedDids = new Set([${JSON.stringify(hiddenDid)}]);
+export const contributorHidden = () => false;`,
   }));
   await page.goto(areaPath(repairArea));
   await expect(heading(page, repairArea)).toBeVisible();
@@ -235,7 +236,8 @@ test('an area page lists its projects, including those held by accounts without 
   });
   await page.route('**/src/moderation.js', route => route.fulfill({
     contentType: 'application/javascript',
-    body: `export const suppressedDids = new Set([${JSON.stringify(hiddenDid)}]);`,
+    body: `export const suppressedDids = new Set([${JSON.stringify(hiddenDid)}]);
+export const contributorHidden = () => false;`,
   }));
   await page.goto(areaPath(repairArea));
   const projects = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Published projects', exact: true }) });

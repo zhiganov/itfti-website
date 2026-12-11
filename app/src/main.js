@@ -167,7 +167,7 @@ async function publicProfile(main, did, version) {
       el('p', {}, 'This account has no ItFtI profile record. It may not have been published, or its owner may have removed it.'),
       link(`https://bsky.app/profile/${encodeURIComponent(did)}`, 'View the account on Bluesky'),
       link('/', 'Find another profile', { className: 'next-link' }));
-    void showProfileProjects(main, api, did);
+    void showProfileProjects(main, api, did, { hasProfile: false });
     return;
   }
   const identity = identityResult.status === 'fulfilled' ? identityResult.value : null;
