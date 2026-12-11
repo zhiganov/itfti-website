@@ -10,7 +10,7 @@ import { makeRecord, profilePath, recordUri, validDid, graphemes, recordsEqual }
 import { applyProfileDraft, DRAFT_MAX_BYTES, parseProfileDraft } from './draft.js';
 import { el, link, field, notice, supportLinkField } from './dom.js';
 import { identityView, recordView } from './views.js';
-import { accountField } from './account-search.js';
+import { accountField, validHandle } from './account-search.js';
 import { handleOf } from './account-names.js';
 import { suppressedDids } from './moderation.js';
 import { publicProject, showProfileProjects } from './project-view.js';
@@ -196,8 +196,19 @@ function loginView(main, message = '', { returnTo, account = '' } = {}) {
   const status = el('div', { 'aria-live': 'polite' });
   if (message) status.append(notice(message, true));
   const button = el('button', { type: 'submit', className: 'button' }, 'Continue with Bluesky / ATProto');
+  const accountInput = accountField({
+    label: 'Your Bluesky handle', name: 'account', value: account, required: true, autocomplete: 'username', minLength: 3,
+    help: 'Such as name.bsky.social. Type your name to find it, and choosing it continues to sign-in. Just made your account? Type the full handle Bluesky gave you.',
+    search: api.searchAccounts, onChoose: () => form.requestSubmit(),
+  });
   const form = el('form', { className: 'sign-in', onSubmit: async (event) => {
     event.preventDefault();
+    const typed = String(new FormData(form).get('account') || '').trim().replace(/^@+/, '');
+    const handleHelp = 'Enter your full handle, such as name.bsky.social, or type your name and choose it from the list.';
+    if (!validHandle(typed.toLowerCase()) && !validDid(typed)) {
+      accountInput.showError(handleHelp);
+      return;
+    }
     button.disabled = true;
     status.replaceChildren(notice('Opening your account provider…'));
     try {
@@ -205,17 +216,14 @@ function loginView(main, message = '', { returnTo, account = '' } = {}) {
         if (returnTo) sessionStorage.setItem(AUTH_RETURN_KEY, returnTo);
         else sessionStorage.removeItem(AUTH_RETURN_KEY);
       } catch { /* The profile remains the default destination. */ }
-      await auth.signIn(new FormData(form).get('account'));
+      await auth.signIn(typed);
     } catch {
-      status.replaceChildren(notice('Sign-in could not start. Check your handle and network connection, then try again. This address must also be configured for OAuth.', true));
+      status.replaceChildren();
+      accountInput.showError('Sign-in couldn’t start. Check your handle and your connection, then try again.');
       button.disabled = false;
     }
   } },
-  accountField({
-    label: 'Your Bluesky handle', name: 'account', value: account, required: true, autocomplete: 'username', minLength: 3,
-    help: 'Such as name.bsky.social. Type your name to find it, and choosing it continues to sign-in. Just made your account? Type the full handle Bluesky gave you.',
-    search: api.searchAccounts, onChoose: () => form.requestSubmit(),
-  }).element, button);
+  accountInput.element, button);
   main.append(form, status,
     el('section', { className: 'explainer account-creation' },
       el('h2', { id: 'account-creation', tabindex: '-1' }, 'Need an account?'),

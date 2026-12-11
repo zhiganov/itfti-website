@@ -296,6 +296,9 @@ export async function editProject(main, context, key) {
   let offerCandidate = null;
   let confirmMove = false;
   let handoverError = '';
+  // A problem with the account typed shows under that field, not above the steps.
+  let accountError = '';
+  let handoverField = null;
   let confirmWithdraw = false;
   let leftBehind = { theories: [], funding: [] };
   let moved = null;
@@ -365,20 +368,34 @@ export async function editProject(main, context, key) {
     if (ownsRoute()) loaded = { ...loaded, ...saved, record };
   }
 
-  function findAccount(value) {
+  async function findAccount(value) {
     collect();
     offerInput = value.trim();
-    return run('Finding the account…', async () => {
+    accountError = '';
+    await run('Finding the account…', async () => {
       const input = offerInput.replace(/^@/, '');
-      if (!input) throw new Error('Enter their Bluesky handle.');
+      if (!input) {
+        setStatus();
+        accountError = 'Enter their handle, or type their name and choose them from the list.';
+        return;
+      }
       let target;
-      try { target = await api.resolveDid(input); } catch { throw new Error(`No account found for ${offerInput}.`); }
-      if (target === did) throw new Error('That’s your own account. Enter the account you want to give this page to.');
+      try { target = await api.resolveDid(input); } catch (error) {
+        setStatus();
+        accountError = `${error.message} Or type their name and choose them from the list.`;
+        return;
+      }
+      if (target === did) {
+        setStatus();
+        accountError = 'That’s your own account. Enter the account you want to give this page to.';
+        return;
+      }
       const holder = await projectPageHolder(api, target);
       if (!ownsRoute()) return;
       offerCandidate = { did: target, name: holder.name, handle: holder.handle, url: holder.url };
       setStatus();
     }, { local: true, redraw: false, focus: '#handover-confirm' });
+    if (accountError && ownsRoute()) handoverField?.showError(accountError);
   }
 
   function makeOffer() {
@@ -924,11 +941,11 @@ export async function editProject(main, context, key) {
       event.preventDefault();
       findAccount(new FormData(lookup).get('handover-account') || '');
     } },
-    accountField({
+    (handoverField = accountField({
       label: 'Their Bluesky account', name: 'handover-account', value: offerInput,
       help: 'Type a name or handle, such as name.bsky.social, and choose from the list.',
       search: api.searchAccounts, onChoose: findAccount,
-    }).element,
+    })).element,
     el('button', { type: 'submit', className: 'button secondary' }, 'Find account'));
     return section(
       el('ol', { className: 'handover-steps' },

@@ -50,8 +50,9 @@ test('the holder offers a page to another account, then withdraws the offer', as
 
   await handover(page).getByLabel('Their Bluesky account', { exact: true }).fill('@maple-desk.example');
   await namedButton(handover(page), 'Find account').click();
-  await expect(page.locator('#handover-error')).toBeFocused();
-  await expect(page.locator('#handover-error')).toHaveText('That’s your own account. Enter the account you want to give this page to.');
+  await expect(handover(page).getByRole('combobox', { name: 'Their Bluesky account', exact: true })).toBeFocused();
+  await expect(page.locator('#handover-account-error')).toHaveText('That’s your own account. Enter the account you want to give this page to.');
+  await expect(handover(page).getByRole('combobox', { name: 'Their Bluesky account', exact: true })).toHaveAttribute('aria-invalid', 'true');
 
   // Choosing a suggestion finds the account straight away.
   const accountInput = handover(page).getByRole('combobox', { name: 'Their Bluesky account', exact: true });

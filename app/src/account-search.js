@@ -60,9 +60,11 @@ export function accountField({
   let pending;
   let active = -1;
   let lastQuery = value.trim();
+  let shownQuery = '';
 
   function stop() {
     clearTimeout(timer);
+    timer = undefined;
     clearTimeout(searching);
     pending?.abort();
     pending = undefined;
@@ -101,7 +103,7 @@ export function accountField({
     input.focus();
   }
 
-  function highlight(index) {
+  function highlight(index, { scroll = true } = {}) {
     list.children[active]?.setAttribute('aria-selected', 'false');
     active = index;
     const option = list.children[active];
@@ -111,7 +113,7 @@ export function accountField({
     }
     option.setAttribute('aria-selected', 'true');
     input.setAttribute('aria-activedescendant', option.id);
-    option.scrollIntoView({ block: 'nearest' });
+    if (scroll) option.scrollIntoView({ block: 'nearest' });
   }
 
   function choose(index) {
@@ -154,6 +156,7 @@ export function accountField({
           return true;
         }).slice(0, limit);
       const wasOpen = !list.hidden;
+      shownQuery = query;
       list.replaceChildren(...actors.map((actor, index) => suggestion(actor, `${listId}-${index}`)));
       list.classList.remove('is-stale');
       active = -1;
@@ -189,7 +192,7 @@ export function accountField({
       return;
     }
     stop();
-    timer = setTimeout(() => run(query), DEBOUNCE_MS);
+    timer = setTimeout(() => { timer = undefined; run(query); }, DEBOUNCE_MS);
   }
 
   input.addEventListener('input', (event) => { if (!event.isComposing) queue(); });
@@ -213,9 +216,23 @@ export function accountField({
       event.preventDefault();
       highlight(event.key === 'ArrowDown' ? (active >= last ? 0 : active + 1) : (active <= 0 ? last : active - 1));
     } else if (event.key === 'Enter') {
+      // The rows on screen may be for an earlier query. Then, and when a full
+      // handle is typed that isn't among them, Enter uses what was typed.
+      const typed = input.value.trim().replace(/^@+/, '').toLowerCase();
+      const full = validHandle(typed) || validDid(typed);
+      const stale = shownQuery !== lastQuery || pending || timer;
+      if (full && (stale || !actors.some(({ handle }) => handle === typed))) {
+        close();
+        return;
+      }
+      event.preventDefault();
+      if (stale) {
+        stop();
+        run(lastQuery);
+        return;
+      }
       // Enter takes the highlighted or only match. With several and none
       // highlighted, it points at the first instead of guessing.
-      event.preventDefault();
       if (active !== -1) choose(active);
       else if (last === 0) choose(0);
       else {
@@ -229,7 +246,7 @@ export function accountField({
   list.addEventListener('mousemove', (event) => {
     const option = event.target.closest('[role="option"]');
     const index = option ? [...list.children].indexOf(option) : -1;
-    if (index !== -1 && index !== active) highlight(index);
+    if (index !== -1 && index !== active) highlight(index, { scroll: false });
   });
   list.addEventListener('click', (event) => {
     const option = event.target.closest('[role="option"]');

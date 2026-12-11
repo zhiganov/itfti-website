@@ -158,6 +158,18 @@ test('contributors are checked as they are added, and the same person is listed 
   await expect(listed.getByRole('listitem').nth(1)).toContainText('No account has that handle.');
   await listed.getByRole('button', { name: 'Remove @nobody.example' }).click();
   await expect(listed.getByRole('listitem')).toHaveCount(1);
+  // A typed DID must belong to an account.
+  await add.fill('did:web:ghost.example');
+  await add.press('Enter');
+  await expect(listed.getByRole('listitem').nth(1)).toContainText('No account was found for that DID.');
+  await listed.getByRole('button', { name: 'Remove Unknown account' }).click();
+  // Enter on a full handle typed over older suggestions adds what was typed.
+  await add.fill('mira');
+  await expect(page.locator('.account-option')).toHaveCount(1);
+  await add.fill('reader.example');
+  await add.press('Enter');
+  await expect(listed).toContainText('@reader.example');
+  await expect(listed.getByRole('listitem')).toHaveCount(2);
   // A partial name is not added as a handle.
   await add.fill('x');
   await add.press('Enter');

@@ -10,8 +10,14 @@ const MAX = 50;
 const lines = (text) => text.split('\n').map((value) => value.trim()).filter(Boolean);
 const identities = new Map();
 
+// Only accounts that were found are remembered; a failed read is tried again next time.
 function identityOf(api, did) {
-  if (!identities.has(did)) identities.set(did, api.readIdentity(did).catch(() => ({ did, handle: '' })));
+  if (!identities.has(did)) {
+    identities.set(did, api.readIdentity(did).catch((error) => {
+      identities.delete(did);
+      throw error;
+    }));
+  }
   return identities.get(did);
 }
 
@@ -35,7 +41,7 @@ export function contributorPicker(value, { api }) {
   }
 
   function nameOf(entry) {
-    return entry.identity ? accountName(entry.identity) : entry.input ? `@${entry.input}` : 'Loading…';
+    return entry.identity ? accountName(entry.identity) : entry.input ? `@${entry.input}` : entry.state === 'error' ? 'Unknown account' : 'Loading…';
   }
 
   function remove(entry) {
@@ -69,7 +75,13 @@ export function contributorPicker(value, { api }) {
     try {
       const did = entry.did || await api.resolveDid(entry.input);
       if (!entries.includes(entry)) return;
-      const identity = entry.identity?.handle && entry.did ? entry.identity : await identityOf(api, did);
+      // A typed DID must belong to an account Bluesky can find.
+      let identity;
+      try { identity = await identityOf(api, did); } catch (error) {
+        if (!entry.did) identity = { did, handle: entry.input };
+        else throw new Error('No account was found for that DID.');
+      }
+      if (!identity.handle && entry.input) identity = { ...identity, handle: entry.input };
       if (!entries.includes(entry)) return;
       if (entries.some((other) => other !== entry && other.did === did)) {
         entries = entries.filter((item) => item !== entry);
@@ -127,7 +139,10 @@ export function contributorPicker(value, { api }) {
   });
   sync(undefined, { silent: true });
   for (const entry of entries) {
-    if (entry.state === 'ok') identityOf(api, entry.did).then((identity) => { entry.identity = identity; if (entries.includes(entry)) draw(); });
+    if (entry.state === 'ok') {
+      identityOf(api, entry.did).catch(() => ({ did: entry.did, handle: '' }))
+        .then((identity) => { entry.identity = identity; if (entries.includes(entry)) draw(); });
+    }
     else check(entry);
   }
   return el('fieldset', { className: 'contributor-picker' },
