@@ -602,8 +602,11 @@ test('policy links and distributed app licence are available without signing in'
   await expect(page.getByText(/The server keeps unbound client registrations and a sign-out timestamp/)).toBeVisible();
   await expect(page.getByText(/Chat-publishing drafts are held in server memory/)).toContainText('lost on restart');
   await expect(page.getByText(/To stop chat publishing for this connection/)).toContainText('profile_revoke_publishing');
-  await expect(page.getByText(/Browser confirmation is the default for agent writes/)).toContainText('First publication and removal require confirmation');
-  await expect(page.getByText(/At sign-in, Allow updates in this connection/)).toContainText('it relies on the client for chat approval');
+  await expect(page.getByText(/Browser confirmation is the default for agent writes/)).toContainText('you confirm the exact action on mcp.itfti.org');
+  await expect(page.getByText(/At sign-in, Allow this app to publish or remove text-only ItFtI records/)).toContainText('it relies on the client for the approval');
+  await expect(page.getByText(/At sign-in, Allow this app to publish or remove text-only ItFtI records/)).toContainText('New theory-of-change diagrams still need your browser');
+  await expect(page.getByText(/Allow updates in this connection/)).toHaveCount(0);
+  await expect(page.getByText(/First publication and removal require confirmation/)).toHaveCount(0);
   await expect(page.getByText(/each publish or unpublish needs confirmation of the exact action/)).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 2, name: 'Analytics and performance', exact: true })).toBeVisible();
   await expect(page.getByText(/hosting logs to report page views and referral sources/)).toContainText('Real User Monitoring');
