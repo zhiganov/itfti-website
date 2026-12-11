@@ -640,7 +640,7 @@ export async function editProject(main, context, key) {
       const writeProject = projectChanged(loaded?.record, project);
       if (!writeProject && !stagedTheory) throw new Error('Make a change or import a theory before publishing.');
       const [contributors, holder] = await Promise.all([
-        project.contributors?.length ? contributorSection(api, project.contributors, project.unclaimed) : null,
+        project.contributors?.length ? contributorSection(api, project.contributors, project.unclaimed, loaded?.uri || '') : null,
         project.unclaimed && projectPageHolder(api, did),
       ]);
       if (!ownsRoute()) return;

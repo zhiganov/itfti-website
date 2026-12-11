@@ -372,7 +372,7 @@ function namedPrompt(named, did) {
   const mailto = (record, href) => `${CONTACT_MAIL}?subject=${encodeURIComponent(`Hide me on ${record.name} on ItFtI`)}&body=${encodeURIComponent(
     `I'm named as a contributor to ${record.name} and don't want to be shown there.\nThe page: ${window.location.origin}${href}\nMy profile: ${profile}`)}`;
   return el('aside', { className: 'project-offer named-prompt', 'aria-label': 'For you only' },
-    el('p', {}, el('strong', {}, 'Only you see this.'), ' You can’t confirm these yet. Don’t want to be shown on one? Ask ItFtI to hide it: we stop showing you on that project’s page and here in this app. The project’s own record isn’t changed.'),
+    el('p', {}, el('strong', {}, 'Only you see this.'), ' You can’t confirm these yet. Don’t want to be shown on one? Ask ItFtI to hide it: we stop showing you on that project’s page and on this list. The project’s own record isn’t changed.'),
     el('ul', { className: 'plain-links' }, named.map(({ did: holder, key, record }) => {
       const href = projectPath(holder, key);
       return el('li', {}, link(mailto(record, href), `Ask to hide me on ${record.name}`));
@@ -396,8 +396,16 @@ async function showContributions(slot, api, did, { hasProfile = true } = {}) {
       own && namedPrompt(named, did)));
   } catch {
     if (slot.isConnected) {
-      slot.append(el('p', { className: 'hint' }, 'Projects that name this person could not be loaded. ',
-        el('button', { type: 'button', className: 'text-button', onClick: () => showContributions(slot, api, did, { hasProfile }) }, 'Try again')));
+      slot.append(el('p', { className: 'hint', role: 'status' }, 'Projects that name this person could not be loaded. ',
+        el('button', { type: 'button', className: 'text-button', onClick: async () => {
+          await showContributions(slot, api, did, { hasProfile });
+          // Keep focus in the section: its heading on success, else the new Try again.
+          const heading = slot.querySelector('h2');
+          if (heading) {
+            heading.setAttribute('tabindex', '-1');
+            heading.focus();
+          } else slot.querySelector('button')?.focus();
+        } }, 'Try again')));
     }
   }
 }

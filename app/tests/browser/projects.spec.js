@@ -235,6 +235,20 @@ export const contributorHidden = (projectUri, did) => hiddenContributors.get(pro
   await expect(page.getByRole('heading', { name: 'Named as a contributor' })).toHaveCount(0);
 });
 
+test('if the index fails, Try again loads the list and keeps focus in the section', async ({ page }) => {
+  await mockProjectRequests(page, { theories: false });
+  let fail = true;
+  await page.route('https://mcp.itfti.org/api/projects?*', (route) => (fail ? route.fulfill({ status: 503, json: {} }) : route.fallback()));
+  await page.goto(`/profile/${encodeURIComponent(contributor)}`);
+  const retry = page.getByRole('button', { name: 'Try again', exact: true });
+  await expect(page.getByRole('status').filter({ hasText: 'Projects that name this person could not be loaded.' })).toBeVisible();
+  fail = false;
+  await retry.focus();
+  await page.keyboard.press('Enter');
+  const heading = page.getByRole('heading', { name: 'Named as a contributor', exact: true });
+  await expect(heading).toBeFocused();
+});
+
 test('an unclaimed page says in full who named the person', async ({ page }) => {
   await mockProjectRequests(page, { theories: false, project: { unclaimed: true } });
   await page.goto(`/profile/${encodeURIComponent(contributor)}`);
