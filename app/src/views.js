@@ -19,7 +19,7 @@ export function identityView(did, identity, warning = '') {
   );
 }
 
-const USER_LINK_REL = 'nofollow noopener noreferrer ugc';
+export const USER_LINK_REL = 'nofollow noopener noreferrer ugc';
 
 // Links typed into free text open in a new tab and carry no endorsement.
 export function linkedText(text) {

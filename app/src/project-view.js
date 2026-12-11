@@ -1,13 +1,13 @@
 import { el, link, notice } from './dom.js';
 import { CONTACT_EMAIL, CONTACT_MAIL } from './config.js';
 import { httpsUrl, profilePath, validDid } from './profile.js';
-import { linkedText, reportView } from './views.js';
+import { linkedText, reportView, USER_LINK_REL } from './views.js';
 import { suppressedDids } from './moderation.js';
 import {
   allowsTheoryView, funderHost, funderPath, fundingForProject, handoverAgrees, InvalidProjectRecord, parseProjectPath, PROJECT, THEORY, projectPageHolder,
   projectPath, recordRef, sortFunding, validateProjectRecord,
 } from './projects.js';
-import { tocToText } from './toc-mermaid.mjs';
+import { tocToItems } from './toc-mermaid.mjs';
 import { theoryDiagram } from './theory-diagram.js';
 import { areaTags } from './area-view.js';
 import { signedInHint } from './signed-in.js';
@@ -22,12 +22,25 @@ function section(title, ...body) {
   return el('section', { className: 'work-section' }, el('h2', {}, title), body);
 }
 
+// Evidence links go to the address the record gives, when it is a plain HTTPS URL.
+function evidenceLink({ title, url }) {
+  try { httpsUrl(url, 'Evidence'); } catch { return title; }
+  return link(url, title, { target: '_blank', rel: USER_LINK_REL });
+}
+
+function theoryClaim({ text, evidence, notes }) {
+  const sources = evidence.flatMap((item, index) => [index ? ', ' : '', evidenceLink(item)]);
+  return el('li', { className: text ? null : 'toc-notes-only' },
+    text && el('p', {}, text, sources.length > 0 && [' Evidence: ', ...sources, '.']),
+    notes.map(({ label, note }) => el('p', { className: 'toc-note' }, el('strong', {}, `${label}: `), linkedText(note))));
+}
+
 function theoryContent(record) {
-  const claims = tocToText(record);
+  const claims = tocToItems(record);
   return [
     record.period && el('p', { className: 'hint' }, record.period),
-    claims ? el('ol', { className: 'toc-claims', 'aria-label': 'Theory of change in words' },
-      claims.split('\n').map(line => el('li', {}, line))) : el('p', {}, 'This theory of change has no links yet.'),
+    claims.length ? el('ol', { className: 'toc-claims', 'aria-label': 'Theory of change in words' },
+      claims.map(theoryClaim)) : el('p', {}, 'This theory of change has no links yet.'),
     record.uncertainty && el('p', {}, el('strong', {}, 'Uncertainty: '), record.uncertainty),
     el('p', { className: 'hint' }, 'Support labels are judgements with reasons, not measurements.'),
     theoryDiagram(record),

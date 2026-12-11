@@ -79,22 +79,46 @@ function sentence(text) {
   return /[.!?…]$/.test(text) ? text : `${text}.`;
 }
 
-export function tocToText(record) {
+// One item per link, in record order, for pages that render links and notes.
+// Each node's note goes with the first link that mentions the node; notes on
+// nodes no link mentions come last, in their own items.
+export function tocToItems(record) {
   const indexes = indexNodes(record);
-  return record.links.map((link) => {
+  const noted = new Set();
+  const noteFor = (id) => {
+    if (noted.has(id)) return [];
+    noted.add(id);
+    const { label, note } = record.nodes[indexes.get(id)];
+    const text = plainText(note ?? '');
+    return text ? [{ label: plainText(label), note: text }] : [];
+  };
+  const items = record.links.map((link) => {
     const from = plainText(record.nodes[indexes.get(link.from)].label);
     const to = plainText(record.nodes[indexes.get(link.to)].label);
     const { label } = describeLink(link);
     const support = label[0].toUpperCase() + label.slice(1);
     const mechanism = plainText(link.mechanism ?? '');
     const assumptions = (link.assumptions ?? []).map(plainText).filter(Boolean).join('; ');
-    const evidence = (link.evidence ?? []).map(({ title }) => plainText(title)).filter(Boolean).join(', ');
-    return [
-      sentence(`${from} → ${to}`),
-      sentence(support),
-      mechanism && sentence(`How: ${mechanism}`),
-      assumptions && sentence(`Assumes: ${assumptions}`),
-      evidence && sentence(`Evidence: ${evidence}`),
-    ].filter(Boolean).join(' ');
+    return {
+      text: [
+        sentence(`${from} → ${to}`),
+        sentence(support),
+        mechanism && sentence(`How: ${mechanism}`),
+        assumptions && sentence(`Assumes: ${assumptions}`),
+      ].filter(Boolean).join(' '),
+      evidence: (link.evidence ?? []).map(({ title, url }) => ({ title: plainText(title), url }))
+        .filter(({ title }) => title),
+      notes: [...noteFor(link.from), ...noteFor(link.to)],
+    };
+  });
+  const orphans = record.nodes.flatMap(({ id }) => noteFor(id));
+  if (orphans.length) items.push({ text: '', evidence: [], notes: orphans });
+  return items;
+}
+
+export function tocToText(record) {
+  return tocToItems(record).filter(({ text }) => text).map(({ text, evidence }) => {
+    const titles = evidence.map(({ title }) => title).join(', ');
+    return titles ? `${text} ${sentence(`Evidence: ${titles}`)}` : text;
   }).join('\n');
 }

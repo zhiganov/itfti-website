@@ -53,6 +53,18 @@ test('a Mermaid load failure keeps the complete text', async ({ page }) => {
   await expect(page.locator('.toc-diagram svg')).toHaveCount(0);
 });
 
+test('evidence titles link to their sources and node notes show under their first link', async ({ page }) => {
+  await mockProjectRequests(page);
+  await page.goto(projectUrl);
+  const first = claims(page).getByRole('listitem').first();
+  await expect(first.getByRole('link', { name: 'Attendance log (January to June)', exact: true }))
+    .toHaveAttribute('href', 'https://example.org/maple-desk/attendance');
+  await expect(first.getByRole('link', { name: 'Workshop notes', exact: true }))
+    .toHaveAttribute('href', 'https://example.org/maple-desk/workshop-notes');
+  await expect(first.locator('.toc-note')).toContainText('Residents can bring council forms to a workshop.');
+  await expect(claims(page).locator('.toc-note')).toHaveCount(1);
+});
+
 test('an invalid project shows an explanation', async ({ page }) => {
   await mockProjectRequests(page, { project: { name: null } });
   await page.goto(projectUrl);
