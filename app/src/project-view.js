@@ -1,4 +1,5 @@
 import { el, link, notice } from './dom.js';
+import { CONTACT_EMAIL, CONTACT_MAIL } from './config.js';
 import { httpsUrl, profilePath, validDid } from './profile.js';
 import { linkedText, reportView } from './views.js';
 import { suppressedDids } from './moderation.js';
@@ -152,8 +153,8 @@ export function unclaimedNotice(project, holder, hasTheory) {
     el('p', {}, el('strong', {}, holder.name), ' made this page. ',
       project.name, " hasn't claimed it",
       el('span', { className: 'project-reading-attribution', hidden: !hasTheory }, " and didn't write the theory of change below"), '.'),
-    el('p', {}, `If you run ${project.name}, you can claim this page or ask for it to be removed: `,
-      link(holder.url, 'Contact the page holder on Bluesky')));
+    el('p', {}, `If you run ${project.name} and want this page claimed, changed or removed, email `,
+      link(CONTACT_MAIL, CONTACT_EMAIL), '.'));
 }
 
 export function projectTheories(theories, projectUri, project) {
