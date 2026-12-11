@@ -152,13 +152,14 @@ test('a page started from an offered one carries movedFrom and readings', () => 
   assert.deepEqual(parse(draft), draft);
 });
 
-test('movedFrom names one project, starts a new page and is never unclaimed', () => {
+test('movedFrom names one project and starts a new page, claimed or not', () => {
   for (const movedFrom of ['https://app.itfti.org/project/x', offeredUri.replace('org.itfti.project', 'org.itfti.theoryOfChange'), 7]) {
     assert.throws(() => parse({ format, project: { ...project, movedFrom } }), /movedFrom|project:/);
   }
   assert.throws(() => parse({ format, project: { ...project, movedFrom: offeredUri }, projectUri: uri('did:web:maple-desk.example') }),
     /movedFrom starts a new page, so leave out projectUri/);
-  assert.throws(() => parse({ format, project: { ...project, movedFrom: offeredUri, unclaimed: true } }), /belongs to the project/);
+  // A page can also move between two accounts that don't run the project.
+  assert.equal(parse({ format, project: { ...project, movedFrom: offeredUri, unclaimed: true } }).project.unclaimed, true);
 });
 
 test('readings are exact versions of theory records', () => {

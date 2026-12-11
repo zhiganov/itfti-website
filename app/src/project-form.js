@@ -73,13 +73,15 @@ export function projectForm(fields, { suggestions, onInput, onSubmit, changeRows
     el('fieldset', {},
       el('legend', { className: 'sr-only' }, 'Project details'),
       field('Project name', 'name', fields.name, { required: true, maxlength: '1200', help: 'Up to 120 characters.' }),
-      // A page started from an offered one is the project's own.
-      handover ? el('p', { className: 'hint project-ownership' }, 'Your page will say your account runs this project.') : el('div', { className: 'project-ownership' },
+      el('div', { className: 'project-ownership' },
         el('label', { className: 'checkbox-label' },
           el('input', { type: 'checkbox', name: 'unclaimed', checked: fields.unclaimed, 'aria-describedby': 'unclaimed-help' }),
           "I don't run this project"),
-        el('p', { id: 'unclaimed-help', className: 'hint' },
-          'The public page will say your account made it and the project hasn’t claimed it.')),
+        el('p', { id: 'unclaimed-help', className: 'hint' }, handover
+          // A page usually moves to the project's own account, but can also
+          // move between two accounts that don't run it.
+          ? 'Leave this unticked if your account runs the project. Tick it if you don’t run it either: the page then stays unclaimed.'
+          : 'The public page will say your account made it and the project hasn’t claimed it.')),
       field('Summary', 'summary', fields.summary, { multiline: true, rows: '4', maxlength: '3000', help: 'Up to 300 characters.' }),
       areasField(fields.areas, suggestions),
       field('Project status', 'status', fields.status, { options, optionLabel: (value) => value || 'No status' }),

@@ -225,7 +225,7 @@ export async function editProject(main, context, key) {
     if (!ownsRoute()) return;
   }
 
-  let fields = fieldsFromProject(offered && !offered.started ? { ...offered.record, unclaimed: false } : loaded?.record);
+  let fields = fieldsFromProject(offered && !offered.started ? offered.record : loaded?.record);
   const suggestions = api.listAreas().catch(() => []);
   let stagedTheory = null;
   let candidate = null;
@@ -281,9 +281,15 @@ export async function editProject(main, context, key) {
   }
 
   // The offered page's theory comes across only as the new owner chooses.
+  // On a page the new holder doesn't run either, the theory stays an assessment.
   function applyTheoryChoice() {
     const theory = offered?.theory?.record;
-    stagedTheory = theory && theoryChoice === 'adopt' ? { ...withoutManaged(theory), view: 'stated' } : null;
+    stagedTheory = theory && theoryChoice === 'adopt' ? { ...withoutManaged(theory), view: fields.unclaimed ? 'inferred' : 'stated' } : null;
+  }
+
+  function defaultTheoryChoice() {
+    if (!offered?.theory) return null;
+    return offered.theory.record.view === 'inferred' && !fields.unclaimed ? 'reading' : 'adopt';
   }
 
   function offeredReadings() {
@@ -794,10 +800,12 @@ export async function editProject(main, context, key) {
         el('legend', {}, `Theory of change: ${theory.record.title}`),
         el('p', { className: 'hint' }, view ? `${holderName} wrote it from outside the project, as their view of how it works. ` : '',
           link(projectPath(offered.did, offered.key, theory.key), 'Read it (opens in a new tab)', NEW_TAB)),
-        theoryOption('adopt', 'Publish it as your project’s theory of change', 'A new version in your account. Your page says the project stands behind it.'),
-        view && theoryOption('reading', `Keep it as ${holderName}’s view`, 'It stays in their account. Your page lists it under Assessments by others once the move is complete.'),
+        fields.unclaimed
+          ? theoryOption('adopt', 'Publish it as your assessment', 'A new version in your account. Your page shows it as your assessment, which the project hasn’t confirmed.')
+          : theoryOption('adopt', 'Publish it as your project’s theory of change', 'A new version in your account. Your page says the project stands behind it.'),
+        view && !fields.unclaimed && theoryOption('reading', `Keep it as ${holderName}’s view`, 'It stays in their account. Your page lists it under Assessments by others once the move is complete.'),
         theoryOption('leave', 'Leave it out', 'You can add a theory of change later.'),
-        !view && el('p', { className: 'hint' }, 'It was the project’s own theory, so you can publish it as yours or leave it out.')),
+        !view && !fields.unclaimed && el('p', { className: 'hint' }, 'It was the project’s own theory, so you can publish it as yours or leave it out.')),
       funding.length > 0 && el('p', {}, funding.length === 1
         ? 'One funding entry is copied as a draft. Once your page is published, it waits under Funding, kept on this device, until you review it.'
         : `${funding.length} funding entries are copied as drafts. Once your page is published, they wait under Funding, kept on this device, until you review each one.`),
@@ -1036,7 +1044,18 @@ export async function editProject(main, context, key) {
       return;
     }
     form = projectForm(fields, {
-      suggestions, onInput: () => setDirty(true), onSubmit: review, changeRows, hasTheory: !!stagedTheory,
+      suggestions, onSubmit: review, changeRows, hasTheory: !!stagedTheory,
+      onInput: (event) => {
+        setDirty(true);
+        // Whether the new holder runs the project changes the theory choices.
+        if (offered && !loaded && event.target.name === 'unclaimed') {
+          collect();
+          if (theoryChoice !== 'leave') theoryChoice = defaultTheoryChoice();
+          applyTheoryChoice();
+          draw();
+          main.querySelector('[name="unclaimed"]')?.focus();
+        }
+      },
       handover: !!(offered && !loaded),
     });
     main.append(el('div', { className: 'editor-layout project-editor-layout' },
@@ -1080,7 +1099,7 @@ export async function editProject(main, context, key) {
   }
 
   if (offered && !offered.started) {
-    theoryChoice = offered.theory ? (offered.theory.record.view === 'inferred' ? 'reading' : 'adopt') : null;
+    theoryChoice = defaultTheoryChoice();
     applyTheoryChoice();
     stagedFunding = [...offered.funding];
     importOpen = false;

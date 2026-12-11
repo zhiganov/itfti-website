@@ -108,8 +108,9 @@ test('the offered account starts its own page, adopting the theory and bringing 
   await expect(panel).toContainText('One funding entry is copied as a draft.');
   await expect(panel.getByRole('link', { name: 'Read it (opens in a new tab)' })).toHaveAttribute('href', `/project/${encodeURIComponent(owner)}/${projectKey}/toc/${recentKey}`);
   await expect(page.getByLabel('Project name', { exact: true })).toHaveValue(mapleDesk.project.name);
-  await expect(page.getByRole('checkbox', { name: "I don't run this project" })).toHaveCount(0);
-  await expect(page.getByText('Your page will say your account runs this project.')).toBeVisible();
+  // The old page was the project's own, so the new one is too, unless ticked.
+  await expect(page.getByRole('checkbox', { name: "I don't run this project" })).not.toBeChecked();
+  await expect(page.getByText('Leave this unticked if your account runs the project.', { exact: false })).toBeVisible();
   await expect(panel.getByRole('radio', { name: /Publish it as your project’s theory of change/ })).toBeChecked();
   // A stated theory can't become someone else's outside reading.
   await expect(panel.getByRole('radio', { name: /Keep it as/ })).toHaveCount(0);
@@ -135,13 +136,16 @@ test('the offered account starts its own page, adopting the theory and bringing 
   await expect(page.locator('section.funding-editor')).toContainText('Riverside Trust');
 });
 
-test('an outside reading can stay a reading by the holder', async ({ page, mockAccount }) => {
+test('an outside reading can stay a reading by the holder when the project takes over', async ({ page, mockAccount }) => {
   const account = await mockAccount({ existing: true, withTheories: true, signedInAs: reader });
   // An unclaimed page whose current theory is the holder's outside reading.
   offerTo(account, reader, { unclaimed: true });
   await page.goto(startUrl);
   const panel = page.locator('#offered');
   await expect(panel).toContainText(`${holderName} wrote it from outside the project, as their view of how it works.`);
+  // The project's own account runs it, so it unticks the box.
+  await page.getByRole('checkbox', { name: "I don't run this project" }).uncheck();
+  await expect(page.getByRole('checkbox', { name: "I don't run this project" })).toBeFocused();
   await expect(panel.getByRole('radio', { name: `Keep it as ${holderName}’s view` })).toBeChecked();
   await namedButton(page, 'Review before publishing').click();
   await approveAndPublish(page, 'Publish project');
@@ -151,6 +155,23 @@ test('an outside reading can stay a reading by the holder', async ({ page, mockA
   expect(account.writes[0].body.record.readings).toEqual([...mapleDesk.project.readings, {
     uri: `at://${owner}/${theoryCollection}/${inferredTheoryKey}`, cid: account.getRecord(theoryCollection, inferredTheoryKey).cid,
   }]);
+});
+
+test('a page can move between two accounts that don’t run the project, and stays unclaimed', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, withTheories: true, signedInAs: reader });
+  offerTo(account, reader, { unclaimed: true });
+  await page.goto(startUrl);
+  const panel = page.locator('#offered');
+  await expect(page.getByRole('checkbox', { name: "I don't run this project" })).toBeChecked();
+  await expect(panel.getByRole('radio', { name: /Publish it as your assessment/ })).toBeChecked();
+  await expect(panel.getByRole('radio', { name: /Keep it as/ })).toHaveCount(0);
+  await namedButton(page, 'Review before publishing').click();
+  await expect(page.getByRole('heading', { name: /^Assessment by / })).toBeVisible();
+  await approveAndPublish(page, 'Publish project');
+  await expect(page.locator('.origin-note')).toBeVisible();
+  const [projectWrite, theoryWrite] = account.writes;
+  expect(projectWrite.body.record).toMatchObject({ unclaimed: true, movedFrom: oldUri });
+  expect(theoryWrite.body.record).toMatchObject({ view: 'inferred', title: 'Inferred Maple theory' });
 });
 
 test('leaving the theory out writes only the project, with the old page’s readings', async ({ page, mockAccount }) => {
