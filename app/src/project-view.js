@@ -35,12 +35,19 @@ function supportLine(record) {
   return `${linkCount(record.links.length)}. ${counts.map(({ label, count }) => `${label[0].toUpperCase()}${label.slice(1)}: ${count}`).join(' · ')}.`;
 }
 
+// A source links only to a plain HTTPS address; anything else stays as its title.
+function sourceLink({ title, url }) {
+  if (!url) return title;
+  try { return link(httpsUrl(url), title); } catch { return title; }
+}
+
 function linkDetails(entry) {
   return [
     entry.mechanism && el('p', {}, el('span', { className: 'toc-detail-label' }, 'How: '), entry.mechanism),
     entry.assumptions.length > 0 && el('p', {}, el('span', { className: 'toc-detail-label' }, 'Assumes: '), entry.assumptions.join('; ')),
     entry.evidence.length > 0 && el('p', {}, el('span', { className: 'toc-detail-label' }, 'Evidence: '),
-      entry.evidence.map(({ title, url }, index) => [index > 0 && ', ', url ? link(httpsUrl(url), title) : title])),
+      entry.evidence.map((source, index) => [index > 0 && ', ', sourceLink(source)])),
+    ...entry.notes.map(({ label, note }) => el('p', {}, el('span', { className: 'toc-detail-label' }, `${label}: `), note)),
   ];
 }
 
@@ -82,7 +89,7 @@ function theoryContent(record, { holder = null, projectName = '', unclaimed = fa
       el('h3', {}, 'How this assessment was made'),
       el('p', {}, `${holder.name} wrote it from outside the project.`),
       record.method ? el('p', {}, record.method) : el('p', { className: 'hint' }, 'It doesn’t say how it was made.'),
-      sources.length > 0 && el('p', {}, 'Sources it cites: ', sources.map(({ title, url }, index) => [index > 0 && ', ', url ? link(httpsUrl(url), title) : title]), '.')),
+      sources.length > 0 && el('p', {}, 'Sources it cites: ', sources.map((source, index) => [index > 0 && ', ', sourceLink(source)]), '.')),
     unclaimed && el('section', { className: 'toc-next', 'aria-labelledby': 'toc-next-title' },
       el('h3', { id: 'toc-next-title' }, `Run ${projectName || 'this project'}?`),
       el('p', {}, 'Email ', link(mailto, CONTACT_EMAIL), ' to have this page handed to your account. You can then publish this assessment as your own, correct it, or add evidence for links not checked yet.'),
