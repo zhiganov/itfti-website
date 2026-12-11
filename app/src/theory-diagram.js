@@ -1,5 +1,5 @@
 import { el } from './dom.js';
-import { tocToMermaid } from './toc-mermaid.mjs';
+import { shortNodeLabel, tocToMermaid } from './toc-mermaid.mjs';
 
 let renderer;
 let nextId = 0;
@@ -33,17 +33,50 @@ function loadMermaid() {
         primaryBorderColor: INK, lineColor: INK, edgeLabelBackground: PAPER, clusterBkg: PAPER, clusterBorder: INK,
         fontFamily: '"Libre Franklin", system-ui, sans-serif',
       },
+      // Short labels fit on one or two lines.
+      flowchart: { wrappingWidth: 170 },
     });
     return mermaid;
   });
   return renderer;
 }
 
+const kindNames = { activity: 'Activity', output: 'Output', outcome: 'Outcome', impact: 'Impact', condition: 'Condition' };
+// Dotted links: words on the line say which, except for not assessed.
+function dottedLegend(record) {
+  const dotted = new Set(record.links.map(({ support }) => support).filter((support) => support !== 'supported' && support !== 'partly-supported'));
+  if (!dotted.size) return '';
+  const known = ['insufficient', 'conflicting'].filter((support) => dotted.has(support)).map((support) => support[0].toUpperCase() + support.slice(1));
+  const unassessed = [...dotted].some((support) => support !== 'insufficient' && support !== 'conflicting');
+  if (!known.length) return 'Not assessed';
+  return unassessed ? `${known.join(' or ')} (labelled), or not assessed (no label)` : known.join(' or ');
+}
+
+const swatch = (className) => el('span', { className: `toc-swatch ${className}`, 'aria-hidden': 'true' });
+
+// Only what this diagram uses, in reading order.
+function legend(record) {
+  const kinds = new Set(record.nodes.map(({ kind }) => (kindNames[kind] ? kind : 'activity')));
+  const supports = new Set(record.links.map(({ support }) => support));
+  const rows = [
+    (kinds.has('activity') || kinds.has('output')) && ['box-thin', [kinds.has('activity') && 'Activity', kinds.has('output') && 'output'].filter(Boolean).join(' or ')],
+    kinds.has('outcome') && ['box-outcome', 'Outcome'],
+    kinds.has('impact') && ['box-impact', 'Impact: where it ends'],
+    kinds.has('condition') && ['box-condition', 'Condition it depends on'],
+    supports.has('supported') && ['line-thick', 'Supported'],
+    supports.has('partly-supported') && ['line-plain', 'Partly supported'],
+    dottedLegend(record) && ['line-dotted', dottedLegend(record)],
+  ].filter(Boolean);
+  return el('ul', { className: 'toc-legend', 'aria-label': 'Diagram key' },
+    rows.map(([className, text]) => el('li', {}, swatch(className), text)));
+}
+
 export function theoryDiagram(record) {
   const scroller = el('div', { className: 'toc-diagram', role: 'region', 'aria-label': 'Theory of change diagram', tabindex: '0', hidden: true });
   const status = el('p', { className: 'hint', role: 'status' });
-  const caption = el('figcaption', { className: 'hint', hidden: true }, 'Scroll sideways to see the whole diagram.');
-  const figure = el('figure', { className: 'toc-figure' }, scroller, caption, status);
+  const caption = el('figcaption', { className: 'hint', hidden: true }, 'It opens at the impact. Scroll sideways to see where it starts.');
+  const detail = el('p', { className: 'toc-node-detail', 'aria-live': 'polite', hidden: true });
+  const figure = el('figure', { className: 'toc-figure' }, legend(record), scroller, caption, detail, status);
   let direction;
   const updateCaption = () => {
     caption.hidden = scroller.hidden || scroller.scrollWidth <= scroller.clientWidth;
@@ -67,12 +100,36 @@ export function theoryDiagram(record) {
       diagram.removeAttribute('style');
       diagram.setAttribute('width', Math.ceil(width));
       const description = diagram.querySelector('desc');
-      if (description) description.textContent = 'A theory of change. The list above the diagram gives every link in words.';
+      if (description) description.textContent = 'A theory of change. The list after the diagram gives every link in words.';
+      // Full labels on demand: a tooltip, and the label and note below on tap.
+      for (const node of diagram.querySelectorAll('g.node')) {
+        const index = Number(/flowchart-n(\d+)-/.exec(node.id)?.[1]);
+        const source = record.nodes[index];
+        if (!source) continue;
+        const full = [source.label, source.note].filter(Boolean).join(' ');
+        if (full !== shortNodeLabel(source)) {
+          const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+          title.textContent = full;
+          node.prepend(title);
+        }
+        node.addEventListener('click', () => {
+          detail.replaceChildren(el('strong', {}, `${kindNames[source.kind] || 'Activity'}: `), source.label, source.note ? ` ${source.note}` : '');
+          detail.hidden = false;
+        });
+      }
       scroller.replaceChildren(diagram);
       scroller.dataset.direction = nextDirection;
       scroller.hidden = false;
       status.textContent = '';
       updateCaption();
+      // Open at the end point, so the change it hopes for is in view.
+      const impact = diagram.querySelector('g.node.impact');
+      if (impact && scroller.scrollWidth > scroller.clientWidth) {
+        const box = impact.getBoundingClientRect();
+        const frame = scroller.getBoundingClientRect();
+        const centre = box.left - frame.left + scroller.scrollLeft + box.width / 2;
+        scroller.scrollLeft = nextDirection === 'LR' ? scroller.scrollWidth : centre - scroller.clientWidth / 2;
+      }
     } catch {
       if (!figure.isConnected || direction !== nextDirection) return;
       scroller.hidden = true;

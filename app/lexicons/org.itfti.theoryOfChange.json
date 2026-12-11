@@ -81,6 +81,12 @@
           "maxGraphemes": 120,
           "maxLength": 1200
         },
+        "shortLabel": {
+          "type": "string",
+          "maxGraphemes": 40,
+          "maxLength": 400,
+          "description": "A few words for the diagram. The full label is shown on demand. Without it, the diagram uses the label's first clause."
+        },
         "note": {
           "type": "string",
           "maxGraphemes": 300,
