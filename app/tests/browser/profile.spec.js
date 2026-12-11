@@ -596,7 +596,8 @@ test('policy links and distributed app licence are available without signing in'
   await expect(projectDisclosure).toBeVisible();
   expect(await projectDisclosure.evaluate(paragraph => paragraph.previousElementSibling?.previousElementSibling?.textContent))
     .toBe('If you connect an agent');
-  await expect(page.getByText(/The app requests access to your ItFtI profile, project, theory-of-change and funding records/)).toBeVisible();
+  await expect(page.getByText(/The app and the MCP request access to your ItFtI profile, project, theory-of-change and funding records/)).toBeVisible();
+  await expect(page.getByText(/The MCP requests access to your profile, project and theory-of-change records/)).toHaveCount(0);
   await expect(page.getByText(/These stores are encrypted at rest; the running service can use them/)).toBeVisible();
   await expect(page.getByText(/even if their authors never connect an agent/)).toBeVisible();
   await expect(page.getByText(/The server keeps unbound client registrations and a sign-out timestamp/)).toBeVisible();
