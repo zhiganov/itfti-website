@@ -23,7 +23,7 @@ for (const [width, direction] of [[390, 'TD'], [1280, 'LR']]) {
     try {
       await page.goto(`/project/maple-desk.example/${projectKey}`, { waitUntil: 'domcontentloaded' });
       await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
-      await expect(page.getByText('Named by the project', { exact: true })).toBeVisible();
+      await expect(page.getByText('Named by the project.', { exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: '@mira.example' })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Project website', exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: 'How to support this project' })).toBeVisible();
@@ -236,22 +236,29 @@ test('a project page lists its funding, newest first, with other applications ap
   ] });
   await page.goto(projectUrl);
   const funding = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Funding', exact: true }) });
-  await expect(funding.getByText('Stated by the project', { exact: true })).toBeVisible();
+  await expect(funding.getByText('Stated by the project.', { exact: true })).toBeVisible();
+  await expect(funding.getByRole('heading', { name: 'Awarded', exact: true })).toBeVisible();
   const awarded = funding.locator('.funding-list').first().locator('li');
   await expect(awarded).toHaveCount(2);
   await expect(awarded.first()).toContainText('Riverside Trust · Open Tools Fund · 2025 · grant · £12,000');
-  await expect(awarded.first().getByRole('link', { name: 'Riverside Trust' })).toHaveAttribute('href', 'https://riverside-trust.example');
-  await expect(awarded.first().getByRole('link', { name: 'Evidence' })).toHaveAttribute('href', 'https://riverside-trust.example/grants/maple-desk');
+  await expect(awarded.first().getByRole('link', { name: 'Riverside Trust', exact: true })).toHaveAttribute('href', 'https://riverside-trust.example');
+  await expect(awarded.first().getByRole('link', { name: 'Evidence for Riverside Trust, 2025', exact: true })).toHaveAttribute('href', 'https://riverside-trust.example/grants/maple-desk');
   await expect(awarded.nth(1)).toContainText('Small Grants · 2024');
   await expect(funding.getByRole('heading', { name: 'Other applications', exact: true })).toBeVisible();
   await expect(funding.locator('.funding-list').nth(1)).toContainText('Hillside Fund · 2025Not funded');
   await expect(page.getByText('Other Project Funder')).toHaveCount(0);
 });
 
-test('an unclaimed page says who stated its funding, and no funding shows no section', async ({ page }) => {
-  await mockProjectRequests(page, { project: { unclaimed: true }, funding: [fundingEntry('3mwcj3b6uak4a')] });
+test('an unclaimed page shows only funding with evidence, says who states it, and no funding shows no section', async ({ page }) => {
+  await mockProjectRequests(page, { project: { unclaimed: true }, funding: [
+    fundingEntry('3mwcj3b6uak4a', { programme: 'Without evidence' }),
+    fundingEntry('3mwcj3b6uak4b', { programme: 'With evidence', evidence: 'https://riverside-trust.example/grants/maple-desk' }),
+  ] });
   await page.goto(projectUrl);
-  await expect(page.getByText('Stated by the account that made this page', { exact: true })).toBeVisible();
+  const funding = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Funding', exact: true }) });
+  await expect(funding).toContainText('Fictional account says Maple Desk received or applied for this funding. Maple Desk hasn’t confirmed it.');
+  await expect(funding).toContainText('With evidence');
+  await expect(funding).not.toContainText('Without evidence');
   await mockProjectRequests(page);
   await page.goto(projectUrl);
   await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();

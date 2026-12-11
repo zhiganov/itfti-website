@@ -86,7 +86,18 @@ function checkTheoryForProject(theory, project) {
 }
 
 export async function editProject(main, context, key) {
-  const { api, signedIn, ownsRoute, loginAgain, reload, replaceEditorKey, setDirty, setWorking, signOut } = context;
+  const { api, signedIn, ownsRoute, loginAgain, reload, replaceEditorKey, setWorking, signOut } = context;
+  // The project form and the funding form each track their own unsaved work.
+  let projectDirty = false;
+  let fundingDirty = false;
+  const setDirty = (value) => {
+    projectDirty = value;
+    context.setDirty(projectDirty || fundingDirty);
+  };
+  const setFundingDirty = (value) => {
+    fundingDirty = value;
+    context.setDirty(projectDirty || fundingDirty);
+  };
   const did = signedIn.sub;
   let loaded = null;
   if (key) {
@@ -126,7 +137,10 @@ export async function editProject(main, context, key) {
   function fundingPanel() {
     if (!loaded) return null;
     if (!fundingEditor) {
-      fundingEditor = createFundingEditor({ api, signedIn, project: () => loaded, ownsRoute, loginAgain, setDirty });
+      fundingEditor = createFundingEditor({
+        api, signedIn, project: () => loaded, ownsRoute, loginAgain, setDirty: setFundingDirty,
+        publicUrl: () => projectPath(did, key),
+      });
       if (stagedFunding.length) fundingEditor.stage(stagedFunding);
       stagedFunding = [];
     }

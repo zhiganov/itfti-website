@@ -10,7 +10,7 @@ import { tocToText } from './toc-mermaid.mjs';
 import { theoryDiagram } from './theory-diagram.js';
 import { areaTags } from './area-view.js';
 
-const dates = new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeZone: 'UTC' });
+const dates = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
 
 function recordDate(createdAt) {
   return el('time', { datetime: createdAt }, dates.format(new Date(createdAt)));
@@ -63,6 +63,9 @@ const amountText = ({ value, currency }) => {
   }
 };
 
+// "Riverside Trust, 2025": names an entry for screen readers and headings.
+export const fundingLabel = (record) => [record.funder.name, record.year].filter(Boolean).join(', ');
+
 export function fundingItem({ record }) {
   const details = [record.programme, record.year, record.kind?.replaceAll('-', ' '), record.amount && amountText(record.amount)]
     .filter((part) => part !== undefined && part !== '');
@@ -70,26 +73,31 @@ export function fundingItem({ record }) {
   return el('li', {}, el('strong', {}, funder),
     details.length > 0 && el('span', { className: 'hint' }, ` · ${details.join(' · ')}`),
     record.outcome !== 'awarded' && el('p', { className: 'hint' }, outcomeLabels[record.outcome] || record.outcome),
-    record.evidence && el('p', {}, link(record.evidence, 'Evidence')));
+    record.evidence && el('p', {}, link(record.evidence, ['Evidence', el('span', { className: 'sr-only' }, ` for ${fundingLabel(record)}`)])));
 }
 
-export function fundingSection(entries, unclaimed) {
-  const sorted = sortFunding(entries);
+// On an unclaimed page the holder's statements show only with public evidence,
+// and the page says in so many words who makes them.
+export function fundingSection(entries, { unclaimed = false, holder = '', projectName = '' } = {}) {
+  const sorted = sortFunding(unclaimed ? entries.filter(({ record }) => record.evidence) : entries);
   const awarded = sorted.filter(({ record }) => record.outcome === 'awarded');
   const other = sorted.filter(({ record }) => record.outcome !== 'awarded');
   if (!sorted.length) return null;
   return section('Funding',
-    el('p', { className: 'hint' }, unclaimed ? 'Stated by the account that made this page' : 'Stated by the project'),
-    awarded.length > 0 && el('ul', { className: 'plain-links funding-list' }, awarded.map(fundingItem)),
-    other.length > 0 && [el('h3', { className: 'funding-other' }, 'Other applications'),
+    unclaimed
+      ? el('p', {}, `${holder || 'The account that made this page'} says ${projectName || 'this project'} received or applied for this funding. ${projectName || 'The project'} hasn’t confirmed it. Each entry links to its evidence.`)
+      : el('p', { className: 'hint' }, 'Stated by the project.'),
+    awarded.length > 0 && [el('h3', { className: 'funding-group' }, 'Awarded'),
+      el('ul', { className: 'plain-links funding-list' }, awarded.map(fundingItem))],
+    other.length > 0 && [el('h3', { className: 'funding-group' }, 'Other applications'),
       el('ul', { className: 'plain-links funding-list' }, other.map(fundingItem))]);
 }
 
-async function showFunding(slot, api, did, projectUri, project) {
+async function showFunding(slot, api, did, projectUri, project, holder) {
   try {
     const entries = fundingForProject(await api.listFunding(did), projectUri);
-    const view = fundingSection(entries, project.unclaimed === true);
-    if (slot.isConnected && view) slot.replaceChildren(view);
+    const view = fundingSection(entries, { unclaimed: project.unclaimed === true, holder: holder?.name, projectName: project.name });
+    if (slot.isConnected) slot.replaceChildren(...(view ? [view] : []));
   } catch {
     if (slot.isConnected) slot.replaceChildren(el('p', { className: 'hint' }, 'Funding could not be loaded.'));
   }
@@ -118,7 +126,7 @@ export async function contributorSection(api, contributors, unclaimed) {
     return el('li', {}, validDid(did) ? link(profilePath(did), await accountLabel(api, did)) : did);
   }));
   return names.some(Boolean) ? section('Contributors',
-    el('p', { className: 'hint' }, unclaimed ? 'Named by the account that made this page' : 'Named by the project'),
+    el('p', { className: 'hint' }, unclaimed ? 'Named by the account that made this page.' : 'Named by the project.'),
     el('ul', { className: 'plain-links' }, names)) : null;
 }
 
@@ -220,7 +228,10 @@ export function projectListItem(href, record, ...extra) {
 
 export async function showProfileProjects(main, api, did) {
   const slot = el('div');
-  main.append(slot);
+  // Provenance closes the page, as on project pages.
+  const source = main.querySelector(':scope > .record-source');
+  if (source) source.before(slot);
+  else main.append(slot);
   try {
     const projects = (await api.listProjects(did)).filter(({ record }) => !record.movedTo);
     if (slot.isConnected && projects.length) slot.append(section('Projects',
@@ -278,7 +289,7 @@ export async function publicProject(main, api, path) {
       return;
     }
     const contributors = el('div');
-    const funding = el('div');
+    const funding = el('div', {}, el('p', { className: 'hint' }, 'Reading funding…'));
     const theory = el('div', {}, notice('Reading the theory of change…'));
     const readings = el('div');
     const disclosure = holder && unclaimedNotice(project, holder, false);
@@ -294,7 +305,7 @@ export async function publicProject(main, api, path) {
         if (record && disclosure?.isConnected) disclosure.querySelector('.project-reading-attribution').hidden = false;
       }),
       project.contributors?.length && showContributors(contributors, api, project),
-      showFunding(funding, api, did, projectUri, project),
+      showFunding(funding, api, did, projectUri, project, holder),
       !project.unclaimed && project.readings?.length && showReadings(readings, api, project.readings, projectUri),
     ]);
   } catch (error) {

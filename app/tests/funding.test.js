@@ -46,7 +46,7 @@ test('a project shows only its own account\'s funding for it, newest first', () 
 
 test('the funding form builds a record and keeps fields it does not show', () => {
   const record = makeFundingRecord(values({ year: '2025', amount: '12,000', currency: 'gbp', kind: 'grant', programme: ' Open Tools Fund ' }),
-    projectUri, null, '2026-02-01T00:00:00.000Z');
+    projectUri, null, { now: '2026-02-01T00:00:00.000Z' });
   assert.deepEqual(record, {
     $type: FUNDING, project: projectUri,
     funder: { name: 'Riverside Trust', website: 'https://riverside-trust.example' },
@@ -54,12 +54,16 @@ test('the funding form builds a record and keeps fields it does not show', () =>
     programme: 'Open Tools Fund', year: 2025, kind: 'grant', amount: { value: 12000, currency: 'GBP' },
   });
   const previous = { ...grant, funder: { ...grant.funder, funderFile: 'https://riverside-trust.example/itf-manifest.json' } };
-  const edited = makeFundingRecord(values({ outcome: 'pending' }), projectUri, previous, '2026-03-01T00:00:00.000Z');
+  const edited = makeFundingRecord(values({ outcome: 'pending' }), projectUri, previous, { now: '2026-03-01T00:00:00.000Z' });
   assert.equal(edited.funder.funderFile, previous.funder.funderFile);
   assert.equal(edited.createdAt, grant.createdAt);
   assert.equal(edited.updatedAt, '2026-03-01T00:00:00.000Z');
   assert.throws(() => makeFundingRecord(values({ amount: '500' }), projectUri), /amount and its currency together/);
-  assert.throws(() => makeFundingRecord(values({ year: 'last year' }), projectUri), /year must be a whole number/);
+  assert.throws(() => makeFundingRecord(values({ year: 'last year' }), projectUri), (error) => error.field === 'year' && /whole number/.test(error.message));
+  assert.throws(() => makeFundingRecord(values({ outcome: '' }), projectUri), (error) => error.field === 'outcome');
+  assert.throws(() => makeFundingRecord(values(), projectUri, null, { unclaimed: true }), (error) => error.field === 'evidence');
+  assert.equal(makeFundingRecord(values({ evidence: 'https://riverside-trust.example/grants' }), projectUri, null, { unclaimed: true }).evidence,
+    'https://riverside-trust.example/grants');
 });
 
 test('drafts can carry funding entries, without a project address or dates', () => {
