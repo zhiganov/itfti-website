@@ -28,9 +28,11 @@ function supportLine(record) {
   const counts = supportCounts(record);
   if (!counts.length) return 'No links yet.';
   if (counts.length === 1) {
-    return counts[0].label === 'not checked yet' ? `${linkCount(counts[0].count)}, none checked against evidence yet.` : `${linkCount(counts[0].count)}, all ${counts[0].label}.`;
+    const { label, count } = counts[0];
+    if (label === 'not checked yet') return `${linkCount(count)}, none checked against evidence yet.`;
+    return label === 'supported' || label === 'partly supported' ? `${linkCount(count)}, all ${label}.` : `${linkCount(count)}, each marked “${label}”.`;
   }
-  return `${linkCount(record.links.length)}: ${counts.map(({ label, count }) => `${count} ${label}`).join(' · ')}.`;
+  return `${linkCount(record.links.length)}. ${counts.map(({ label, count }) => `${label[0].toUpperCase()}${label.slice(1)}: ${count}`).join(' · ')}.`;
 }
 
 function linkDetails(entry) {
@@ -45,7 +47,7 @@ function linkDetails(entry) {
 // One short line per link, in the diagram's words. Its full wording, how,
 // assumptions and evidence unfold inside it.
 function linkItem(entry, sameSupport) {
-  const line = [`${entry.fromShort} → ${entry.toShort}`, !sameSupport && ` · ${entry.support}`, entry.condition && ' · condition'];
+  const line = [`${entry.fromShort} → ${entry.toShort}`, !sameSupport && ` · ${entry.support}`, entry.condition && ' · Condition'];
   const full = (entry.from !== entry.fromShort || entry.to !== entry.toShort) && el('p', {}, `${entry.from} → ${entry.to}.`);
   const details = linkDetails(entry).filter(Boolean);
   if (!full && !details.length) return el('li', {}, el('p', { className: 'toc-claim' }, line));
@@ -70,7 +72,8 @@ function theoryContent(record, { holder = null, projectName = '', unclaimed = fa
     el('p', { className: 'hint' }, record.createdAt && ['Published ', recordDate(record.createdAt)], record.createdAt && record.period && ' · ', record.period),
     record.uncertainty && el('p', { className: 'toc-uncertainty' }, el('strong', {}, 'Main uncertainty: '), record.uncertainty),
     el('p', { className: 'toc-support' }, supportLine(record),
-      el('span', { className: 'hint' }, 'Support labels are the author’s judgement, with reasons. They are not measurements.')),
+      supportCounts(record).some(({ label }) => label !== 'not checked yet')
+        && el('span', { className: 'hint' }, 'Support labels are the author’s judgement, with reasons. They are not measurements.')),
     links.length > 0 && theoryDiagram(record),
     links.length > 0 && el('details', { className: 'toc-words' },
       el('summary', {}, `Every link in words (${links.length})`),

@@ -208,17 +208,21 @@ main > .record, .record-source > * { max-width: 850px; }
 .toc-swatch.line-dotted { border-top-style: dotted; border-top-width: 2px; }
 .toc-guide { margin-bottom: 12px; max-width: 60ch; font-size: .9375rem; }
 .toc-guide p + p { margin-top: 6px; }
-.toc-guide .text-button { margin-left: 4px; }
+.toc-guide .text-button { margin-left: 4px; min-height: 0; padding-block: 0; }
 .toc-node-detail { margin-top: 10px; max-width: 60ch; }
+.toc-diagram g.node :is(rect, polygon, path) { filter: none !important; }
 .toc-diagram g.node:focus { outline: none; }
-.toc-diagram g.node:focus-visible :is(rect, polygon, path) { stroke-width: 4px !important; }
+.toc-diagram g.node:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
 .toc-diagram g.node.toc-node-selected :is(rect, polygon, path) { stroke-width: 4px !important; }
 .toc-diagram g.node { cursor: pointer; }
 .toc-words { margin-top: 20px; }
 .toc-words > summary { cursor: pointer; font-weight: 600; }
 .toc-claims { padding-inline-start: 1.5em; margin-block: 16px; max-width: 60ch; }
-.toc-claims li + li { margin-top: 14px; }
-.toc-link > summary { cursor: pointer; }
+.toc-claims li + li { margin-top: 2px; }
+.toc-link { margin-block: 0; }
+.toc-words .toc-link > summary { cursor: pointer; text-decoration: none; min-height: 0; padding-block: 8px; margin-bottom: 0; }
+.toc-words .toc-link[open] > summary { margin-bottom: 6px; }
+.toc-claims li > .toc-claim { padding-block: 8px; padding-inline-start: 1.1em; }
 .toc-link > p { margin-top: 6px; font-size: .9375rem; }
 .toc-detail-label { font-weight: 600; }
 .toc-about, .toc-next { margin-top: 24px; padding-top: 16px; border-top: 2px solid var(--ink); max-width: 60ch; }

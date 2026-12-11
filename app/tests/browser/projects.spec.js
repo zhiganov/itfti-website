@@ -31,7 +31,7 @@ for (const [width, direction] of [[390, 'TD'], [1280, 'LR']]) {
       await expect(claims(page)).toBeHidden();
       await stated.getByText('Every link in words (7)', { exact: true }).click();
       await expect(claims(page).getByRole('listitem')).toHaveCount(7);
-      await expect(stated.getByText('7 links: 1 supported · 1 partly supported · 1 not enough evidence · 1 evidence conflicts · 3 not checked yet.')).toBeVisible();
+      await expect(stated.getByText('7 links. Supported: 1 · Partly supported: 1 · Not enough evidence: 1 · Evidence conflicts: 1 · Not checked yet: 3.')).toBeVisible();
       // Each link is one short line; its full wording and details unfold inside it.
       const first = claims(page).getByRole('listitem').first();
       await expect(first.locator('summary')).toHaveText('Weekly drop-in workshops → Residents get help with council forms · Supported');
@@ -326,15 +326,18 @@ test('an assessment says who wrote it, how it was made, and what the project can
     `mailto:hello@citizeninfra.org?subject=${encodeURIComponent('Maple Desk on ItFtI')}&body=${encodeURIComponent(`I run Maple Desk. About this page: http://127.0.0.1:4175${projectUrl}`)}`);
   const key = page.getByRole('list', { name: 'Diagram key' });
   await expect(key).toContainText('Impact: where it ends');
-  await expect(key).toContainText('Not enough evidence or evidence conflicts (said on the line), or not checked yet');
+  await expect(key).toContainText('Not checked yet, unless the line says otherwise');
   await expect(section.getByText(/^Where it ends: Residents get the support they are entitled to/)).toBeVisible();
 
   // Boxes open their full text by keyboard as well as by tap.
   const box = section.locator('.toc-diagram g.node[role="button"]').first();
   await box.focus();
   await page.keyboard.press('Enter');
-  await expect(section.locator('.toc-node-detail')).toBeVisible();
   await expect(section.locator('.toc-node-detail')).toContainText('Activity:');
+  // "Show the end" brings the impact into view and names it in full.
+  await section.getByRole('button', { name: 'Show the end' }).click();
+  await expect(section.locator('.toc-diagram g.node.impact')).toBeFocused();
+  await expect(section.locator('.toc-node-detail')).toContainText('Impact: Residents get the support they are entitled to');
 });
 
 test('without a method, an assessment says it doesn’t say how it was made', async ({ page }) => {

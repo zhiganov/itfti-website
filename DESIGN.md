@@ -229,7 +229,7 @@ The app shares the site's ink, paper, slab heads and square controls. Its own st
 A theory of change reads like a short report. On an unclaimed page it is headed "Assessment by [holder]". In order:
 1. The title (h3), then on an assessment a bold line: "Written by [holder]. [Project] hasn't confirmed it."
 2. A hint line: "Published [date] · [period]".
-3. "Main uncertainty:" in bold, then the count by support in words ("14 links, none checked against evidence yet.") with a hint saying support labels are the author's judgement.
+3. "Main uncertainty:" in bold, then the count by support in words ("14 links, none checked against evidence yet."), with a hint saying support labels are the author's judgement when any link is labelled.
 4. The diagram: a key of only the kinds and lines it uses, one line on how to read it, "Where it ends:" naming the impact with a "Show the end" text button when the diagram scrolls. It opens at the start.
 5. "Every link in words (N)" folded: one short line per link in the diagram's words; each unfolds to its full wording, how, assumptions and evidence. It is the diagram's text alternative and opens by itself if the diagram can't be drawn.
 6. On an assessment, "How this assessment was made" (who, the record's method, the sources it cites) and on an unclaimed page "Run [project]?" with the contact email, each after a 2px rule.

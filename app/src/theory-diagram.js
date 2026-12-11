@@ -32,6 +32,8 @@ function loadMermaid() {
         primaryTextColor: INK, secondaryTextColor: INK, tertiaryTextColor: INK, textColor: INK, nodeTextColor: INK,
         primaryBorderColor: INK, lineColor: INK, edgeLabelBackground: PAPER, clusterBkg: PAPER, clusterBorder: INK,
         fontFamily: '"Libre Franklin", system-ui, sans-serif',
+        // Surfaces never lift (DESIGN.md): no shadows on boxes.
+        dropShadow: 'none',
       },
       // Short labels fit on one or two lines.
       flowchart: { wrappingWidth: 170 },
@@ -50,8 +52,7 @@ function dottedLegend(record) {
     .filter(([support]) => dotted.has(support)).map(([, words]) => words);
   const unchecked = [...dotted].some((support) => support !== 'insufficient' && support !== 'conflicting');
   if (!known.length) return 'Not checked yet';
-  const said = `${known.join(' or ')} (said on the line)`;
-  return `${said[0].toUpperCase()}${said.slice(1)}${unchecked ? ', or not checked yet' : ''}`;
+  return unchecked ? 'Not checked yet, unless the line says otherwise' : 'The words on the line say which';
 }
 
 const swatch = (className) => el('span', { className: `toc-swatch ${className}`, 'aria-hidden': 'true' });
@@ -83,15 +84,15 @@ export function theoryDiagram(record) {
   const showEnd = el('button', { type: 'button', className: 'text-button', hidden: true, onClick: () => {
     const impact = scroller.querySelector('g.node.impact');
     if (!impact) return;
-    const box = impact.getBoundingClientRect();
-    const frame = scroller.getBoundingClientRect();
-    scroller.scrollLeft += box.left - frame.left - (scroller.clientWidth - box.width) / 2;
+    impact.scrollIntoView({ block: 'center', inline: 'center' });
     impact.focus({ preventScroll: true });
+    const source = record.nodes[Number(/flowchart-n(\d+)-/.exec(impact.id)?.[1])];
+    if (source) select(impact, source, { scroll: false });
   } }, 'Show the end');
   const guide = el('div', { className: 'toc-guide' },
     el('p', {}, 'Read it from what the project does to the change it hopes for. Tap or tab to a box to read it in full.', scrollHint),
     impacts.length > 0 && el('p', {}, el('strong', {}, 'Where it ends: '), impacts.map(shortNodeLabel).join('; '), '. ', showEnd));
-  const detail = el('p', { className: 'toc-node-detail', 'aria-live': 'polite', hidden: true });
+  const detail = el('p', { className: 'toc-node-detail', 'aria-live': 'polite' });
   const figure = el('figure', { className: 'toc-figure' }, legend(record), guide, scroller, detail, status);
   let direction;
   const updateCaption = () => {
@@ -100,12 +101,11 @@ export function theoryDiagram(record) {
     showEnd.hidden = !overflows;
   };
 
-  function select(node, source) {
+  function select(node, source, { scroll = true } = {}) {
     for (const other of scroller.querySelectorAll('g.node.toc-node-selected')) other.classList.remove('toc-node-selected');
     node.classList.add('toc-node-selected');
     detail.replaceChildren(el('strong', {}, `${kindNames[source.kind] || 'Activity'}: `), source.label, source.note ? ` ${source.note}` : '');
-    detail.hidden = false;
-    detail.scrollIntoView?.({ block: 'nearest' });
+    if (scroll) detail.scrollIntoView?.({ block: 'nearest' });
   }
 
   async function draw(nextDirection) {
@@ -156,7 +156,10 @@ export function theoryDiagram(record) {
       if (nextDirection === 'TD' && scroller.scrollWidth > scroller.clientWidth) {
         // Top to bottom, the start is the top row: centre its first box.
         const frame = scroller.getBoundingClientRect();
-        const boxes = [...diagram.querySelectorAll('g.node')].map((node) => node.getBoundingClientRect());
+        // Start from what the project does, not from a condition it depends on.
+        const boxes = [...diagram.querySelectorAll('g.node')]
+          .filter((node) => record.nodes[Number(/flowchart-n(\d+)-/.exec(node.id)?.[1])]?.kind !== 'condition')
+          .map((node) => node.getBoundingClientRect());
         const top = boxes.reduce((first, box) => (box.top < first.top - 1 || (Math.abs(box.top - first.top) <= 1 && box.left < first.left) ? box : first), boxes[0]);
         if (top) scroller.scrollLeft = top.left - frame.left + top.width / 2 - scroller.clientWidth / 2;
       }
