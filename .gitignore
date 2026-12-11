@@ -17,3 +17,6 @@ dist/
 
 # local harness wiring (Claude Code project hook)
 .claude/
+
+# Process notes are private; they live in itfti-brain/docs/process-notes/
+docs/process-notes.md
