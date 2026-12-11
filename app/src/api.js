@@ -232,11 +232,21 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
     return { record: validateRecord(data.value), cid: data.cid, source };
   }
 
+  // Suggestions for finding an account by name or handle. The caller still
+  // resolves and verifies the chosen handle.
+  async function searchAccounts(query, signal) {
+    const url = `${APPVIEW}/xrpc/app.bsky.actor.searchActorsTypeahead?${new URLSearchParams({ q: query, limit: '8' })}`;
+    const response = await fetcher(url, { cache: 'no-store', credentials: 'omit', signal });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !Array.isArray(data?.actors)) throw new Error('Account suggestions are unavailable.');
+    return data.actors;
+  }
+
   async function readIdentity(did) {
     const { response, data } = await read(`${APPVIEW}/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`);
     if (!response.ok || data.did !== did) throw new Error('Bluesky details are unavailable. The impact record can still be read.');
     return {
-      did, handle: typeof data.handle === 'string' ? data.handle : did,
+      did, handle: typeof data.handle === 'string' ? data.handle : '',
       displayName: typeof data.displayName === 'string' ? data.displayName : '',
       description: typeof data.description === 'string' ? data.description : '',
       avatar: typeof data.avatar === 'string' && data.avatar.startsWith('https:') ? httpsUrl(data.avatar, 'Avatar') : null,
@@ -394,7 +404,7 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
   }
 
   return {
-    resolveDid, readRecord, readIdentity, publish, unpublish,
+    resolveDid, readRecord, readIdentity, searchAccounts, publish, unpublish,
     listAreas, profilesByArea, projectsByArea, projectsWhere, fundingByFunder,
     readProject: (did, key) => readProjectRecord(did, PROJECT, key),
     readTheory: (did, key) => readProjectRecord(did, THEORY, key),

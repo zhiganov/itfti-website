@@ -48,13 +48,17 @@ test('the holder offers a page to another account, then withdraws the offer', as
   await page.goto(editorProjectUrl);
   await expect(handover(page).getByRole('heading', { name: 'Hand this page over' })).toBeVisible();
 
-  await handover(page).getByLabel('Their Bluesky handle', { exact: true }).fill('@maple-desk.example');
+  await handover(page).getByLabel('Their Bluesky account', { exact: true }).fill('@maple-desk.example');
   await namedButton(handover(page), 'Find account').click();
   await expect(page.locator('#handover-error')).toBeFocused();
   await expect(page.locator('#handover-error')).toHaveText('That’s your own account. Enter the account you want to give this page to.');
 
-  await handover(page).getByLabel('Their Bluesky handle', { exact: true }).fill('reader.example');
-  await namedButton(handover(page), 'Find account').click();
+  // Choosing a suggestion finds the account straight away.
+  const accountInput = handover(page).getByRole('combobox', { name: 'Their Bluesky account', exact: true });
+  await accountInput.fill('read');
+  await expect(handover(page).getByRole('option')).toHaveText(['@reader.example']);
+  await accountInput.press('ArrowDown');
+  await accountInput.press('Enter');
   await expect(page.locator('#handover-confirm')).toHaveText('Offer this page to @reader.example?');
   await expect(page.locator('#handover-confirm')).toBeFocused();
   await expect(handover(page).getByRole('link', { name: 'Check their Bluesky profile (opens in a new tab)' })).toHaveAttribute('href', 'https://bsky.app/profile/reader.example');
@@ -75,7 +79,7 @@ test('the holder offers a page to another account, then withdraws the offer', as
 
   await namedButton(handover(page), 'Withdraw the offer').click();
   await expect(page.getByText('Offer withdrawn.', { exact: true })).toBeVisible();
-  await expect(handover(page).getByLabel('Their Bluesky handle', { exact: true })).toBeVisible();
+  await expect(handover(page).getByLabel('Their Bluesky account', { exact: true })).toBeVisible();
   expect(account.writes).toHaveLength(2);
   expect(account.writes[1].body.record).not.toHaveProperty('offeredTo');
   // The withdrawal swaps against the record the offer wrote, not the original.

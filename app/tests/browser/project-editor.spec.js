@@ -103,9 +103,11 @@ test('a project created from the list publishes only after review and resolves a
   await expect(page).toHaveURL(newEditorUrl);
   await projectName(page).fill('Fictional Repair Desk');
   await summary(page).fill('Neighbours learn to repair common household items.');
-  const contributors = page.getByLabel('Contributors', { exact: true });
+  const contributors = page.getByRole('combobox', { name: 'Add a contributor', exact: true });
   await expect(contributors).toHaveAccessibleDescription(/Only name people who agreed to be listed\./);
   await contributors.fill('@mira.example');
+  await contributors.press('Enter');
+  await expect(page.getByRole('list', { name: 'Contributors' })).toContainText('@mira.example');
   await review(page);
   await expect(page.getByRole('link', { name: '@mira.example', exact: true })).toBeVisible();
   expect(account.writes).toEqual([]);
@@ -122,6 +124,14 @@ test('a project created from the list publishes only after review and resolves a
   expect(Date.parse(account.getRecord(projectCollection, key).value.createdAt)).not.toBeNaN();
   await publicLink(page).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Fictional Repair Desk' })).toBeVisible();
+  // Editing again lists the contributor by handle, never by DID.
+  await page.goto(`/projects/edit/${key}`);
+  const listed = page.getByRole('list', { name: 'Contributors' });
+  await expect(listed.getByRole('listitem')).toHaveCount(1);
+  await expect(listed).toContainText('@mira.example');
+  await expect(listed).not.toContainText('did:');
+  await listed.getByRole('button', { name: 'Remove @mira.example' }).click();
+  await expect(listed.getByRole('listitem')).toHaveCount(0);
 });
 
 test('an edit uses the loaded CID; a conflict requires a fresh read before saving', async ({ page, mockAccount }) => {

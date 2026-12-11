@@ -115,6 +115,13 @@ export async function mockProjectEditorRequests(page, {
         const resolved = identities.get(query.get('handle'));
         return resolved ? reply({ did: resolved }) : reply({ error: 'HandleNotFound' }, 400);
       }
+      if (action === 'searchActorsTypeahead') {
+        // Matches by handle, plus one account whose handle no longer verifies.
+        const q = (query.get('q') || '').toLowerCase();
+        const actors = [...identities].filter(([handle]) => handle.includes(q))
+          .map(([handle, actor]) => ({ did: actor, handle, displayName: actor === owner ? 'Fictional Neighbours Network' : '' }));
+        return reply({ actors: [...actors, { did: 'did:plc:unverified', handle: 'handle.invalid', displayName: 'Unverified' }] });
+      }
       if (action === 'getProfile') {
         const actor = query.get('actor');
         const handle = [...identities].find(([, identity]) => actor === identity)?.[0];

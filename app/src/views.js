@@ -2,6 +2,7 @@ import { el, link } from './dom.js';
 import { linkSegments } from './linkify.js';
 import { httpsUrl, provenanceLabel, stateLabel, flaggedState } from './profile.js';
 import { areaTags } from './area-view.js';
+import { accountName, handleOf } from './account-names.js';
 
 export function identityView(did, identity, warning = '') {
   return el('section', { className: 'identity', 'aria-label': 'Bluesky identity' },
@@ -11,8 +12,8 @@ export function identityView(did, identity, warning = '') {
       onError: (event) => { event.currentTarget.hidden = true; },
     }),
     el('div', {},
-      el('h2', { className: 'person-name' }, identity?.displayName || identity?.handle || 'ATProto account'),
-      link(`https://bsky.app/profile/${encodeURIComponent(did)}`, identity?.handle ? `@${identity.handle}` : 'View on Bluesky'),
+      el('h2', { className: 'person-name' }, accountName(identity)),
+      link(`https://bsky.app/profile/${encodeURIComponent(did)}`, handleOf(identity) || 'View on Bluesky'),
       identity?.description && el('p', { className: 'bio' }, linkedText(identity.description)),
       warning && el('p', { className: 'hint' }, warning),
     ),

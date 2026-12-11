@@ -11,6 +11,7 @@ import { supportCounts, tocLinks } from './toc-mermaid.mjs';
 import { theoryDiagram } from './theory-diagram.js';
 import { areaTags } from './area-view.js';
 import { signedInHint } from './signed-in.js';
+import { handleOf, NO_HANDLE } from './account-names.js';
 
 const dates = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
 
@@ -112,7 +113,7 @@ export function projectDetails(record) {
 }
 
 function accountLabel(api, did) {
-  return api.readIdentity(did).then(identity => identity.handle === did ? did : `@${identity.handle}`, () => did);
+  return api.readIdentity(did).then(identity => handleOf(identity) || NO_HANDLE, () => NO_HANDLE);
 }
 
 function lastUpdate(project) {
@@ -199,7 +200,8 @@ export function projectSource(project, projectUri, source, onRefresh, publisher 
 export async function contributorSection(api, contributors, unclaimed) {
   const names = await Promise.all([...new Set(contributors)].map(async did => {
     if (suppressedDids.has(did)) return null;
-    return el('li', {}, validDid(did) ? link(profilePath(did), await accountLabel(api, did)) : did);
+    // A contributor is named by handle. A value that isn't a DID is left out.
+    return validDid(did) ? el('li', {}, link(profilePath(did), await accountLabel(api, did))) : null;
   }));
   return names.some(Boolean) ? section('Contributors',
     el('p', { className: 'hint' }, unclaimed ? 'Named by the account that made this page.' : 'Named by the project.'),
@@ -280,7 +282,7 @@ async function readingView(api, reference, projectUris) {
   const [reading, name] = await Promise.allSettled([
     api.readTheory(did, ref.key), accountLabel(api, did),
   ]);
-  const author = name.value || did;
+  const author = name.value || NO_HANDLE;
   const label = `Assessment by ${author}`;
   if (reading.status === 'rejected') {
     return reading.reason instanceof InvalidProjectRecord ? null : el('p', {}, `${label} (unavailable)`);

@@ -10,6 +10,8 @@ import { makeRecord, profilePath, recordUri, validDid, graphemes, recordsEqual }
 import { applyProfileDraft, DRAFT_MAX_BYTES, parseProfileDraft } from './draft.js';
 import { el, link, field, notice, supportLinkField } from './dom.js';
 import { identityView, recordView } from './views.js';
+import { accountField } from './account-search.js';
+import { handleOf } from './account-names.js';
 import { suppressedDids } from './moderation.js';
 import { publicProject, showProfileProjects } from './project-view.js';
 import { editProject, listEditableProjects, PROJECTS_PATH, projectEditorPath } from './project-editor.js';
@@ -113,10 +115,12 @@ function home(main, version) {
       el('p', {}, 'ItFtI presents the author’s account of their work. It does not certify impact.'),
     ),
   ));
-  const input = field('Bluesky handle or DID', 'lookup', '', {
-    required: true, placeholder: 'name.bsky.social', autocomplete: 'off', spellcheck: 'false',
-    autocapitalize: 'none', maxlength: '2048',
-  });
+  // Choosing a suggestion opens that profile straight away.
+  const input = accountField({
+    label: 'Name or Bluesky handle', name: 'lookup', required: true,
+    help: 'Type a name or Bluesky handle, then choose from the list.',
+    search: api.searchAccounts, onChoose: () => form.requestSubmit(),
+  }).element;
   const result = el('div', { 'aria-live': 'polite' });
   const button = el('button', { type: 'submit', className: 'button secondary' }, 'Open profile');
   const form = el('form', { className: 'lookup', onSubmit: async (event) => {
@@ -166,7 +170,7 @@ async function publicProfile(main, did, version) {
     return;
   }
   const identity = identityResult.status === 'fulfilled' ? identityResult.value : null;
-  document.title = `${identity?.displayName || identity?.handle || 'ATProto account'} — impact profile`;
+  document.title = `${identity?.displayName?.trim() || handleOf(identity) || 'Impact profile'} — impact profile`;
   main.append(el('h1', { className: 'profile-heading' }, 'Impact profile'),
     identityView(did, identity, identity ? '' : 'Bluesky details could not be loaded.'),
     recordView(record),
@@ -206,10 +210,10 @@ function loginView(main, message = '', { returnTo, account = '' } = {}) {
       button.disabled = false;
     }
   } },
-  field('Bluesky handle or ATProto DID', 'account', account, {
-    placeholder: 'name.bsky.social', required: true, autocomplete: 'username', spellcheck: 'false',
-    autocapitalize: 'none', maxlength: '2048',
-  }), button);
+  accountField({
+    label: 'Your Bluesky handle', name: 'account', value: account, required: true, autocomplete: 'username',
+    help: 'Such as name.bsky.social. Type your name to find it.', search: api.searchAccounts,
+  }).element, button);
   main.append(form, status,
     el('section', { className: 'explainer account-creation' },
       el('h2', { id: 'account-creation', tabindex: '-1' }, 'Need an account?'),
@@ -391,7 +395,6 @@ async function editor(main, version) {
     const aside = el('aside', { className: 'editor-context' },
       identityView(signedIn.sub, identity, identity ? '' : 'Bluesky details are temporarily unavailable.'),
       el('p', { className: 'hint' }, 'Name, photo and bio come from Bluesky. Edit them there.'),
-      el('p', { className: 'account-did' }, signedIn.sub),
       el('section', { className: 'explainer' },
         el('h2', {}, 'You control the record'),
         el('p', {}, 'Your impact profile lives in your own ATProto account. Anyone can read it once you publish.'),

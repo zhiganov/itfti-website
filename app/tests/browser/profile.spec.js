@@ -28,6 +28,10 @@ async function fixture(page, { published = true, signedIn = true, failSave = fal
       description: description || 'Fictional person used only for interface tests.',
     };
     else if (url.includes('resolveHandle')) data = { did: DID };
+    else if (url.includes('searchActorsTypeahead')) data = { actors: [
+      { did: DID, handle: 'fictional.example.org', displayName: 'Alex Example', avatar: 'https://cdn.example.org/alex.jpg' },
+      { did: 'did:plc:unverified', handle: 'handle.invalid', displayName: 'Unverified' },
+    ] };
     else if (url === 'https://mcp.itfti.org/api/areas') data = { areas: [] };
     else if (url.includes('listRecords')) data = { records: [] };
     else if (url.includes('getRecord')) {
@@ -472,7 +476,7 @@ test('account creation offers an official provider handoff and preserves the ret
       await page.screenshot({ path: `${directory}/account-creation-${name}.png`, fullPage: true });
     }
   }
-  const handle = page.getByLabel('Bluesky handle or ATProto DID');
+  const handle = page.getByLabel('Your Bluesky handle', { exact: true });
   await handle.fill('new-builder.example.org');
   const signup = page.getByRole('link', { name: 'Create an account on Bluesky', exact: true });
   await expect(signup).toHaveAttribute('href', 'https://bsky.app/');
@@ -656,6 +660,45 @@ test('history cancellation preserves the draft, and cancel-unpublish keeps inter
   expect(state.writes()).toBe(0);
 });
 
+test('the homepage suggests accounts by name and opens the chosen one', async ({ page }) => {
+  await fixture(page);
+  await page.goto('/');
+  const lookup = page.getByRole('combobox', { name: 'Name or Bluesky handle', exact: true });
+  await lookup.fill('Alex');
+  const options = page.getByRole('listbox', { name: 'Matching Bluesky accounts' }).getByRole('option');
+  // An account whose handle no longer verifies is never offered.
+  await expect(options).toHaveCount(1);
+  await expect(options.first()).toHaveText('Alex Example@fictional.example.org');
+  await expect(lookup).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('.account-search-status')).toHaveText('1 account found. Use the arrow keys to choose.');
+  await lookup.press('ArrowDown');
+  await expect(options.first()).toHaveAttribute('aria-selected', 'true');
+  await expect(lookup).toHaveAttribute('aria-activedescendant', await options.first().getAttribute('id'));
+  await lookup.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`${path.replace(/[.%]/g, '\\$&')}$`));
+  await expect(page.getByRole('heading', { name: 'Alex Example' })).toBeVisible();
+  // Only the record's own address, under About this record, carries the DID.
+  const shown = await page.locator('main').evaluate((main) => {
+    const copy = main.cloneNode(true);
+    copy.querySelectorAll('.record-uri').forEach((node) => node.remove());
+    return copy.textContent;
+  });
+  expect(shown).not.toContain('did:');
+});
+
+test('Escape closes the suggestions and a typed handle still works', async ({ page }) => {
+  await fixture(page);
+  await page.goto('/');
+  const lookup = page.getByRole('combobox', { name: 'Name or Bluesky handle', exact: true });
+  await lookup.fill('fictional.example.org');
+  await expect(page.getByRole('option')).toHaveCount(1);
+  await lookup.press('Escape');
+  await expect(page.getByRole('option')).toHaveCount(0);
+  await expect(lookup).toHaveAttribute('aria-expanded', 'false');
+  await lookup.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`${path.replace(/[.%]/g, '\\$&')}$`));
+});
+
 test('a stale account lookup cannot replace a newer page', async ({ page }) => {
   await fixture(page);
   let completeLookup;
@@ -665,7 +708,7 @@ test('a stale account lookup cannot replace a newer page', async ({ page }) => {
     await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ did: DID }) });
   });
   await page.goto('/');
-  await page.getByLabel('Bluesky handle or DID').fill('fictional.example.org');
+  await page.getByLabel('Name or Bluesky handle', { exact: true }).fill('fictional.example.org');
   // Retain the initiating button even after its page is detached. Its finally
   // handler re-enables it only after resolution and the route decision finish.
   const initiatingButton = await page.getByRole('button', { name: 'Open profile', exact: true }).elementHandle();
