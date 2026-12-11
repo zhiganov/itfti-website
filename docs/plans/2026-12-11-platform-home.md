@@ -1,0 +1,32 @@
+# Make itfti-website the platform's home
+
+**Status:** proposed, 2026-12-11. Decided by Artem: the lexicons and platform designs belong to the platform (app + server), not to the ItF skill.
+
+## Why
+
+The record lexicons and the platform's design docs grew up in `impact-to-funding` (the skill). Three repos now keep lexicon copies, and they have drifted: on 2026-12-11 itfti-server's `org.itfti.project.json` differed from the app's and the skill's.
+
+## What moves
+
+| From `impact-to-funding` | To `itfti-website` |
+|---|---|
+| `tools/itfti-records/lexicons/` (12 files, incl. draft-only `group`, `supports`, `contribution`, `need`, `decision`, `concern`, `work`) | `app/lexicons/` becomes the source; draft-only lexicons go to `app/lexicons/draft/` |
+| 8 docs: `project-pages-design`, `funder-pages-design`, `project-handover-design`, `projects-and-guilds-records`, `itf-records-sketch`, `guilds-itfti-atproto`, `guild-workflow-assessment`, `guild-curation-assessment` | `docs/design/` |
+| 2 fictional examples: `examples/guilds-itfti-atproto.md`, `examples/guild-curation.md` | `docs/design/examples/` |
+| Issues #177, #102 | transferred (same owner) |
+
+**Stays in the skill:** the project draft guide, the draft checker (`draft.mjs`), `toc-mermaid.mjs`, their tests, and `individual-project-contributions` and `platform-handoff` (ItF guidance, not platform design).
+
+## Order
+
+1. **Reconcile the drift** first: diff the server's `org.itfti.project.json` against the app's, and settle which is right.
+2. **Copy into itfti-website** (lexicons, docs, examples), fix relative links inside them, one PR.
+3. **Drift checks:** a script in the skill and one in itfti-server that compare their copies with itfti-website's `app/lexicons/` (by commit-pinned URL or a vendored copy plus hash), run in CI.
+4. **Leave stubs in `impact-to-funding`:** each moved doc becomes a one-line pointer for a release, so old links and release notes still resolve. Update ItF's docs index.
+5. **Update inbound links** elsewhere: about 30 files across the skill, the app, the server, itfti-brain and harmonica-brain.
+6. **Transfer #177 and #102.**
+7. Note the move in ItF's next release notes.
+
+## Open
+
+- Whether to publish the lexicons on the network under itfti.org (`com.atproto.lexicon.schema`). The app's AGENTS.md says it isn't a launch prerequisite; this move doesn't decide it.
