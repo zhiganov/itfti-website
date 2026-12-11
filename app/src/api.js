@@ -191,13 +191,14 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
     if (!validRkey(rkey)) throw new InvalidProjectRecord();
     const pds = await pdsFor(did);
     const query = new URLSearchParams({ repo: did, collection, rkey });
-    const { response, data } = await read(pdsRequestUrl(pds, 'getRecord', query));
+    const source = pdsRequestUrl(pds, 'getRecord', query);
+    const { response, data } = await read(source);
     if ([400, 404].includes(response.status) && data?.error === 'RecordNotFound') return null;
     if (!response.ok) throw new Error('The account server could not load this record.');
     if (data?.uri !== `at://${did}/${collection}/${rkey}` || typeof data.cid !== 'string' || !data.cid) {
       throw new InvalidProjectRecord();
     }
-    return { record: data.value, cid: data.cid };
+    return { record: data.value, cid: data.cid, source };
   }
 
   async function listProjectRecords(did, collection) {

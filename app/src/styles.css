@@ -146,6 +146,7 @@ main > .record, .record-source { max-width: 850px; }
 .project-page { overflow-wrap: anywhere; }
 .project-disclosure { max-width: 68ch; margin-block: 20px 28px; padding-bottom: 16px; border-bottom: 2px solid var(--ink); overflow-wrap: anywhere; }
 .project-disclosure p + p { margin-top: 10px; }
+.project-byline { margin-block: 4px 24px; }
 .project-ownership { margin-bottom: 24px; }
 .project-ownership .checkbox-label { margin-block: 0 8px; }
 .project-editor-layout .editor-context h2 { margin-bottom: 12px; }
