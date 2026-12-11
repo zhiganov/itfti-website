@@ -65,7 +65,7 @@ export function areasField(value, suggestions) {
 }
 
 // One paged list on an area page, read from the public index.
-function indexedList(main, { title, fetchPage, entries, rowsFor, loading, empty, unavailable, more: moreText }) {
+export function indexedList(main, { title, fetchPage, entries, rowsFor, loading, empty, unavailable, more: moreText }) {
   const list = el('ul', { className: 'plain-links area-results project-list' });
   const status = el('div', { 'aria-live': 'polite' });
   const cursors = new Set();

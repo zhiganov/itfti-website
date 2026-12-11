@@ -3,7 +3,7 @@ import { httpsUrl, profilePath, validDid } from './profile.js';
 import { linkedText, reportView } from './views.js';
 import { suppressedDids } from './moderation.js';
 import {
-  allowsTheoryView, fundingForProject, InvalidProjectRecord, parseProjectPath, PROJECT, THEORY, projectPageHolder,
+  allowsTheoryView, funderHost, funderPath, fundingForProject, InvalidProjectRecord, parseProjectPath, PROJECT, THEORY, projectPageHolder,
   projectPath, recordRef, sortFunding, validateProjectRecord,
 } from './projects.js';
 import { tocToText } from './toc-mermaid.mjs';
@@ -69,7 +69,8 @@ export const fundingLabel = (record) => [record.funder.name, record.year].filter
 export function fundingItem({ record }) {
   const details = [record.programme, record.year, record.kind?.replaceAll('-', ' '), record.amount && amountText(record.amount)]
     .filter((part) => part !== undefined && part !== '');
-  const funder = /^https:/.test(record.funder.website) ? link(record.funder.website, record.funder.name) : record.funder.name;
+  const host = funderHost(record.funder.website);
+  const funder = host ? link(funderPath(host), record.funder.name) : record.funder.name;
   return el('li', {}, el('strong', {}, funder),
     details.length > 0 && el('span', { className: 'hint' }, ` · ${details.join(' · ')}`),
     record.outcome !== 'awarded' && el('p', { className: 'hint' }, outcomeLabels[record.outcome] || record.outcome),

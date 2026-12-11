@@ -16,6 +16,8 @@ import { editProject, listEditableProjects, PROJECTS_PATH, projectEditorPath } f
 import { validRkey } from './projects.js';
 import { collectReports, reportEditor } from './report-fields.js';
 import { AREA_PREFIX, areasField, publicArea } from './area-view.js';
+import { publicFunder } from './funder-view.js';
+import { FUNDER_PREFIX } from './projects.js';
 
 // Whether the person's last input was a key press, for focus moved by the app.
 // Kept in this tab's session storage, because links with a # load a fresh page.
@@ -608,6 +610,7 @@ function render() {
   else if (projectRoute) void projectEditor(main, path, projectRoute, version);
   else if (path.startsWith('/project/')) void publicProject(main, api, path);
   else if (path === '/area' || path.startsWith(AREA_PREFIX)) publicArea(main, api, path);
+  else if (path === '/funder' || path.startsWith(FUNDER_PREFIX)) publicFunder(main, api, path);
   else if (path.startsWith('/profile/')) {
     let did = '';
     try { did = decodeURIComponent(path.slice('/profile/'.length)); } catch { /* Show the invalid-address state. */ }
