@@ -134,6 +134,37 @@ test('a project created from the list publishes only after review and resolves a
   await expect(listed.getByRole('listitem')).toHaveCount(0);
 });
 
+test('contributors are checked as they are added, and the same person is listed once', async ({ page, mockAccount }) => {
+  await mockAccount({ existing: true });
+  await page.goto(editorProjectUrl);
+  const add = page.getByRole('combobox', { name: 'Add a contributor', exact: true });
+  const listed = page.getByRole('list', { name: 'Contributors' });
+  // One match: Enter takes it, even before it is highlighted.
+  await add.fill('mira');
+  await expect(page.locator('.account-option')).toHaveCount(1);
+  await add.press('Enter');
+  await expect(listed.getByRole('listitem')).toHaveCount(1);
+  await expect(listed).toContainText('@mira.example');
+  await expect(page.locator('input[name="contributors"]')).toHaveValue(contributor);
+  // The same person again, by DID, is not listed twice.
+  await add.fill(contributor);
+  await add.press('Enter');
+  await expect(page.getByText('That account is already listed.')).toBeVisible();
+  await expect(listed.getByRole('listitem')).toHaveCount(1);
+  // A handle with no account shows its problem on its own row.
+  await add.fill('nobody.example');
+  await expect(page.locator('#contributor-search-search-status')).toHaveText('No matching accounts. You can still type a full handle.');
+  await add.press('Enter');
+  await expect(listed.getByRole('listitem').nth(1)).toContainText('No account has that handle.');
+  await listed.getByRole('button', { name: 'Remove @nobody.example' }).click();
+  await expect(listed.getByRole('listitem')).toHaveCount(1);
+  // A partial name is not added as a handle.
+  await add.fill('x');
+  await add.press('Enter');
+  await expect(page.locator('#contributor-search-error')).toHaveText(/x isn’t a full handle/);
+  await expect(add).toHaveAttribute('aria-invalid', 'true');
+});
+
 test('an edit uses the loaded CID; a conflict requires a fresh read before saving', async ({ page, mockAccount }) => {
   const account = await mockAccount({ existing: true });
   const previous = account.getRecord(projectCollection, projectKey);

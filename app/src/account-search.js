@@ -3,21 +3,33 @@ import { validDid } from './profile.js';
 
 // Find a Bluesky account by name or handle: an ARIA combobox over the public
 // Bluesky typeahead (app.bsky.actor.searchActorsTypeahead). It suggests; it
-// never decides. Choosing fills the field with the handle, and the caller
-// resolves and verifies it as for a typed handle. A typed DID is accepted but
-// never suggested or shown back.
+// never decides. Choosing hands the caller the handle, and the caller resolves
+// and verifies it as for a typed handle. A typed DID is accepted but never
+// suggested or shown back.
 const HANDLE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 const DEBOUNCE_MS = 200;
+const SEARCHING_MS = 400;
 let fieldCount = 0;
 
 export const validHandle = (value) => typeof value === 'string' && value !== 'handle.invalid' && value.length <= 253 && HANDLE.test(value);
 
+// The first letter of the name, or of the handle, stands in for a missing photo.
+export function accountInitial(actor) {
+  const source = (typeof actor?.displayName === 'string' && actor.displayName.trim()) || actor?.handle || '';
+  return [...source][0]?.toUpperCase() || '?';
+}
+
+export function accountAvatar(actor, size = 32) {
+  const avatar = typeof actor?.avatar === 'string' && actor.avatar.startsWith('https://') ? actor.avatar : '';
+  return avatar
+    ? el('img', { className: 'account-avatar', src: avatar, alt: '', width: size, height: size, loading: 'lazy', referrerpolicy: 'no-referrer' })
+    : el('span', { className: 'account-avatar account-avatar-initial', 'aria-hidden': 'true' }, accountInitial(actor));
+}
+
 function suggestion(actor, id) {
   const name = typeof actor.displayName === 'string' ? actor.displayName.trim() : '';
-  const avatar = typeof actor.avatar === 'string' && actor.avatar.startsWith('https://') ? actor.avatar : '';
   return el('li', { id, role: 'option', 'aria-selected': 'false', className: 'account-option', 'data-handle': actor.handle },
-    avatar ? el('img', { src: avatar, alt: '', width: 32, height: 32, loading: 'lazy', referrerpolicy: 'no-referrer' })
-      : el('span', { className: 'account-option-avatar', 'aria-hidden': 'true' }),
+    accountAvatar(actor),
     el('span', { className: 'account-option-text' },
       name && name.toLowerCase() !== actor.handle && el('strong', { dir: 'auto' }, name),
       el('span', { dir: 'ltr' }, `@${actor.handle}`)));
@@ -25,27 +37,33 @@ function suggestion(actor, id) {
 
 export function accountField({
   label, name, value = '', help = '', required = false, placeholder = 'name.bsky.social', autocomplete = 'off',
-  search, onChoose, limit = 6,
+  search, onChoose, limit = 6, minLength = 2,
 }) {
   const id = name.replaceAll('.', '-');
   const listId = `${id}-suggestions-${++fieldCount}`;
   const helpId = `${id}-help`;
   const statusId = `${id}-search-status`;
+  const errorId = `${id}-error`;
+  const describedBy = [help && helpId, statusId].filter(Boolean);
   const input = el('input', {
     id, name, value, type: 'text', required, placeholder, autocomplete,
     spellcheck: 'false', autocapitalize: 'none', maxlength: '2048',
     role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': listId,
-    'aria-describedby': [help && helpId, statusId].filter(Boolean).join(' '),
+    'aria-describedby': describedBy.join(' '),
   });
   const list = el('ul', { id: listId, className: 'account-suggestions', role: 'listbox', 'aria-label': 'Matching Bluesky accounts', hidden: true });
   const status = el('p', { id: statusId, className: 'hint account-search-status', 'aria-live': 'polite' });
+  const errorLine = el('p', { id: errorId, className: 'field-error', hidden: true });
+  let actors = [];
   let timer;
+  let searching;
   let pending;
   let active = -1;
-  let lastQuery = '';
+  let lastQuery = value.trim();
 
   function stop() {
     clearTimeout(timer);
+    clearTimeout(searching);
     pending?.abort();
     pending = undefined;
   }
@@ -53,10 +71,34 @@ export function accountField({
   function close() {
     stop();
     active = -1;
+    actors = [];
     input.removeAttribute('aria-activedescendant');
     input.setAttribute('aria-expanded', 'false');
     list.hidden = true;
+    list.classList.remove('is-stale');
     list.replaceChildren();
+  }
+
+  function setStatus(visible, spoken = '') {
+    // The arrow-key instruction is for screen readers; others see the count.
+    status.replaceChildren(visible, spoken && el('span', { className: 'sr-only' }, ` ${spoken}`));
+  }
+
+  function clearError() {
+    errorLine.hidden = true;
+    errorLine.textContent = '';
+    input.removeAttribute('aria-invalid');
+    input.setAttribute('aria-describedby', describedBy.join(' '));
+  }
+
+  function showError(message) {
+    close();
+    setStatus('');
+    errorLine.textContent = message;
+    errorLine.hidden = false;
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-describedby', [errorId, ...describedBy].join(' '));
+    input.focus();
   }
 
   function highlight(index) {
@@ -72,55 +114,81 @@ export function accountField({
     option.scrollIntoView({ block: 'nearest' });
   }
 
-  function choose(option) {
-    const actor = { handle: option.dataset.handle };
+  function choose(index) {
+    const actor = actors[index];
+    if (!actor) return;
     input.value = actor.handle;
     lastQuery = actor.handle;
     close();
-    status.textContent = '';
+    setStatus('');
     input.focus();
-    onChoose?.(actor.handle);
+    onChoose?.(actor.handle, actor);
+  }
+
+  // On a phone the keyboard covers the lower half of the screen. Bring the
+  // field to the top when its suggestions would open under it.
+  function keepInView() {
+    const viewport = window.visualViewport;
+    const bottom = list.getBoundingClientRect().bottom;
+    const visible = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+    if (bottom > visible) element.scrollIntoView({ block: 'start' });
   }
 
   async function run(query) {
     const controller = new AbortController();
     pending = controller;
+    searching = setTimeout(() => {
+      if (pending === controller) {
+        list.classList.add('is-stale');
+        setStatus('Searching…');
+      }
+    }, SEARCHING_MS);
     try {
-      const actors = await search(query, controller.signal);
+      const found = await search(query, controller.signal);
       if (pending !== controller) return;
       const seen = new Set();
-      const shown = actors.filter((actor) => {
-        const handle = typeof actor?.handle === 'string' ? actor.handle.toLowerCase() : '';
-        if (!validHandle(handle) || seen.has(handle)) return false;
-        seen.add(handle);
-        actor.handle = handle;
-        return true;
-      }).slice(0, limit);
-      list.replaceChildren(...shown.map((actor, index) => suggestion(actor, `${listId}-${index}`)));
+      actors = found.map((actor) => ({ ...actor, handle: typeof actor?.handle === 'string' ? actor.handle.toLowerCase() : '' }))
+        .filter(({ handle }) => {
+          if (!validHandle(handle) || seen.has(handle)) return false;
+          seen.add(handle);
+          return true;
+        }).slice(0, limit);
+      const wasOpen = !list.hidden;
+      list.replaceChildren(...actors.map((actor, index) => suggestion(actor, `${listId}-${index}`)));
+      list.classList.remove('is-stale');
       active = -1;
       input.removeAttribute('aria-activedescendant');
-      list.hidden = shown.length === 0;
-      input.setAttribute('aria-expanded', String(shown.length > 0));
-      status.textContent = shown.length ? `${shown.length === 1 ? '1 account' : `${shown.length} accounts`} found. Use the arrow keys to choose.`
-        : 'No matching accounts. You can still enter a full handle.';
+      list.hidden = actors.length === 0;
+      input.setAttribute('aria-expanded', String(actors.length > 0));
+      if (actors.length) {
+        setStatus(actors.length === 1 ? '1 account found.' : `${actors.length} accounts found.`, 'Use the arrow keys to choose.');
+        if (!wasOpen) keepInView();
+      } else setStatus('No matching accounts. You can still type a full handle.');
     } catch {
       if (pending === controller) {
         close();
-        status.textContent = 'Suggestions are unavailable. You can still enter a full handle.';
+        setStatus('Suggestions are unavailable. You can still type a full handle.');
       }
     } finally {
-      if (pending === controller) pending = undefined;
+      if (pending === controller) {
+        clearTimeout(searching);
+        pending = undefined;
+      }
     }
   }
 
   function queue() {
+    clearError();
     const query = input.value.trim().replace(/^@+/, '');
     if (query === lastQuery) return;
     lastQuery = query;
-    close();
-    status.textContent = '';
-    // A DID is used as typed; names and partial handles are searched.
-    if (query.length < 2 || query.length > 64 || validDid(query)) return;
+    // Earlier suggestions stay until new ones replace them. A DID is used as typed.
+    if (query.length < minLength || query.length > 64 || validDid(query)) {
+      close();
+      setStatus('');
+      return;
+    }
+    stop();
     timer = setTimeout(() => run(query), DEBOUNCE_MS);
   }
 
@@ -139,26 +207,41 @@ export function accountField({
       close();
       return;
     }
+    if (list.hidden) return;
+    const last = list.children.length - 1;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      if (list.hidden) return;
       event.preventDefault();
-      const last = list.children.length - 1;
       highlight(event.key === 'ArrowDown' ? (active >= last ? 0 : active + 1) : (active <= 0 ? last : active - 1));
-    } else if (event.key === 'Enter' && !list.hidden && active !== -1) {
+    } else if (event.key === 'Enter') {
+      // Enter takes the highlighted or only match. With several and none
+      // highlighted, it points at the first instead of guessing.
       event.preventDefault();
-      choose(list.children[active]);
+      if (active !== -1) choose(active);
+      else if (last === 0) choose(0);
+      else {
+        highlight(0);
+        setStatus(`Choose one of ${last + 1} accounts.`, 'Use the arrow keys, then press Enter.');
+      }
     }
   });
   // Keep focus in the field while a pointer picks a suggestion.
   list.addEventListener('mousedown', (event) => event.preventDefault());
+  list.addEventListener('mousemove', (event) => {
+    const option = event.target.closest('[role="option"]');
+    const index = option ? [...list.children].indexOf(option) : -1;
+    if (index !== -1 && index !== active) highlight(index);
+  });
   list.addEventListener('click', (event) => {
     const option = event.target.closest('[role="option"]');
-    if (option) choose(option);
+    if (option) choose([...list.children].indexOf(option));
   });
   input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input) close(); }, 0));
 
   const element = el('div', { className: 'field account-field' },
-    el('label', { for: id }, label), input, list,
+    el('label', { for: id }, label), input, list, errorLine,
     help && el('p', { id: helpId, className: 'hint' }, help), status);
-  return { element, input, clear: () => { input.value = ''; lastQuery = ''; close(); status.textContent = ''; } };
+  return {
+    element, input, showError,
+    clear: () => { input.value = ''; lastQuery = ''; close(); clearError(); setStatus(''); },
+  };
 }

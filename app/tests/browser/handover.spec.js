@@ -56,7 +56,8 @@ test('the holder offers a page to another account, then withdraws the offer', as
   // Choosing a suggestion finds the account straight away.
   const accountInput = handover(page).getByRole('combobox', { name: 'Their Bluesky account', exact: true });
   await accountInput.fill('read');
-  await expect(handover(page).getByRole('option')).toHaveText(['@reader.example']);
+  await expect(handover(page).getByRole('option')).toHaveCount(1);
+  await expect(handover(page).getByRole('option')).toContainText('@reader.example');
   await accountInput.press('ArrowDown');
   await accountInput.press('Enter');
   await expect(page.locator('#handover-confirm')).toHaveText('Offer this page to @reader.example?');

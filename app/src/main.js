@@ -116,11 +116,11 @@ function home(main, version) {
     ),
   ));
   // Choosing a suggestion opens that profile straight away.
-  const input = accountField({
+  const lookup = accountField({
     label: 'Name or Bluesky handle', name: 'lookup', required: true,
-    help: 'Type a name or Bluesky handle, then choose from the list.',
+    help: 'Type a name or handle. Choosing someone opens their profile.',
     search: api.searchAccounts, onChoose: () => form.requestSubmit(),
-  }).element;
+  });
   const result = el('div', { 'aria-live': 'polite' });
   const button = el('button', { type: 'submit', className: 'button secondary' }, 'Open profile');
   const form = el('form', { className: 'lookup', onSubmit: async (event) => {
@@ -132,9 +132,10 @@ function home(main, version) {
       if (version !== routeVersion) return;
       navigate(profilePath(did));
     } catch (error) {
-      result.replaceChildren(notice(error.message, true));
+      result.replaceChildren();
+      if (version === routeVersion) lookup.showError(`${error.message} Or type their name and choose them from the list.`);
     } finally { button.disabled = false; }
-  } }, input, button);
+  } }, lookup.element, button);
   main.append(el('section', { className: 'lookup-section' },
     el('h2', {}, 'Looking for someone’s profile?'), form, result,
   ));
@@ -211,8 +212,9 @@ function loginView(main, message = '', { returnTo, account = '' } = {}) {
     }
   } },
   accountField({
-    label: 'Your Bluesky handle', name: 'account', value: account, required: true, autocomplete: 'username',
-    help: 'Such as name.bsky.social. Type your name to find it.', search: api.searchAccounts,
+    label: 'Your Bluesky handle', name: 'account', value: account, required: true, autocomplete: 'username', minLength: 3,
+    help: 'Such as name.bsky.social. Type your name to find it, and choosing it continues to sign-in. Just made your account? Type the full handle Bluesky gave you.',
+    search: api.searchAccounts, onChoose: () => form.requestSubmit(),
   }).element, button);
   main.append(form, status,
     el('section', { className: 'explainer account-creation' },

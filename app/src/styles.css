@@ -102,18 +102,25 @@ input::placeholder, textarea::placeholder { color: var(--ink); opacity: 1; font-
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .report-editor { border-top: 2px solid var(--ink); padding-top: 20px; margin-block: 28px; }
 .report-editor legend { padding-right: 12px; font: 700 1.3rem var(--display); }
-/* Account search: suggestions drop under the field in the same ink as everything else. */
-.account-field { position: relative; }
+/* Account search: suggestions open in the flow under the field, so they never cover its help or the next button. */
+.account-field .account-suggestions { margin: -2px 0 0; padding: 0; list-style: none; background: var(--paper); border: 2px solid var(--ink); max-height: 320px; overflow-y: auto; }
+/* Older results wait for newer ones under a dashed rule (The Line Form Rule). */
+.account-suggestions.is-stale { border-style: dashed; }
 .account-search-status:empty { margin: 0; }
-.account-suggestions { position: absolute; z-index: 5; left: 0; right: 0; margin: -2px 0 0; padding: 0; list-style: none; background: var(--paper); border: 2px solid var(--ink); max-height: 320px; overflow-y: auto; }
+/* With the list open, the focus ring sits inside the field instead of cutting across the first option. */
+.account-field input[aria-expanded="true"]:focus-visible { outline-offset: -7px; }
 .account-option { display: flex; align-items: center; gap: 12px; padding: 8px 12px; min-height: 48px; cursor: pointer; }
-.account-option + .account-option { border-top: 1px solid var(--ink); }
-.account-option[aria-selected="true"], .account-option:hover { color: var(--paper); background: var(--ink); }
-.account-option img, .account-option-avatar { flex: none; width: 32px; height: 32px; border: 2px solid currentColor; object-fit: cover; }
+.account-option + .account-option { border-top: 2px solid var(--ink); }
+.account-option[aria-selected="true"] { color: var(--paper); background: var(--ink); }
+.account-avatar { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 2px solid currentColor; object-fit: cover; }
+.account-avatar-initial { color: var(--paper); background: var(--ink); font: 700 1rem/1 var(--display); }
+.account-option[aria-selected="true"] .account-avatar-initial { color: var(--ink); background: var(--paper); }
 .account-option-text { display: flex; flex-wrap: wrap; column-gap: 8px; min-width: 0; overflow-wrap: anywhere; }
-.contributor-picker > legend { font-weight: 600; margin-bottom: 8px; }
-.contributor-list { list-style: none; padding: 0; margin: 0 0 16px; border-top: 1px solid var(--ink); }
-.contributor-list li { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--ink); }
+.account-field .field-error:not([hidden]) { margin-top: 6px; }
+.contributor-picker > legend { font-weight: 600; margin-bottom: 8px; padding-inline: 0; }
+.contributor-list { list-style: none; padding: 0; margin: 0 0 16px; border-top: 2px solid var(--ink); }
+.contributor-list li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 6px; border-bottom: 2px solid var(--ink); }
+.contributor-person { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .contributor-list li > span { display: flex; flex-wrap: wrap; column-gap: 10px; align-items: baseline; min-width: 0; overflow-wrap: anywhere; }
 .contributor-name { font-weight: 600; }
 .contributor-picker .account-field { margin-bottom: 8px; }

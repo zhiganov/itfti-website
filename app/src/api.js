@@ -178,13 +178,13 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
     const value = input.trim().replace(/^@/, '');
     if (validDid(value)) return value;
     if (value.length > 253 || !/^(?=.{3,}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/i.test(value)) {
-      throw new Error('Enter a Bluesky handle, such as name.bsky.social, or an ATProto DID.');
+      throw new Error('Enter a full handle, such as name.bsky.social.');
     }
     const { response, data } = await read(`${APPVIEW}/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(value)}`);
-    if (!response.ok || !validDid(data.did)) throw new Error('That handle could not be resolved. Check its spelling.');
+    if (!response.ok || !validDid(data.did)) throw new Error('No account has that handle. Check its spelling.');
     // Authenticate the reverse direction too: a handle must be listed by its DID.
     const doc = await didDocument(data.did);
-    if (!(doc.alsoKnownAs || []).includes(`at://${value.toLowerCase()}`)) throw new Error('The handle and DID do not agree.');
+    if (!(doc.alsoKnownAs || []).includes(`at://${value.toLowerCase()}`)) throw new Error('That handle doesn’t point back to its account, so it can’t be trusted. Check it with its owner.');
     return data.did;
   }
 

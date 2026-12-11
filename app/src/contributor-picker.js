@@ -1,85 +1,122 @@
 import { el } from './dom.js';
-import { accountField, validHandle } from './account-search.js';
+import { accountAvatar, accountField, validHandle } from './account-search.js';
 import { accountName, handleOf } from './account-names.js';
 import { validDid } from './profile.js';
 
-// Contributors are kept one per line in a hidden field, as DIDs (stored) or
-// handles (added here, resolved when the page is reviewed). People see names
-// and handles, never DIDs.
+// Contributors are kept one per line in a hidden field. Each person is checked
+// as they are added, and a checked person is stored by DID. People see names,
+// photos and handles, never DIDs.
 const MAX = 50;
 const lines = (text) => text.split('\n').map((value) => value.trim()).filter(Boolean);
-const names = new Map();
+const identities = new Map();
 
-function nameFor(api, value) {
-  if (!validDid(value)) return Promise.resolve({ name: `@${value}`, handle: '' });
-  if (!names.has(value)) {
-    names.set(value, api.readIdentity(value).then(
-      (identity) => ({ name: accountName(identity), handle: identity?.displayName?.trim() ? handleOf(identity) : '' }),
-      () => ({ name: 'Unnamed account', handle: '' })));
-  }
-  return names.get(value);
+function identityOf(api, did) {
+  if (!identities.has(did)) identities.set(did, api.readIdentity(did).catch(() => ({ did, handle: '' })));
+  return identities.get(did);
 }
 
 export function contributorPicker(value, { api }) {
-  let entries = [...new Set(lines(value))];
-  const hidden = el('input', { type: 'hidden', name: 'contributors', value: entries.join('\n') });
+  let nextId = 0;
+  // Stored values are DIDs. A handle here (from an older draft) is checked like a new one.
+  let entries = [...new Set(lines(value))].map((input) => (validDid(input)
+    ? { id: nextId++, did: input, state: 'ok' }
+    : { id: nextId++, input, state: 'checking' }));
+  const hidden = el('input', { type: 'hidden', name: 'contributors' });
   const list = el('ul', { className: 'contributor-list', 'aria-label': 'Contributors' });
   const status = el('p', { className: 'hint', 'aria-live': 'polite' });
 
-  function changed(message) {
-    hidden.value = entries.join('\n');
-    status.textContent = message;
+  function sync(message, { silent = false } = {}) {
+    // A person not yet checked is kept by what was typed, so review still checks them.
+    hidden.value = entries.map((entry) => entry.did || entry.input).join('\n');
+    if (message !== undefined) status.textContent = message;
     // The hidden field fires no input of its own; tell the form it changed.
-    hidden.dispatchEvent(new Event('input', { bubbles: true }));
+    if (!silent) hidden.dispatchEvent(new Event('input', { bubbles: true }));
     draw();
   }
 
+  function nameOf(entry) {
+    return entry.identity ? accountName(entry.identity) : entry.input ? `@${entry.input}` : 'Loading…';
+  }
+
+  function remove(entry) {
+    const index = entries.indexOf(entry);
+    entries = entries.filter((item) => item !== entry);
+    sync(`Removed ${nameOf(entry)}.`);
+    // Keep the place: the next row's Remove, else the search field.
+    (list.querySelectorAll('.contributor-list button')[Math.min(index, entries.length - 1)] || search.input).focus();
+  }
+
+  function row(entry) {
+    const identity = entry.identity || { handle: entry.input || '' };
+    const shownHandle = identity.displayName?.trim() ? handleOf(identity) : '';
+    const detail = entry.state === 'checking' ? 'Checking…'
+      : entry.state === 'error' ? entry.message : shownHandle;
+    return el('li', {},
+      el('span', { className: 'contributor-person' },
+        accountAvatar(identity),
+        el('span', {},
+          el('span', { className: 'contributor-name' }, nameOf(entry)), ' ',
+          detail && el('span', { className: entry.state === 'error' ? 'field-error' : 'hint', dir: entry.state === 'ok' ? 'ltr' : 'auto' }, detail))),
+      el('button', { type: 'button', className: 'text-button', 'aria-label': `Remove ${nameOf(entry)}`, onClick: () => remove(entry) }, 'Remove'));
+  }
+
   function draw() {
-    list.replaceChildren(...entries.map((entry) => {
-      const label = el('span', { className: 'contributor-name' }, validDid(entry) ? 'Loading…' : `@${entry}`);
-      const detail = el('span', { className: 'hint', dir: 'ltr' });
-      nameFor(api, entry).then(({ name, handle }) => {
-        label.textContent = name;
-        detail.textContent = handle;
-        remove.setAttribute('aria-label', `Remove ${name}`);
-      });
-      const remove = el('button', {
-        type: 'button', className: 'text-button', 'aria-label': 'Remove this contributor',
-        onClick: () => {
-          entries = entries.filter((item) => item !== entry);
-          changed(`Removed ${label.textContent}.`);
-          (search.input).focus();
-        },
-      }, 'Remove');
-      return el('li', {}, el('span', {}, label, detail), remove);
-    }));
+    list.replaceChildren(...entries.map(row));
     list.hidden = entries.length === 0;
   }
 
-  function add(raw) {
-    const handle = raw.trim().replace(/^@+/, '').toLowerCase();
-    if (!handle) return;
-    if (!validHandle(handle) && !validDid(handle)) {
-      status.textContent = `${raw.trim()} isn’t a full handle. Choose someone from the list, or type a handle such as name.bsky.social.`;
+  async function check(entry) {
+    try {
+      const did = entry.did || await api.resolveDid(entry.input);
+      if (!entries.includes(entry)) return;
+      const identity = entry.identity?.handle && entry.did ? entry.identity : await identityOf(api, did);
+      if (!entries.includes(entry)) return;
+      if (entries.some((other) => other !== entry && other.did === did)) {
+        entries = entries.filter((item) => item !== entry);
+        sync(`${accountName(identity)} is already listed.`);
+        return;
+      }
+      Object.assign(entry, { did, identity: entry.identity?.displayName ? entry.identity : identity, state: 'ok' });
+      delete entry.input;
+      sync();
+    } catch (error) {
+      if (!entries.includes(entry)) return;
+      Object.assign(entry, { state: 'error', message: `${error.message} Remove this row, or check the handle.` });
+      sync(`${nameOf(entry)} couldn’t be checked.`);
+    }
+  }
+
+  function add(raw, actor) {
+    const input = raw.trim().replace(/^@+/, '').toLowerCase();
+    if (!input) return;
+    if (!validHandle(input) && !validDid(input)) {
+      search.showError(`${raw.trim()} isn’t a full handle. Choose someone from the list, or type a handle such as name.bsky.social.`);
       return;
     }
-    search.clear();
-    if (entries.includes(handle)) {
-      status.textContent = `@${handle} is already listed.`;
+    if (entries.some((entry) => entry.input === input || entry.did === input || entry.identity?.handle === input)) {
+      search.clear();
+      status.textContent = `${validDid(input) ? 'That account' : `@${input}`} is already listed.`;
       return;
     }
     if (entries.length >= MAX) {
-      status.textContent = `You can name up to ${MAX} contributors.`;
+      search.showError(`You can name up to ${MAX} contributors.`);
       return;
     }
-    entries = [...entries, handle];
-    changed(`Added @${handle}.`);
+    search.clear();
+    // A chosen suggestion already carries the name and photo the person recognised.
+    const entry = validDid(input) ? { id: nextId++, did: input, state: 'checking' }
+      : { id: nextId++, input, state: 'checking', identity: actor ? { ...actor, handle: input } : undefined };
+    entries = [...entries, entry];
+    sync(`Adding ${nameOf(entry)}…`);
+    check(entry).then(() => {
+      if (entries.includes(entry) && entry.state === 'ok') status.textContent = `Added ${nameOf(entry)}${handleOf(entry.identity) && entry.identity.displayName?.trim() ? ` (${handleOf(entry.identity)})` : ''}.`;
+    });
   }
 
   const search = accountField({
     label: 'Add a contributor', name: 'contributor-search',
-    help: 'Only name people who agreed to be listed. Type a name or handle and choose from the list.',
-    search: api.searchAccounts, onChoose: add,
+    help: 'Only name people who agreed to be listed. Type a name or handle; choosing someone adds them.',
+    search: api.searchAccounts, onChoose: (handle, actor) => add(handle, actor),
   });
   // Enter adds what was typed instead of submitting the whole form.
   search.input.addEventListener('keydown', (event) => {
@@ -88,7 +125,11 @@ export function contributorPicker(value, { api }) {
       add(search.input.value);
     }
   });
-  draw();
+  sync(undefined, { silent: true });
+  for (const entry of entries) {
+    if (entry.state === 'ok') identityOf(api, entry.did).then((identity) => { entry.identity = identity; if (entries.includes(entry)) draw(); });
+    else check(entry);
+  }
   return el('fieldset', { className: 'contributor-picker' },
     el('legend', {}, 'Contributors'),
     hidden, list, search.element,

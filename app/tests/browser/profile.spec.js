@@ -699,6 +699,20 @@ test('Escape closes the suggestions and a typed handle still works', async ({ pa
   await expect(page).toHaveURL(new RegExp(`${path.replace(/[.%]/g, '\\$&')}$`));
 });
 
+test('a failed homepage lookup shows its error under the field', async ({ page }) => {
+  await fixture(page);
+  await page.route('**/xrpc/app.bsky.actor.searchActorsTypeahead?*', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ actors: [] }) }));
+  await page.goto('/');
+  const lookup = page.getByRole('combobox', { name: 'Name or Bluesky handle', exact: true });
+  await lookup.fill('alex');
+  await expect(page.locator('.account-search-status')).toHaveText(/No matching accounts/);
+  await lookup.press('Enter');
+  await expect(page.locator('#lookup-error')).toHaveText('Enter a full handle, such as name.bsky.social. Or type their name and choose them from the list.');
+  await expect(lookup).toHaveAttribute('aria-invalid', 'true');
+  await expect(lookup).toBeFocused();
+  await expect(page.locator('main')).not.toContainText('DID');
+});
+
 test('a stale account lookup cannot replace a newer page', async ({ page }) => {
   await fixture(page);
   let completeLookup;
