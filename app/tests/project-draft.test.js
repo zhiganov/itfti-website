@@ -63,7 +63,7 @@ test('wrapper and part validation problems are reported as separate lines', () =
 
 test('both parts refuse unknown fields and record-managed fields', () => {
   for (const [part, fields] of [
-    ['project', ['$type', 'createdAt', 'updatedAt', 'movedTo', 'contributors', 'readings', 'unknown']],
+    ['project', ['$type', 'createdAt', 'updatedAt', 'movedTo', 'offeredTo', 'contributors', 'unknown']],
     ['theoryOfChange', ['$type', 'createdAt', 'updatedAt', 'project', 'unknown']],
   ]) {
     for (const field of fields) {
@@ -139,3 +139,31 @@ test('draft text quoted in a graph error cannot add problem lines', () => {
     message: 'theoryOfChange: Link from workshops to absent node: missing node absent node',
   });
 });
+
+// Fictional accounts and records.
+const offeredUri = 'at://did:plc:fictionalneighbours00000000/org.itfti.project/3mwcj3b6uak2f';
+const readingRef = {
+  uri: 'at://did:plc:fictionalneighbours00000000/org.itfti.theoryOfChange/3mwcj3b6uak3z',
+  cid: 'bafkreifoetmfh2grx6ewkt4yojsikrgywjy3ruhph3hxf5w3bozatxwg3q',
+};
+
+test('a page started from an offered one carries movedFrom and readings', () => {
+  const draft = { format, project: { ...project, movedFrom: offeredUri, readings: [readingRef] }, theoryOfChange };
+  assert.deepEqual(parse(draft), draft);
+});
+
+test('movedFrom names one project, starts a new page and is never unclaimed', () => {
+  for (const movedFrom of ['https://app.itfti.org/project/x', offeredUri.replace('org.itfti.project', 'org.itfti.theoryOfChange'), 7]) {
+    assert.throws(() => parse({ format, project: { ...project, movedFrom } }), /movedFrom|project:/);
+  }
+  assert.throws(() => parse({ format, project: { ...project, movedFrom: offeredUri }, projectUri: uri('did:web:maple-desk.example') }),
+    /movedFrom starts a new page, so leave out projectUri/);
+  assert.throws(() => parse({ format, project: { ...project, movedFrom: offeredUri, unclaimed: true } }), /belongs to the project/);
+});
+
+test('readings are exact versions of theory records', () => {
+  assert.throws(() => parse({ format, project: { ...project, readings: [{ uri: readingRef.uri }] } }), /project:/);
+  assert.throws(() => parse({ format, project: { ...project, readings: [{ ...readingRef, uri: offeredUri }] } }),
+    /reading 1 must point to one org.itfti.theoryOfChange record/);
+});
+

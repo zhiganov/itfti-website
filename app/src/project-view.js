@@ -4,7 +4,7 @@ import { httpsUrl, profilePath, validDid } from './profile.js';
 import { linkedText, reportView } from './views.js';
 import { suppressedDids } from './moderation.js';
 import {
-  allowsTheoryView, funderHost, funderPath, fundingForProject, InvalidProjectRecord, parseProjectPath, PROJECT, THEORY, projectPageHolder,
+  allowsTheoryView, funderHost, funderPath, fundingForProject, handoverAgrees, InvalidProjectRecord, parseProjectPath, PROJECT, THEORY, projectPageHolder,
   projectPath, recordRef, sortFunding, validateProjectRecord,
 } from './projects.js';
 import { tocToText } from './toc-mermaid.mjs';
@@ -208,7 +208,7 @@ async function showTheory(slot, api, did, key, projectUri, project, holder) {
   }
 }
 
-async function readingView(api, reference, projectUri) {
+async function readingView(api, reference, projectUris) {
   const ref = recordRef(reference.uri, THEORY);
   if (!ref) return null;
   let did;
@@ -232,13 +232,15 @@ async function readingView(api, reference, projectUri) {
     if (error instanceof InvalidProjectRecord) return null;
     throw error;
   }
-  if (record.view !== 'inferred' || record.project.uri !== projectUri) return null;
+  if (record.view !== 'inferred' || !projectUris.includes(record.project.uri)) return null;
   return el('details', { className: 'toc-reading' }, el('summary', {}, label),
     el('h3', {}, record.title), theoryContent(record));
 }
 
-async function showReadings(slot, api, readings, projectUri) {
-  const views = await Promise.all(readings.map(reference => readingView(api, reference, projectUri)));
+// A page started from an offered one can keep the readings of the page it
+// replaced, once the handover is complete.
+async function showReadings(slot, api, readings, projectUris) {
+  const views = await Promise.all(readings.map(reference => readingView(api, reference, projectUris)));
   if (slot.isConnected && views.some(Boolean)) slot.replaceChildren(section('Readings', views));
 }
 
@@ -251,6 +253,38 @@ export function projectListItem(href, record, ...extra) {
   return el('li', {}, link(href, record.name),
     record.status && el('span', { className: 'hint project-list-status' }, ` · ${record.status}`),
     summary && el('p', { className: 'project-list-summary' }, summary), extra);
+}
+
+// The earlier page, only once its holder has marked it moved to this one.
+async function verifiedOrigin(api, project, projectUri) {
+  const ref = recordRef(project.movedFrom, PROJECT);
+  if (!ref) return null;
+  try {
+    const did = await api.resolveDid(ref.actor);
+    if (suppressedDids.has(did)) return null;
+    const uri = `at://${did}/${PROJECT}/${ref.key}`;
+    const old = await api.readProject(did, ref.key);
+    if (uri !== project.movedFrom || !handoverAgrees(uri, old?.record, projectUri, project)) return null;
+    return { uri, did, key: ref.key, name: await accountLabel(api, did) };
+  } catch {
+    return null;
+  }
+}
+
+function showOrigin(main, origin) {
+  const source = main.querySelector('.record-source .record-uri');
+  if (!origin || !source) return;
+  source.before(el('p', { className: 'record-origin' }, 'Started from ',
+    link(projectPath(origin.did, origin.key), 'an earlier page'), ` by ${origin.name}, which now leads here.`));
+}
+
+// Shown only to the account a page is offered to. The hint is not a sign-in;
+// the editor checks the offer against the real session.
+function offerPrompt(project, projectUri, holderName) {
+  return el('aside', { className: 'project-offer', 'aria-label': 'Offered to you' },
+    el('p', {}, el('strong', {}, `${holderName} offered this page to your account.`),
+      ' Start your own page from it: you choose what to keep. Then they mark this page moved, and its links lead to yours.'),
+    link(`/projects/edit/new?from=${encodeURIComponent(projectUri)}`, 'Start your page from this one', { className: 'button' }));
 }
 
 export async function showProfileProjects(main, api, did) {
@@ -324,7 +358,9 @@ export async function publicProject(main, api, path) {
       main.replaceChildren();
       void publicProject(main, api, path);
     };
-    main.replaceChildren(...[el('h1', {}, project.name), disclosure || projectByline(did, publisher, project),
+    const offered = project.offeredTo && signedInHint() === project.offeredTo
+      && offerPrompt(project, projectUri, holder?.name || publisher || did);
+    main.replaceChildren(...[el('h1', {}, project.name), disclosure || projectByline(did, publisher, project), offered,
       ...projectDetails(project), funding, contributors, theory, readings,
       projectSource(project, projectUri, result.source, refresh, publisher || holder?.name)].filter(Boolean));
     await Promise.all([
@@ -333,7 +369,12 @@ export async function publicProject(main, api, path) {
       }),
       project.contributors?.length && showContributors(contributors, api, project),
       showFunding(funding, api, did, projectUri, project, holder),
-      !project.unclaimed && project.readings?.length && showReadings(readings, api, project.readings, projectUri),
+      (project.movedFrom ? verifiedOrigin(api, project, projectUri) : Promise.resolve(null)).then(origin => {
+        if (main.isConnected) showOrigin(main, origin);
+        if (!project.unclaimed && project.readings?.length) {
+          return showReadings(readings, api, project.readings, [projectUri, origin?.uri].filter(Boolean));
+        }
+      }),
     ]);
   } catch (error) {
     if (main.isConnected) main.replaceChildren(el('h1', {}, error instanceof InvalidProjectRecord

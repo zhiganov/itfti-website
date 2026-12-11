@@ -54,6 +54,15 @@ export async function projectPageHolder(api, did) {
 
 export class InvalidProjectRecord extends Error {}
 
+// A handover is complete only when all three records agree: the holder offered
+// the page to the new account, the new page names the old one, and the old page
+// points to the new one. Before the holder confirms, movedTo is still missing.
+export function handoverAgrees(oldUri, oldRecord, newUri, newRecord, { confirmed = true } = {}) {
+  const newActor = recordRef(newUri, PROJECT)?.actor;
+  if (!newActor || newRecord?.movedFrom !== oldUri) return false;
+  return confirmed ? oldRecord?.movedTo === newUri : oldRecord?.offeredTo === newActor && !oldRecord.movedTo;
+}
+
 export function validateProjectRecord(collection, record) {
   try {
     if (record?.$type !== collection) throw new Error('The record has the wrong type.');
@@ -67,6 +76,8 @@ export function validateProjectRecord(collection, record) {
     }
     if (collection === PROJECT) {
       if (record.movedTo && !recordRef(record.movedTo, PROJECT)) throw new Error('The replacement project address is invalid.');
+      if (record.movedFrom && !recordRef(record.movedFrom, PROJECT)) throw new Error('The address of the page this one started from is invalid.');
+      if (record.movedFrom && record.unclaimed === true) throw new Error('A page started from an offered one belongs to the project, so it can’t be marked as not run by you.');
       if (record.supportProfile) httpsUrl(record.supportProfile, 'The support link');
       for (const entry of record.links || []) httpsUrl(entry.url, 'Project link');
       for (const report of record.reports || []) {

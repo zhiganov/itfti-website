@@ -26,6 +26,7 @@ export async function mockProjectEditorRequests(page, {
   existing = false,
   withTheories = false,
   failFirstTheory = false,
+  signedInAs = owner,
 } = {}) {
   const records = new Map();
   const writes = [];
@@ -117,8 +118,8 @@ export async function mockProjectEditorRequests(page, {
         const body = request.postDataJSON();
         const { collection, repo, rkey, record, swapRecord } = body;
         writes.push({ action, body });
-        if (repo !== owner || !collections.includes(collection) || !rkey) return reply({ error: 'InvalidRequest' }, 400);
-        const previous = getRecord(collection, rkey);
+        if (repo !== signedInAs || !collections.includes(collection) || !rkey) return reply({ error: 'InvalidRequest' }, 400);
+        const previous = getRecord(collection, rkey, repo);
         if (swapRecord !== undefined && swapRecord !== (previous?.cid ?? null)) {
           return reply({ error: 'InvalidSwap' }, 400);
         }
@@ -132,7 +133,7 @@ export async function mockProjectEditorRequests(page, {
           theoryWillFail = false;
           return reply({ error: 'InvalidRequest', message: 'Fictional failure before saving the theory.' }, 400);
         }
-        const { uri, cid } = store(collection, rkey, record);
+        const { uri, cid } = store(collection, rkey, record, repo);
         return reply({ uri, cid });
       }
     }
@@ -145,7 +146,7 @@ export async function mockProjectEditorRequests(page, {
     body: `
       let signedIn = true;
       const session = {
-        sub: ${JSON.stringify(owner)},
+        sub: ${JSON.stringify(signedInAs)},
         async getTokenInfo() { return { scope: ${JSON.stringify(scope)} }; },
         async fetchHandler(path, options) { return fetch(${JSON.stringify(pds)} + path, options); },
         async signOut() { signedIn = false; },
