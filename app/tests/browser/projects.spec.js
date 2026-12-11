@@ -200,3 +200,21 @@ test('a theory address shows neither the publisher line nor the record block', a
   await expect(page.locator('.project-byline')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'About this record', exact: true })).toHaveCount(0);
 });
+
+test('a profile lists each project with its status and the first line of its summary', async ({ page }) => {
+  await mockProjectRequests(page, { theories: false, project: { summary: '\n  Residents help each other understand council forms.\nA second line stays on the project page.' } });
+  await page.goto(`/profile/${encodeURIComponent(owner)}`);
+  const item = page.locator('.project-list li').filter({ has: page.getByRole('link', { name: 'Maple Desk', exact: true }) });
+  await expect(item.locator('.project-list-status')).toHaveText(' · active');
+  await expect(item.locator('.project-list-summary')).toHaveText('Residents help each other understand council forms.');
+  await expect(item).not.toContainText('A second line');
+  await expect(page.locator('.project-list li')).toHaveCount(1);
+});
+
+test('a project without a summary or status is listed by name only', async ({ page }) => {
+  await mockProjectRequests(page, { theories: false, project: { summary: undefined, status: undefined } });
+  await page.goto(`/profile/${encodeURIComponent(owner)}`);
+  const item = page.locator('.project-list li');
+  await expect(item.getByRole('link', { name: 'Maple Desk', exact: true })).toBeVisible();
+  await expect(item.locator('p, .project-list-status')).toHaveCount(0);
+});
