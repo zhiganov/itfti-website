@@ -1,3 +1,4 @@
+import { handleOf, NO_HANDLE } from './account-names.js';
 import { el, field, link, notice } from './dom.js';
 import { normaliseArea, profilePath, validDid } from './profile.js';
 import { suppressedDids } from './moderation.js';
@@ -124,7 +125,7 @@ function projectRows(seen) {
       try { record = validateProjectRecord(PROJECT, entry.record); } catch { continue; }
       if (record.movedTo) continue;
       seen.add(uri);
-      const holder = typeof entry.handle === 'string' && entry.handle && entry.handle !== 'handle.invalid' ? `@${entry.handle}` : entry.did;
+      const holder = handleOf(entry) || entry.displayName?.trim() || NO_HANDLE;
       rows.push(projectListItem(projectPath(entry.did, entry.key), record,
         el('p', { className: 'hint' }, record.unclaimed ? `Page made by ${holder}, not by the project` : `Published by ${holder}`)));
     }
@@ -139,8 +140,8 @@ function profileRows(seen) {
       if (!validDid(entry?.did) || suppressedDids.has(entry.did) || seen.has(entry.did)) continue;
       seen.add(entry.did);
       const name = typeof entry.displayName === 'string' ? entry.displayName.trim() : '';
-      const handle = typeof entry.handle === 'string' && entry.handle ? `@${entry.handle}` : '';
-      rows.push(el('li', {}, link(profilePath(entry.did), name || handle || entry.did),
+      const handle = handleOf(entry);
+      rows.push(el('li', {}, link(profilePath(entry.did), name || handle || NO_HANDLE),
         name && handle && el('p', { className: 'hint' }, handle)));
     }
     return rows;

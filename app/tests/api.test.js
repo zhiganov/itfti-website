@@ -41,8 +41,8 @@ test('missing records are distinct from connection errors and wrong identities',
 
 test('handle resolution verifies the reverse DID binding', async () => {
   assert.equal(await reader().api.resolveDid('@fictional.example.org'), DID);
-  await assert.rejects(reader().api.resolveDid('unbound.example.org'), /do not agree/);
-  await assert.rejects(reader().api.resolveDid('https://example.org'), /Enter a Bluesky handle/);
+  await assert.rejects(reader().api.resolveDid('unbound.example.org'), /doesn’t point back/);
+  await assert.rejects(reader().api.resolveDid('https://example.org'), /Enter a full handle/);
 });
 
 test('one preview client reuses its verified DID document while browser reads stay fresh', async () => {

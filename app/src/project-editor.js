@@ -1,6 +1,8 @@
 import { newProjectKey } from './api.js';
 import { el, field, link, notice } from './dom.js';
 import { ITF_INSTALL_URL } from './config.js';
+import { accountField } from './account-search.js';
+import { accountName } from './account-names.js';
 import { DRAFT_MAX_BYTES } from './draft.js';
 import { recordsEqual } from './profile.js';
 import { parseProjectDraft } from './project-draft.js';
@@ -23,7 +25,7 @@ const heading = (title, signOut) => el('div', { className: 'heading-row' },
   el('h1', { tabindex: '-1' }, title),
   el('button', { type: 'button', className: 'text-button', onClick: signOut }, 'Sign out'));
 
-const indexName = (entry) => entry.displayName || (entry.handle && entry.handle !== 'handle.invalid' ? `@${entry.handle}` : entry.did);
+const indexName = (entry) => accountName(entry);
 
 // Handovers that need this account: pages offered to it, and pages it offered
 // that the other account has started from. Read from the public index.
@@ -260,6 +262,10 @@ export async function editProject(main, context, key) {
     if (!ownsRoute()) return;
   }
 
+  // The side panel names the signed-in account by its handle, read once.
+  const accountLine = el('p', { className: 'account-handle hint' });
+  projectPageHolder(api, did).then(({ handle }) => { accountLine.textContent = `Signed in as ${handle}`; });
+
   let fields = fieldsFromProject(offered && !offered.started ? offered.record : loaded?.record);
   const suggestions = api.listAreas().catch(() => []);
   let stagedTheory = null;
@@ -290,6 +296,9 @@ export async function editProject(main, context, key) {
   let offerCandidate = null;
   let confirmMove = false;
   let handoverError = '';
+  // A problem with the account typed shows under that field, not above the steps.
+  let accountError = '';
+  let handoverField = null;
   let confirmWithdraw = false;
   let leftBehind = { theories: [], funding: [] };
   let moved = null;
@@ -359,21 +368,34 @@ export async function editProject(main, context, key) {
     if (ownsRoute()) loaded = { ...loaded, ...saved, record };
   }
 
-  function findAccount(value) {
+  async function findAccount(value) {
     collect();
     offerInput = value.trim();
-    return run('Finding the account…', async () => {
+    accountError = '';
+    await run('Finding the account…', async () => {
       const input = offerInput.replace(/^@/, '');
-      if (!input) throw new Error('Enter their Bluesky handle.');
+      if (!input) {
+        setStatus();
+        accountError = 'Enter their handle, or type their name and choose them from the list.';
+        return;
+      }
       let target;
-      try { target = await api.resolveDid(input); } catch { throw new Error(`No account found for ${offerInput}.`); }
-      if (target === did) throw new Error('That’s your own account. Enter the account you want to give this page to.');
-      const [holder, identity] = await Promise.all([projectPageHolder(api, target), api.readIdentity(target).catch(() => null)]);
+      try { target = await api.resolveDid(input); } catch (error) {
+        setStatus();
+        accountError = `${error.message} Or type their name and choose them from the list.`;
+        return;
+      }
+      if (target === did) {
+        setStatus();
+        accountError = 'That’s your own account. Enter the account you want to give this page to.';
+        return;
+      }
+      const holder = await projectPageHolder(api, target);
       if (!ownsRoute()) return;
-      const handle = identity?.handle && identity.handle !== 'handle.invalid' ? `@${identity.handle}` : target;
-      offerCandidate = { did: target, name: holder.name, handle, url: holder.url };
+      offerCandidate = { did: target, name: holder.name, handle: holder.handle, url: holder.url };
       setStatus();
     }, { local: true, redraw: false, focus: '#handover-confirm' });
+    if (accountError && ownsRoute()) handoverField?.showError(accountError);
   }
 
   function makeOffer() {
@@ -919,9 +941,11 @@ export async function editProject(main, context, key) {
       event.preventDefault();
       findAccount(new FormData(lookup).get('handover-account') || '');
     } },
-    field('Their Bluesky handle', 'handover-account', offerInput, {
-      autocomplete: 'off', spellcheck: 'false', autocapitalize: 'none', help: 'Such as name.bsky.social. A DID works too.',
-    }),
+    (handoverField = accountField({
+      label: 'Their Bluesky account', name: 'handover-account', value: offerInput,
+      help: 'Type a name or handle, such as name.bsky.social, and choose from the list.',
+      search: api.searchAccounts, onChoose: findAccount,
+    })).element,
     el('button', { type: 'submit', className: 'button secondary' }, 'Find account'));
     return section(
       el('ol', { className: 'handover-steps' },
@@ -1079,6 +1103,7 @@ export async function editProject(main, context, key) {
       return;
     }
     form = projectForm(fields, {
+      api,
       suggestions, onSubmit: review, changeRows, hasTheory: !!stagedTheory,
       onInput: (event) => {
         setDirty(true);
@@ -1097,7 +1122,7 @@ export async function editProject(main, context, key) {
       el('aside', { className: 'editor-context' },
         el('h2', {}, loaded?.record.name || 'Your account'),
         el('p', {}, 'Your account holds the project. Anyone can read it after you publish.'),
-        el('p', { className: 'account-did' }, did),
+        accountLine,
         el('ul', { className: 'plain-links' }, el('li', {}, link(PROJECTS_PATH, 'Back to your projects')),
           publicLink && el('li', {}, publicLink),
           loaded && el('li', {}, link('#handover', offer ? (offer.started ? `Handover: ${offer.name} is ready` : `Handover: offered to ${offer.name}`)

@@ -103,9 +103,11 @@ test('a project created from the list publishes only after review and resolves a
   await expect(page).toHaveURL(newEditorUrl);
   await projectName(page).fill('Fictional Repair Desk');
   await summary(page).fill('Neighbours learn to repair common household items.');
-  const contributors = page.getByLabel('Contributors', { exact: true });
+  const contributors = page.getByRole('combobox', { name: 'Add a contributor', exact: true });
   await expect(contributors).toHaveAccessibleDescription(/Only name people who agreed to be listed\./);
   await contributors.fill('@mira.example');
+  await contributors.press('Enter');
+  await expect(page.getByRole('list', { name: 'Contributors' })).toContainText('@mira.example');
   await review(page);
   await expect(page.getByRole('link', { name: '@mira.example', exact: true })).toBeVisible();
   expect(account.writes).toEqual([]);
@@ -122,6 +124,57 @@ test('a project created from the list publishes only after review and resolves a
   expect(Date.parse(account.getRecord(projectCollection, key).value.createdAt)).not.toBeNaN();
   await publicLink(page).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Fictional Repair Desk' })).toBeVisible();
+  // Editing again lists the contributor by handle, never by DID.
+  await page.goto(`/projects/edit/${key}`);
+  const listed = page.getByRole('list', { name: 'Contributors' });
+  await expect(listed.getByRole('listitem')).toHaveCount(1);
+  await expect(listed).toContainText('@mira.example');
+  await expect(listed).not.toContainText('did:');
+  await listed.getByRole('button', { name: 'Remove @mira.example' }).click();
+  await expect(listed.getByRole('listitem')).toHaveCount(0);
+});
+
+test('contributors are checked as they are added, and the same person is listed once', async ({ page, mockAccount }) => {
+  await mockAccount({ existing: true });
+  await page.goto(editorProjectUrl);
+  const add = page.getByRole('combobox', { name: 'Add a contributor', exact: true });
+  const listed = page.getByRole('list', { name: 'Contributors' });
+  // One match: Enter takes it, even before it is highlighted.
+  await add.fill('mira');
+  await expect(page.locator('.account-option')).toHaveCount(1);
+  await add.press('Enter');
+  await expect(listed.getByRole('listitem')).toHaveCount(1);
+  await expect(listed).toContainText('@mira.example');
+  await expect(page.locator('input[name="contributors"]')).toHaveValue(contributor);
+  // The same person again, by DID, is not listed twice.
+  await add.fill(contributor);
+  await add.press('Enter');
+  await expect(page.getByText('That account is already listed.')).toBeVisible();
+  await expect(listed.getByRole('listitem')).toHaveCount(1);
+  // A handle with no account shows its problem on its own row.
+  await add.fill('nobody.example');
+  await expect(page.locator('#contributor-search-search-status')).toHaveText('No matching accounts. You can still type a full handle.');
+  await add.press('Enter');
+  await expect(listed.getByRole('listitem').nth(1)).toContainText('No account has that handle.');
+  await listed.getByRole('button', { name: 'Remove @nobody.example' }).click();
+  await expect(listed.getByRole('listitem')).toHaveCount(1);
+  // A typed DID must belong to an account.
+  await add.fill('did:web:ghost.example');
+  await add.press('Enter');
+  await expect(listed.getByRole('listitem').nth(1)).toContainText('No account was found for that DID.');
+  await listed.getByRole('button', { name: 'Remove Unknown account' }).click();
+  // Enter on a full handle typed over older suggestions adds what was typed.
+  await add.fill('mira');
+  await expect(page.locator('.account-option')).toHaveCount(1);
+  await add.fill('reader.example');
+  await add.press('Enter');
+  await expect(listed).toContainText('@reader.example');
+  await expect(listed.getByRole('listitem')).toHaveCount(2);
+  // A partial name is not added as a handle.
+  await add.fill('x');
+  await add.press('Enter');
+  await expect(page.locator('#contributor-search-error')).toHaveText(/x isn’t a full handle/);
+  await expect(add).toHaveAttribute('aria-invalid', 'true');
 });
 
 test('an edit uses the loaded CID; a conflict requires a fresh read before saving', async ({ page, mockAccount }) => {

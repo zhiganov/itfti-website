@@ -178,13 +178,13 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
     const value = input.trim().replace(/^@/, '');
     if (validDid(value)) return value;
     if (value.length > 253 || !/^(?=.{3,}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/i.test(value)) {
-      throw new Error('Enter a Bluesky handle, such as name.bsky.social, or an ATProto DID.');
+      throw new Error('Enter a full handle, such as name.bsky.social.');
     }
     const { response, data } = await read(`${APPVIEW}/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(value)}`);
-    if (!response.ok || !validDid(data.did)) throw new Error('That handle could not be resolved. Check its spelling.');
+    if (!response.ok || !validDid(data.did)) throw new Error('No account has that handle. Check its spelling.');
     // Authenticate the reverse direction too: a handle must be listed by its DID.
     const doc = await didDocument(data.did);
-    if (!(doc.alsoKnownAs || []).includes(`at://${value.toLowerCase()}`)) throw new Error('The handle and DID do not agree.');
+    if (!(doc.alsoKnownAs || []).includes(`at://${value.toLowerCase()}`)) throw new Error('That handle doesn’t point back to its account, so it can’t be trusted. Check it with its owner.');
     return data.did;
   }
 
@@ -232,11 +232,21 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
     return { record: validateRecord(data.value), cid: data.cid, source };
   }
 
+  // Suggestions for finding an account by name or handle. The caller still
+  // resolves and verifies the chosen handle.
+  async function searchAccounts(query, signal) {
+    const url = `${APPVIEW}/xrpc/app.bsky.actor.searchActorsTypeahead?${new URLSearchParams({ q: query, limit: '8' })}`;
+    const response = await fetcher(url, { cache: 'no-store', credentials: 'omit', signal });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !Array.isArray(data?.actors)) throw new Error('Account suggestions are unavailable.');
+    return data.actors;
+  }
+
   async function readIdentity(did) {
     const { response, data } = await read(`${APPVIEW}/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`);
     if (!response.ok || data.did !== did) throw new Error('Bluesky details are unavailable. The impact record can still be read.');
     return {
-      did, handle: typeof data.handle === 'string' ? data.handle : did,
+      did, handle: typeof data.handle === 'string' ? data.handle : '',
       displayName: typeof data.displayName === 'string' ? data.displayName : '',
       description: typeof data.description === 'string' ? data.description : '',
       avatar: typeof data.avatar === 'string' && data.avatar.startsWith('https:') ? httpsUrl(data.avatar, 'Avatar') : null,
@@ -394,7 +404,7 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
   }
 
   return {
-    resolveDid, readRecord, readIdentity, publish, unpublish,
+    resolveDid, readRecord, readIdentity, searchAccounts, publish, unpublish,
     listAreas, profilesByArea, projectsByArea, projectsWhere, fundingByFunder,
     readProject: (did, key) => readProjectRecord(did, PROJECT, key),
     readTheory: (did, key) => readProjectRecord(did, THEORY, key),

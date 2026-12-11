@@ -1,3 +1,4 @@
+import { handleOf, NO_HANDLE } from './account-names.js';
 import { el, link } from './dom.js';
 import { validDid } from './profile.js';
 import { suppressedDids } from './moderation.js';
@@ -42,7 +43,7 @@ function entryRows(seen) {
       const details = [text(entry.programme), year, text(entry.kind, 32).replaceAll('-', ' ')].filter((part) => part !== '');
       const status = text(entry.project.status, 32);
       const summary = summaryFirstLine(text(entry.project.summary, 300));
-      const holder = typeof entry.handle === 'string' && entry.handle && entry.handle !== 'handle.invalid' ? `@${entry.handle}` : entry.did;
+      const holder = handleOf(entry) || entry.displayName?.trim() || NO_HANDLE;
       rows.push(el('li', {},
         link(projectPath(entry.did, key), name),
         status && el('span', { className: 'hint project-list-status' }, ` · ${status}`),

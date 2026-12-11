@@ -1,5 +1,6 @@
 import { el, field, supportLinkField } from './dom.js';
 import { areasField } from './area-view.js';
+import { contributorPicker } from './contributor-picker.js';
 import { normaliseArea } from './profile.js';
 import { collectReports, reportEditor, reportFieldValues } from './report-fields.js';
 import { PROJECT, validateProjectRecord } from './projects.js';
@@ -67,7 +68,7 @@ export async function makeProjectRecord(fields, previous, resolveDid, now = new 
   return validateProjectRecord(PROJECT, record);
 }
 
-export function projectForm(fields, { suggestions, onInput, onSubmit, changeRows, hasTheory, handover = false }) {
+export function projectForm(fields, { api, suggestions, onInput, onSubmit, changeRows, hasTheory, handover = false }) {
   const options = statuses.includes(fields.status) ? statuses : [...statuses, fields.status];
   return el('form', { onInput, onSubmit },
     el('fieldset', {},
@@ -85,10 +86,7 @@ export function projectForm(fields, { suggestions, onInput, onSubmit, changeRows
       field('Summary', 'summary', fields.summary, { multiline: true, rows: '4', maxlength: '3000', help: 'Up to 300 characters.' }),
       areasField(fields.areas, suggestions),
       field('Project status', 'status', fields.status, { options, optionLabel: (value) => value || 'No status' }),
-      field('Contributors', 'contributors', fields.contributors, {
-        multiline: true, rows: '3', help: 'Only name people who agreed to be listed. Enter one handle or DID per line.',
-        spellcheck: 'false', autocapitalize: 'none',
-      }),
+      contributorPicker(fields.contributors, { api }),
       el('section', { className: 'editor-section' },
         el('h2', {}, 'Project links'),
         fields.links.map((entry, index) => el('fieldset', { className: 'report-editor' },

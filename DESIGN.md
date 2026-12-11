@@ -286,6 +286,18 @@ Used on profile and area pages. The project name as a link, then its status in h
 #### Text buttons
 Row actions are text buttons: Edit, Remove, Review and publish, Discard, Refresh from source, and suggested tags. No border or fill. Red text with a 2px underline at 0.22em offset, 10px vertical padding, at least 44px high. In a row they wrap in one line with 4px by 20px gaps. Each one names its row for screen readers, such as "Edit Riverside Trust, 2025". Filled and secondary slabs are kept for a form's own actions and for adding a record.
 
+#### Accounts and account search
+An account is named by its display name, then its @handle, then "Unnamed account". A DID is never shown in place of an account; it appears only inside a record's own address under "About this record".
+
+Wherever someone finds a person (homepage lookup, sign-in, handover, contributors), the field is one account search (`app/src/account-search.js`), a combobox over Bluesky's public typeahead:
+- Suggestions show a 32px square photo in a 2px ink frame, the display name in 600 and the @handle. An account without a photo shows its initial in paper on an ink square. Unverified handles (handle.invalid) are never offered. A typed DID still works but is never suggested.
+- The list opens in the flow under the field (2px rule, 2px rules between rows), so it never covers the help line or the next button. The highlighted row is a solid ink fill; hover and arrow keys move the same highlight. While newer results load, the list keeps its rows under a dashed rule and the status says "Searching…".
+- Enter takes the highlighted or the only match. With several and none highlighted, it highlights the first and says how many there are. With the list open, the focus ring sits inside the field.
+- What choosing does is said in the help line: the homepage opens the profile, sign-in continues to sign-in, handover checks the account, contributors adds the person.
+- On a phone the field scrolls to the top when its suggestions would open under the keyboard.
+- Errors follow the form rule: under the field, 600 weight, tied with aria-describedby and aria-invalid, focus on the field.
+- Contributors are a list of people, each with photo, name, handle and a Remove text button. A person is checked as they are added ("Checking…" in the hint line), then stored by DID. A handle that can't be checked keeps its row with the problem in words.
+
 #### Per-record publishing
 Each funding entry is its own public record, published on its own, not with the project review. The editor shows how one record is published:
 - The form opens with its h3 focused. One hint says which fields are required; everything else is optional. No asterisks.

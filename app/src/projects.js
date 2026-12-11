@@ -6,6 +6,7 @@ import strongRef from '../lexicons/com.atproto.repo.strongRef.json' with { type:
 import funding from '../lexicons/org.itfti.funding.json' with { type: 'json' };
 import { httpsUrl } from './profile.js';
 import { tocToText } from './toc-mermaid.mjs';
+import { accountName, handleOf, NO_HANDLE } from './account-names.js';
 
 export const PROJECT = project.id;
 export const THEORY = theory.id;
@@ -45,11 +46,11 @@ export function parseProjectPath(path) {
 
 export async function projectPageHolder(api, did) {
   const identity = await api.readIdentity(did).catch(() => null);
-  const handle = identity?.handle && identity.handle !== 'handle.invalid' ? identity.handle : did;
+  const handle = handleOf(identity);
   return {
-    name: identity?.displayName?.trim() || (handle === did ? did : `@${handle}`),
-    handle: handle === did ? did : `@${handle}`,
-    url: `https://bsky.app/profile/${encodeURIComponent(handle)}`,
+    name: accountName(identity),
+    handle: handle || NO_HANDLE,
+    url: `https://bsky.app/profile/${encodeURIComponent(handle ? handle.slice(1) : did)}`,
   };
 }
 
