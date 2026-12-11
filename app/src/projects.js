@@ -100,3 +100,17 @@ export function sortFunding(entries) {
   return [...entries].sort((a, b) => (b.record.year ?? 0) - (a.record.year ?? 0) ||
     Date.parse(b.record.createdAt) - Date.parse(a.record.createdAt) || b.key.localeCompare(a.key));
 }
+
+// A funder is known by its https website host, lowercased and without "www.",
+// as the public index keys it.
+export function funderHost(website) {
+  try {
+    const url = new URL(website);
+    return url.protocol === 'https:' ? url.hostname.toLowerCase().replace(/^www\./, '') : '';
+  } catch {
+    return '';
+  }
+}
+
+export const FUNDER_PREFIX = '/funder/';
+export const funderPath = (host) => `${FUNDER_PREFIX}${encodeURIComponent(host)}`;

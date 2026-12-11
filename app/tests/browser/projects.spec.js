@@ -241,11 +241,12 @@ test('a project page lists its funding, newest first, with other applications ap
   const awarded = funding.locator('.funding-list').first().locator('li');
   await expect(awarded).toHaveCount(2);
   await expect(awarded.first()).toContainText('Riverside Trust · Open Tools Fund · 2025 · grant · £12,000');
-  await expect(awarded.first().getByRole('link', { name: 'Riverside Trust', exact: true })).toHaveAttribute('href', 'https://riverside-trust.example');
+  await expect(awarded.first().getByRole('link', { name: 'Riverside Trust', exact: true })).toHaveAttribute('href', '/funder/riverside-trust.example');
   await expect(awarded.first().getByRole('link', { name: 'Evidence for Riverside Trust, 2025', exact: true })).toHaveAttribute('href', 'https://riverside-trust.example/grants/maple-desk');
   await expect(awarded.nth(1)).toContainText('Small Grants · 2024');
   await expect(funding.getByRole('heading', { name: 'Other applications', exact: true })).toBeVisible();
   await expect(funding.locator('.funding-list').nth(1)).toContainText('Hillside Fund · 2025Not funded');
+  await expect(funding.getByRole('link', { name: 'Hillside Fund', exact: true })).toHaveAttribute('href', 'https://hillside.example');
   await expect(page.getByText('Other Project Funder')).toHaveCount(0);
 });
 

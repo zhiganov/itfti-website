@@ -50,6 +50,7 @@ main > h1 { margin-bottom: 24px; }
 .button { display: inline-block; border: 3px solid var(--ink); background: var(--ink); color: var(--paper); padding: 12px 22px; font: 700 1.25rem/1.2 var(--display); text-align: center; text-decoration: none; transition: background-color .2s ease-out, color .2s ease-out; min-height: 48px; }
 .button:hover { background: var(--ink-hover); border-color: var(--ink-hover); color: var(--paper); }
 .button:active { transform: translateY(1px); }
+.button[hidden] { display: none; }
 .button.secondary { background: var(--paper); color: var(--ink); }
 .button.secondary:hover { background: var(--ink); color: var(--paper); }
 .button.small { font-size: 1.125rem; }
@@ -112,11 +113,11 @@ details[open] summary { margin-bottom: 16px; }
 .area-suggestions { margin-top: 12px; }
 .suggested-tags { display: flex; flex-wrap: wrap; gap: 0 16px; }
 .suggested-tags button { overflow-wrap: anywhere; max-width: 100%; text-align: left; }
-.area-page { overflow-wrap: anywhere; }
-.area-page > section { max-width: 68ch; }
-.area-page .button[hidden] { display: none; }
+.area-page, .funder-page { overflow-wrap: anywhere; }
+.area-page > section, .funder-page > section { max-width: 68ch; }
 .area-results { margin-bottom: 24px; }
-.area-results a { font-weight: 600; }
+.area-results li > a:first-child { font-weight: 600; }
+.funder-next p + p { margin-top: 8px; }
 .reports { list-style: none; padding: 0; margin: 0; }
 .reports li { padding-block: 18px; border-bottom: 2px solid var(--ink); overflow-wrap: anywhere; }
 .reports li:first-child { padding-top: 0; }
