@@ -1,5 +1,6 @@
 import { authMetadata } from './config.js';
 import { boundedFetch } from './transport.js';
+import { rememberSignedIn, signedInHint } from './signed-in.js';
 
 export function createAuth({
   loadSdk = () => import('@atproto/oauth-client-browser'),
@@ -21,6 +22,7 @@ export function createAuth({
         // Lifecycle hooks are constructor options in the pinned SDK.
         onSessionDeleted(sub) {
           deletedSubjects.add(sub);
+          if (sub === signedInHint()) rememberSignedIn('');
           if (sub === activeSubject) {
             activeSubject = null;
             revision++;
@@ -49,6 +51,7 @@ export function createAuth({
       const session = result?.session || null;
       if (startedAt !== revision || (session && deletedSubjects.has(session.sub))) return null;
       activeSubject = session?.sub || null;
+      rememberSignedIn(activeSubject);
       return session;
     },
     async signIn(input) {
@@ -60,6 +63,7 @@ export function createAuth({
       await session.signOut();
       revision++;
       activeSubject = null;
+      rememberSignedIn('');
       deletedSubjects.add(session.sub);
       initPromise = Promise.resolve(undefined);
     },

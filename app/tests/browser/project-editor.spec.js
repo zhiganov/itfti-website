@@ -282,7 +282,7 @@ test('the unclaimed draft previews and publishes an outside reading after approv
   expectWrites(account, ['createRecord', projectCollection], ['createRecord', theoryCollection], ['putRecord', projectCollection]);
   expect(account.getRecord(projectCollection, key).value.unclaimed).toBeUndefined();
   await publicLink(page).click();
-  await expect(page.getByText('No stated theory of change has been published.', { exact: true })).toBeVisible();
+  await expect(page.getByText('You haven’t published a theory of change for this project yet.', { exact: true })).toBeVisible();
   await expect(disclosure).toHaveCount(0);
 });
 
