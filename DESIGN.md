@@ -219,6 +219,12 @@ Footer display type uses its own local roles above, not a larger global heading 
 ### App (app.itfti.org)
 The app shares the site's ink, paper, slab heads and square controls. Its own stylesheet (`app/src/styles.css`) sets local values: filled buttons with a 3px border and 12px 22px padding, inputs with a 2px border at least 48px high, and a 1280px content width. Sections are divided by 2px or 4px rules. Context panels are topped by an 8px rule. Status is said in words, never in a badge.
 
+#### Diagrams, disabled controls and states
+- **Theory-of-change diagrams** follow The One Ink Rule. Every node is paper with an ink rule; node kinds differ by rule weight and style, not fill: activities and outputs 1px, outcomes 2px, impacts 3px, conditions dashed. Edge labels sit on paper with a little room around the words. The shared generator's light fills are mapped to ink in the app (`inkDiagram` in `app/src/theory-diagram.js`).
+- **Disabled controls** stay in full ink, never a faded tint. A dashed rule says "not now" (The Line Form Rule): a dashed border on buttons, a dashed underline on text buttons. Placeholders are ink in italic.
+- **A report's state** (Withdrawn, Corrected) is a bold word on its own line, not a bordered badge.
+- **List items** wrap like paragraphs (`text-wrap: pretty`), so a single word isn't left on a last line. Theory claims keep a 62ch measure.
+
 #### Record dates
 Dates are en-GB long dates in UTC, such as "4 December 2026". Each is a `time` element carrying the ISO datetime.
 

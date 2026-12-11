@@ -4,9 +4,36 @@ import { tocToMermaid } from './toc-mermaid.mjs';
 let renderer;
 let nextId = 0;
 
+const INK = '#890405';
+const PAPER = '#f7f5f2';
+
+// One ink on paper (DESIGN.md, The One Ink Rule). The shared generator gives
+// node kinds light fills; here kinds differ by rule weight and style instead.
+const inkClasses = {
+  activity: `fill:${PAPER},stroke:${INK},stroke-width:1px`,
+  output: `fill:${PAPER},stroke:${INK},stroke-width:1px`,
+  outcome: `fill:${PAPER},stroke:${INK},stroke-width:2px`,
+  impact: `fill:${PAPER},stroke:${INK},stroke-width:3px`,
+  condition: `fill:${PAPER},stroke:${INK},stroke-width:1px,stroke-dasharray:4 3`,
+};
+
+export function inkDiagram(text) {
+  return text.replace(/^(\s*classDef (\w+)) .*$/gm, (line, head, kind) => inkClasses[kind] ? `${head} ${inkClasses[kind]}` : line);
+}
+
 function loadMermaid() {
   renderer ||= import('mermaid').then(({ default: mermaid }) => {
-    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' });
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'strict',
+      theme: 'base',
+      themeVariables: {
+        background: PAPER, mainBkg: PAPER, primaryColor: PAPER, secondaryColor: PAPER, tertiaryColor: PAPER,
+        primaryTextColor: INK, secondaryTextColor: INK, tertiaryTextColor: INK, textColor: INK, nodeTextColor: INK,
+        primaryBorderColor: INK, lineColor: INK, edgeLabelBackground: PAPER, clusterBkg: PAPER, clusterBorder: INK,
+        fontFamily: '"Libre Franklin", system-ui, sans-serif',
+      },
+    });
     return mermaid;
   });
   return renderer;
@@ -28,7 +55,7 @@ export function theoryDiagram(record) {
       const mermaid = await loadMermaid();
       if (!figure.isConnected || direction !== nextDirection) return;
       document.body.append(workspace);
-      const { svg } = await mermaid.render(`itfti-toc-${++nextId}`, tocToMermaid(record, { direction: nextDirection }), workspace);
+      const { svg } = await mermaid.render(`itfti-toc-${++nextId}`, inkDiagram(tocToMermaid(record, { direction: nextDirection })), workspace);
       if (!figure.isConnected || direction !== nextDirection) return;
       // Mermaid returns sanitized SVG in strict mode. Parse it off the page
       // before fitting the diagram to its scroll container.
