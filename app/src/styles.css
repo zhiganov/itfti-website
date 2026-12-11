@@ -22,12 +22,14 @@ h1, h2, h3, p { margin: 0; }
 h1, h2, h3 { font-family: var(--display); text-wrap: balance; }
 h1 { font-size: clamp(2.25rem, 1.5rem + 2.6vw, 4.6rem); line-height: 1.05; letter-spacing: -.01em; }
 h2 { font-size: 1.75rem; line-height: 1.15; }
-p { max-width: 68ch; text-wrap: pretty; }
+p, li { text-wrap: pretty; }
+p { max-width: 68ch; }
 p + p { margin-top: 1rem; }
 button, input, textarea, select { font: inherit; color: inherit; border-radius: 0; }
 button, input, textarea { caret-color: var(--ink); }
 button { cursor: pointer; }
-button:disabled { cursor: not-allowed; opacity: .6; }
+/* Disabled controls stay in full ink: a dashed rule says "not now" (The Line Form Rule). */
+button:disabled { cursor: not-allowed; border-style: dashed; }
 .site-header, main, .site-footer { width: min(100% - 2 * clamp(20px, 5vw, 72px), 1280px); margin-inline: auto; }
 .site-header { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-block: 24px; border-bottom: 4px solid var(--ink); }
 .brand { display: flex; align-items: center; gap: 14px; font: 700 1.75rem var(--display); text-decoration: none; }
@@ -64,7 +66,7 @@ main > h1 { margin-bottom: 24px; }
 .field label { display: block; font-weight: 600; margin-bottom: 8px; }
 .field input, .field textarea, .field select { display: block; width: 100%; border: 2px solid var(--ink); padding: 12px; background: var(--paper); min-height: 48px; }
 .field textarea { resize: vertical; min-height: 100px; }
-input::placeholder, textarea::placeholder { color: var(--ink); opacity: .8; }
+input::placeholder, textarea::placeholder { color: var(--ink); opacity: 1; font-style: italic; }
 .field .hint { margin-top: 8px; }
 .field:has(#summary) { margin-bottom: 8px; }
 #summary-count { margin-bottom: 24px; font-variant-numeric: tabular-nums; }
@@ -124,7 +126,8 @@ details[open] summary { margin-bottom: 16px; }
 .report-title { font-weight: 600; font-size: 1.125rem; }
 .report-context { margin-top: 8px; font-size: .875rem; }
 .reports-note { margin-bottom: 18px; }
-.report-flag { display: block; width: fit-content; margin-bottom: 10px; padding: 2px 10px; border: 2px solid var(--ink); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .8125rem; }
+/* A report's state is said in words, not as a badge. */
+.report-flag { display: block; margin-bottom: 8px; font-weight: 700; }
 .report-flagged .report-status { display: block; margin-bottom: 8px; font-weight: 600; }
 .report-flagged .report-title { font-weight: 400; }
 .plain-links { padding-left: 20px; }
@@ -156,7 +159,7 @@ main > .record, .record-source > * { max-width: 850px; }
 .record-source > a { display: inline-block; margin-top: 16px; }
 .record-source .text-button { margin-top: 12px; }
 
-.toc-claims { padding-inline-start: 1.5em; margin-block: 16px; max-width: 72ch; }
+.toc-claims { padding-inline-start: 1.5em; margin-block: 16px; max-width: 62ch; }
 .toc-claims li + li { margin-top: 12px; }
 .project-page { overflow-wrap: anywhere; }
 .project-disclosure { max-width: 68ch; margin-block: 20px 28px; padding-bottom: 16px; border-bottom: 2px solid var(--ink); overflow-wrap: anywhere; }
@@ -210,3 +213,9 @@ main > .record, .record-source > * { max-width: 850px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+/* Mermaid edge labels: paper behind the words, with room around them. */
+.toc-diagram .edgeLabel p, .toc-render-workspace .edgeLabel p { padding: 1px 6px; }
+.toc-diagram .labelBkg, .toc-render-workspace .labelBkg { background-color: var(--paper) !important; }
+.button:disabled, .button:disabled:hover { background: var(--paper); color: var(--ink); border-color: var(--ink); transform: none; }
+.text-button:disabled { text-decoration-style: dashed; }
