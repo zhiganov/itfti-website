@@ -395,3 +395,8 @@ nav a[aria-current="page"] { text-decoration-thickness: 4px; }
 .record-date { white-space: nowrap; }
 .record-preview-detail { display: block; margin-top: 4px; padding-left: 14px; border-left: 2px solid var(--ink); font-weight: 400; font-size: .875rem; line-height: 1.6; overflow-wrap: anywhere; }
 .record-field-preview { margin-top: 6px; }
+
+/* What others say about a project, from Hypercerts (#140): same quote rule
+   as cited posts; each item ends with its source. */
+.hypercerts-list > li + li { margin-top: 18px; }
+.hypercerts-list time { white-space: nowrap; }

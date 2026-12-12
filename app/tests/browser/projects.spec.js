@@ -381,6 +381,45 @@ test('a report that is a record keeps its title on the link and says what the re
   expect(await report.locator('.record-preview').evaluate((node) => getComputedStyle(node).fontWeight)).toBe('400');
 });
 
+test('what others say on Hypercerts follows Funding, each with its source, and is absent when there is nothing', async ({ page }) => {
+  const pageUri = `at://${owner}/${projectCollection}/${projectKey}`;
+  const ref = { uri: pageUri, cid: 'bafy' };
+  await mockProjectRequests(page, {
+    funding: [fundingEntry('3mwcj3b6uak4a', { year: 2025 })],
+    hypercerts: {
+      evaluations: [{ uri: `at://${contributor}/org.hypercerts.context.evaluation/3leval`, record: {
+        $type: 'org.hypercerts.context.evaluation', subject: ref, evaluators: [{ did: contributor }],
+        summary: 'The drop-ins reached the people they set out to reach.', createdAt: '2026-05-01T09:00:00Z' } }],
+      attachments: [{ uri: `at://${contributor}/org.hypercerts.context.attachment/3latt`, record: {
+        $type: 'org.hypercerts.context.attachment', subjects: [ref], contentType: 'evidence', title: 'Site visit notes',
+        content: [{ uri: 'https://example.org/visit' }], createdAt: '2026-06-01T09:00:00Z' } }],
+      acknowledgements: [{ uri: `at://${contributor}/org.hypercerts.context.acknowledgement/3lack`, record: {
+        $type: 'org.hypercerts.context.acknowledgement', subject: ref, acknowledged: true, createdAt: '2026-04-01T09:00:00Z' } }],
+    },
+  });
+  await page.goto(projectUrl);
+  const others = page.locator('section').filter({ has: page.getByRole('heading', { name: 'What others say about this project', exact: true }) });
+  const items = others.locator('.hypercerts-list > li');
+  await expect(items).toHaveCount(3);
+  await expect(items.nth(0)).toContainText('Evidence added by @mira.example · 1 June 2026: Site visit notes');
+  await expect(items.nth(0).getByRole('link', { name: 'Site visit notes', exact: true })).toHaveAttribute('href', 'https://example.org/visit');
+  await expect(items.nth(1)).toContainText('Review by @mira.example · 1 May 2026');
+  await expect(items.nth(1).locator('q')).toHaveText('The drop-ins reached the people they set out to reach.');
+  await expect(items.nth(2)).toContainText('Confirmed by @mira.example · 1 April 2026');
+  await expect(items.nth(2)).toContainText('Published by @mira.example via Hypercerts');
+  await expect(items.nth(2).getByRole('link', { name: 'Hypercerts', exact: true }))
+    .toHaveAttribute('href', `https://pdsls.dev/at://${contributor}/org.hypercerts.context.acknowledgement/3lack`);
+  // It comes straight after Funding.
+  const headings = await page.locator('main h2').allTextContents();
+  expect(headings[headings.indexOf('Funding') + 1]).toBe('What others say about this project');
+  // Unreachable or empty, the page has no such section.
+  await mockProjectRequests(page);
+  await page.goto(projectUrl);
+  await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
+  await expect(page.locator('.funding-list, .hypercerts-list')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'What others say about this project' })).toHaveCount(0);
+});
+
 test('an unclaimed page shows only funding with evidence, says who states it, and no funding shows no section', async ({ page }) => {
   await mockProjectRequests(page, { project: { unclaimed: true }, funding: [
     fundingEntry('3mwcj3b6uak4a', { programme: 'Without evidence' }),
