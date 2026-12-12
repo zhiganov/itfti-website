@@ -12,6 +12,8 @@ import { el, link, field, notice, supportLinkField } from './dom.js';
 import { identityView, recordView } from './views.js';
 import { accountField, validHandle } from './account-search.js';
 import { handleOf } from './account-names.js';
+import { forgetNotificationCount, NOTIFICATIONS_PATH, newNotificationCount, showNotifications } from './notifications.js';
+import { signedInHint } from './signed-in.js';
 import { suppressedDids } from './moderation.js';
 import { publicProject, showProfileProjects } from './project-view.js';
 import { editProject, listEditableProjects, PROJECTS_PATH, projectEditorPath } from './project-editor.js';
@@ -74,7 +76,21 @@ function navigate(path, { replace = false } = {}) {
   render();
 }
 
+// Shown only when this device has a signed-in account. The count is what's
+// new since that account last opened Notifications.
+function notificationsNav() {
+  const did = signedInHint();
+  if (!validDid(did)) return null;
+  const anchor = link(NOTIFICATIONS_PATH, 'Notifications');
+  newNotificationCount(api, did).then((count) => {
+    // On the page itself the list has just been seen, so no count.
+    if (count > 0 && anchor.isConnected && location.pathname !== NOTIFICATIONS_PATH) anchor.textContent = `Notifications (${count} new)`;
+  }).catch(() => { /* The link works without a count. */ });
+  return anchor;
+}
+
 function shell() {
+  const notificationsLink = notificationsNav();
   root.replaceChildren(
     el('a', { href: '#main', className: 'skip-link' }, 'Skip to content'),
     el('header', { className: 'site-header' },
@@ -82,7 +98,7 @@ function shell() {
         className: 'brand', 'aria-label': 'ItFtI impact profiles home',
       }),
       el('nav', { 'aria-label': 'Main navigation' },
-        link('/edit', 'Your profile'), link(PROJECTS_PATH, 'Your projects'), link('https://itfti.org', 'About ItFtI'),
+        link('/edit', 'Your profile'), link(PROJECTS_PATH, 'Your projects'), notificationsLink, link('https://itfti.org', 'About ItFtI'),
       ),
     ),
     currentMain = el('main', { id: 'main', tabindex: '-1' }),
@@ -550,7 +566,8 @@ async function projectEditor(main, path, route, version) {
     reload: () => { dirty = false; render(); },
     replaceEditorKey: (key) => replacePath(projectEditorPath(key)),
     setDirty: (value) => { dirty = value; },
-    setWorking: (value) => { writing = value; },
+    // A finished write can change what needs you, so count again next time.
+    setWorking: (value) => { writing = value; if (!value) forgetNotificationCount(); },
     signOut: async () => {
       if (dirty && !window.confirm('Discard this draft and sign out?')) return;
       try {
@@ -566,6 +583,44 @@ async function projectEditor(main, path, route, version) {
   };
   if (route.list) await listEditableProjects(main, context);
   else await editProject(main, context, route.key);
+}
+
+async function notificationsPage(main, version) {
+  document.title = 'Notifications · ItFtI';
+  main.append(notice('Checking your sign-in…'));
+  let signedIn;
+  try {
+    signedIn = await auth.init();
+  } catch {
+    if (version === routeVersion) loginView(main, 'Your sign-in could not be restored. Sign in again.', { returnTo: NOTIFICATIONS_PATH });
+    return;
+  }
+  if (version !== routeVersion) return;
+  if (!validDid(signedIn?.sub)) {
+    loginView(main, '', { returnTo: NOTIFICATIONS_PATH });
+    return;
+  }
+  const ownsRoute = () => version === routeVersion;
+  await showNotifications(main, {
+    api, did: signedIn.sub, ownsRoute,
+    signOut: async () => {
+      try {
+        await auth.signOut(signedIn);
+        session = null;
+        forgetNotificationCount();
+        if (ownsRoute()) navigate('/', { replace: true });
+      } catch {
+        if (ownsRoute()) main.append(notice('Sign-out could not be confirmed. Try again.', true));
+      }
+    },
+    // Clear the count in the navigation once the list has been seen.
+    // On a first visit the navigation was drawn before sign-in was known; add the link.
+    onSeen: () => {
+      const anchor = document.querySelector(`nav a[href="${NOTIFICATIONS_PATH}"]`);
+      if (anchor) anchor.textContent = 'Notifications';
+      else document.querySelector(`nav a[href="${PROJECTS_PATH}"]`)?.after(link(NOTIFICATIONS_PATH, 'Notifications'));
+    },
+  });
 }
 
 function privacy(main) {
@@ -619,6 +674,7 @@ function render() {
   if (path === '/') home(main, version);
   else if (['/edit', '/oauth/callback'].includes(path)) editor(main, version);
   else if (path === '/privacy') privacy(main);
+  else if (path === NOTIFICATIONS_PATH) void notificationsPage(main, version);
   else if (projectRoute) void projectEditor(main, path, projectRoute, version);
   else if (path.startsWith('/project/')) void publicProject(main, api, path);
   else if (path === '/area' || path.startsWith(AREA_PREFIX)) publicArea(main, api, path);

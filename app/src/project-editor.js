@@ -2,7 +2,7 @@ import { newProjectKey } from './api.js';
 import { el, field, link, notice } from './dom.js';
 import { ITF_INSTALL_URL } from './config.js';
 import { accountField } from './account-search.js';
-import { accountName } from './account-names.js';
+import { handoversFor, offerRow, waitingRow } from './handovers.js';
 import { DRAFT_MAX_BYTES } from './draft.js';
 import { recordsEqual } from './profile.js';
 import { parseProjectDraft } from './project-draft.js';
@@ -25,22 +25,6 @@ const heading = (title, signOut) => el('div', { className: 'heading-row' },
   el('h1', { tabindex: '-1' }, title),
   el('button', { type: 'button', className: 'text-button', onClick: signOut }, 'Sign out'));
 
-const indexName = (entry) => accountName(entry);
-
-// Handovers that need this account: pages offered to it, and pages it offered
-// that the other account has started from. Read from the public index.
-async function handoversFor(api, did, own) {
-  const offeredToMe = (await api.projectsWhere({ offeredTo: did })).filter((entry) => entry.did !== did);
-  const started = new Map(own.filter(({ record }) => record.movedFrom).map(({ key, record }) => [record.movedFrom, key]));
-  const offers = offeredToMe.map((entry) => ({ ...entry, mine: started.get(entry.uri) || null }));
-  const waiting = [];
-  for (const { key, record } of own.filter(({ record: page }) => page.offeredTo && !page.movedTo)) {
-    const uri = `at://${did}/${PROJECT}/${key}`;
-    const pages = (await api.projectsWhere({ movedFrom: uri })).filter((entry) => entry.did === record.offeredTo);
-    if (pages.length) waiting.push({ key, record, page: pages[0] });
-  }
-  return { offers, waiting };
-}
 
 export async function listEditableProjects(main, { api, signedIn, ownsRoute, reload, signOut }) {
   main.replaceChildren(heading('Your projects', signOut), notice('Loading projects from your account…'));
@@ -51,23 +35,24 @@ export async function listEditableProjects(main, { api, signedIn, ownsRoute, rel
     const handovers = await handoversFor(api, signedIn.sub, all).catch(() => null);
     if (!ownsRoute()) return;
     const waitingKeys = new Set(handovers?.waiting.map(({ key }) => key));
-    main.replaceChildren(heading('Your projects', signOut),
+    // replaceChildren would print a skipped part as "false", so leave those out.
+    main.replaceChildren(...[heading('Your projects', signOut),
       el('p', { className: 'lede' }, 'Create a public project in your account, or edit one you already published.'),
       actions(link(projectEditorPath(), 'New project', { className: 'button' })),
       handovers?.waiting.length > 0 && el('section', { className: 'work-section handover-list', 'aria-labelledby': 'waiting-title' },
         el('h2', { id: 'waiting-title' }, 'Waiting for you'),
         el('p', { className: 'hint' }, 'They started their page from one you offered them. Mark yours moved to finish the handover.'),
-        el('ul', { className: 'plain-links' }, handovers.waiting.map(({ key, record, page }) => el('li', {},
-          el('p', {}, `${indexName(page)} started their page from ${record.name}: `, link(projectPath(page.did, page.key), page.record.name), '.'),
-          link(`${projectEditorPath(key)}#handover`, `Mark ${record.name} moved`, { className: 'button secondary small' }))))),
+        el('ul', { className: 'plain-links' }, handovers.waiting.map((entry) => {
+          const { text, step } = waitingRow(entry);
+          return el('li', {}, el('p', {}, text), step);
+        }))),
       handovers?.offers.length > 0 && el('section', { className: 'work-section handover-list', 'aria-labelledby': 'offered-title' },
         el('h2', { id: 'offered-title' }, 'Offered to you'),
         el('p', { className: 'hint' }, 'Other accounts offered you these pages. Start your own page from one to take it over.'),
-        el('ul', { className: 'plain-links' }, handovers.offers.map((entry) => el('li', {},
-          el('p', {}, link(projectPath(entry.did, entry.key), entry.record.name), `, offered by ${indexName(entry)}.`),
-          entry.mine
-            ? el('p', { className: 'hint' }, 'You started your page: ', link(projectEditorPath(entry.mine), 'open it'), `. ${indexName(entry)} still needs to mark theirs moved.`)
-            : link(`${projectEditorPath()}?from=${encodeURIComponent(entry.uri)}`, 'Start your page from this one', { className: 'button secondary small' }))))),
+        el('ul', { className: 'plain-links' }, handovers.offers.map((entry) => {
+          const { text, step } = offerRow(entry);
+          return el('li', {}, el('p', {}, text), step);
+        }))),
       el('section', { className: 'work-section' }, el('h2', {}, 'Published projects'),
         projects.length ? el('ul', { className: 'plain-links' }, projects.map(({ key, record }) =>
           el('li', {}, link(projectEditorPath(key), record.name),
@@ -78,7 +63,7 @@ export async function listEditableProjects(main, { api, signedIn, ownsRoute, rel
       moved.length > 0 && el('section', { className: 'work-section' }, el('h2', {}, 'Moved'),
         el('p', { className: 'hint' }, 'You handed these pages to other accounts. Each old page now links to the new one.'),
         el('ul', { className: 'plain-links' }, moved.map(({ key, record }) =>
-          el('li', {}, link(projectEditorPath(key), record.name), el('span', { className: 'hint project-list-status' }, ' · moved'))))));
+          el('li', {}, link(projectEditorPath(key), record.name), el('span', { className: 'hint project-list-status' }, ' · moved')))))].filter(Boolean));
   } catch {
     if (ownsRoute()) main.replaceChildren(heading('Your projects', signOut),
       notice('Your projects could not be loaded.', true), button('Reload from account', reload));
@@ -847,7 +832,7 @@ export async function editProject(main, context, key) {
     if (started) {
       return el('section', attrs, title,
         el('p', {}, 'You already started your page from this one: ', link(projectEditorPath(started.key), started.record.name), '.'),
-        el('p', {}, `${holderName} still needs to mark the old page moved. It shows under Waiting for you on their Your projects page.`));
+        el('p', {}, `${holderName} still needs to mark the old page moved. It shows on their Notifications and Your projects pages.`));
     }
     const view = theory?.record.view === 'inferred';
     return el('section', attrs, title,
@@ -880,7 +865,7 @@ export async function editProject(main, context, key) {
     const texts = {
       complete: () => [el('p', {}, 'Started from ', old, ` by ${holderName}. That page now links here.`)],
       waiting: () => [el('p', {}, `${holderName} still needs to mark `, old, ' moved.'),
-        el('p', { className: 'hint' }, 'It shows under Waiting for you on their Your projects page. Until then, both pages are public.')],
+        el('p', { className: 'hint' }, 'It shows on their Notifications and Your projects pages. Until then, both pages are public.')],
       withdrawn: () => [el('p', {}, `${holderName} withdrew the offer of `, old, '. Your page stands on its own.')],
     };
     return el('div', { className: 'review-note origin-note', role: 'status' }, texts[state]());
@@ -932,7 +917,7 @@ export async function editProject(main, context, key) {
       }
       return section(
         el('p', {}, checked ? `Offered to ${name}. They haven’t started their page yet.` : `Offered to ${name}. Their projects could not be checked.`),
-        el('p', {}, `It shows under Offered to you on their Your projects page when they sign in with ${offer.handle || name}. We don’t send messages, so you can also send them this link.`),
+        el('p', {}, `It shows on their Notifications and Your projects pages when they sign in with ${offer.handle || name}. We don’t send emails, so you can also send them this link.`),
         copyField(startLink()),
         actions(button('Check again', checkOffer, true)),
         el('button', { type: 'button', className: 'text-button', onClick: withdrawOffer }, 'Withdraw the offer'));

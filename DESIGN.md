@@ -304,6 +304,16 @@ A profile lists the other accounts' project pages that name this person as a con
 - The person named, signed in on this device, sees a context panel under the list (8px top rule, aside labelled "For you only"). It opens with "Only you see this." and says they can't confirm yet. Each project gets an email link, "Ask to hide me on [project]", whose body carries the page and their profile. The panel says what happens: ItFtI stops showing them on that project's page and on this list; the project's own record isn't changed. Hidden pairs live in `app/src/moderation.js` (`hiddenContributors`), next to account takedowns.
 - If the index can't be read, a hint says so with a "Try again" text button.
 
+#### Notifications
+`/notifications` lists what involves the signed-in account, read from the public index, in three groups, each a work section with a hint under its h2:
+- **Waiting for you:** pages offered to you ("Start your page from [project]") and pages that started from yours ("Mark [project] moved"), as secondary buttons.
+- **Waiting for someone else:** offers you already started from, and your offers the other account hasn't started yet. No button.
+- **Projects that name you:** the project name is the link; no button.
+
+Handover rows use the same sentences and steps as Your projects (`app/src/handovers.js`). Rows sit between 2px rules at a 68ch measure, each with a "Page updated [date]" hint. An event this device hasn't shown before starts with "New:" in 600 weight; seen events are remembered by event, not date, so an edit doesn't make one new again. The page is headed by the h1 and a Sign out text button, focus lands on the h1, and a closing hint says the list comes from the index, what's seen stays on this device, and no emails are sent.
+
+The navigation shows "Notifications" only on a device with a signed-in account, with the count in words, "Notifications (2 new)", counting new events that need a step or name you. Any project write clears the cached count, and a count read that started before the page was seen is dropped.
+
 #### Per-record publishing
 Each funding entry is its own public record, published on its own, not with the project review. The editor shows how one record is published:
 - The form opens with its h3 focused. One hint says which fields are required; everything else is optional. No asterisks.

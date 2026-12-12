@@ -318,3 +318,11 @@ main > .record, .record-source > * { max-width: 850px; }
 .toc-diagram .labelBkg, .toc-render-workspace .labelBkg { background-color: var(--paper) !important; }
 .button:disabled, .button:disabled:hover { background: var(--paper); color: var(--ink); border-color: var(--ink); transform: none; }
 .text-button:disabled { text-decoration-style: dashed; }
+/* Notifications: one event per row, its step under it. */
+.notification-list { list-style: none; padding: 0; margin: 0; max-width: 68ch; }
+.notification-list li { padding-block: 16px; border-bottom: 2px solid var(--ink); }
+.notification-list li:first-child { border-top: 2px solid var(--ink); }
+.notification-list .hint { margin-top: 4px; }
+.notification-list .button { margin-top: 12px; }
+.work-section > .hint + .notification-list { margin-top: 16px; }
+.notifications-note { margin-top: 32px; }
