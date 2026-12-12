@@ -645,6 +645,7 @@ test('a pasted Bluesky link is checked when the field is left and saved as the r
   const account = await mockAccount({ existing: true });
   account.store('app.bsky.feed.post', '3lpost', { $type: 'app.bsky.feed.post', text: 'Riverside Trust funds us.', createdAt: '2026-03-03T10:00:00Z' });
   await page.goto(editorProjectUrl);
+  await openTab(page, 'Funding');
   const section = fundingSection(page);
   await section.getByRole('button', { name: 'Add funding', exact: true }).click();
   await fillFunding(page, { year: '2025' });
