@@ -36,7 +36,7 @@ function markSeen(did, events) {
   cachedCount = { did, count: 0, at: Date.now() };
 }
 
-// Every event, in three groups. Waiting on others never counts as new.
+// Every event, in three groups. Waiting for someone else never counts as new.
 export async function notificationsFor(api, did) {
   const own = await api.listProjects(did);
   const [handovers, named] = await Promise.all([handoversFor(api, did, own), api.projectsWhere({ contributor: did })]);
@@ -101,7 +101,7 @@ export async function showNotifications(main, { api, did, ownsRoute, onSeen, sig
   const title = el('h1', { tabindex: '-1' }, 'Notifications');
   const top = el('div', { className: 'heading-row' }, title,
     el('button', { type: 'button', className: 'text-button', onClick: signOut }, 'Sign out'));
-  const intro = el('p', { className: 'lede' }, 'Handovers that need your step, ones waiting on someone else, and projects that name you.');
+  const intro = el('p', { className: 'lede' }, 'Handovers waiting for you or for someone else, and projects that name you.');
   main.replaceChildren(top, intro, notice('Checking the project index…'));
   let events;
   try {
@@ -123,8 +123,8 @@ export async function showNotifications(main, { api, did, ownsRoute, onSeen, sig
   // replaceChildren would print a skipped part as "false", so leave those out.
   main.replaceChildren(...[top, intro,
     events.length === 0 && el('p', {}, 'Nothing needs you right now.'),
-    group('step-title', 'Needs your step', 'Start your page from one offered to you, or mark yours moved once they’ve started theirs.', of('step'), fresh),
-    group('others-title', 'Waiting on others', 'Nothing to do here until the other account takes its step.', of('others'), fresh),
+    group('step-title', 'Waiting for you', 'Start your page from one offered to you, or mark yours moved once they’ve started theirs.', of('step'), fresh),
+    group('others-title', 'Waiting for someone else', 'Nothing to do here until the other account does its part.', of('others'), fresh),
     group('named-title', 'Projects that name you', ['These projects list you as a contributor. You can’t confirm it yet. They also show on ', link(profilePath(did), 'your profile'), '.'], of('named'), fresh),
     el('p', { className: 'hint notifications-note' }, 'This list comes from the public project index, so a change can take a few minutes to show. What you’ve seen is kept on this device only. We don’t send emails.')].filter(Boolean));
   title.focus();

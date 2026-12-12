@@ -132,9 +132,9 @@ async function loadOffered(api, did, uri) {
     try {
       const author = await api.resolveDid(theoryRef.actor);
       const [found, label] = await Promise.all([api.readTheory(author, theoryRef.key), projectPageHolder(api, author)]);
-      return { title: found?.record.title || 'A reading', author: label.name };
+      return { title: found?.record.title || 'An assessment', author: label.name };
     } catch {
-      return { title: 'A reading', author: 'another account' };
+      return { title: 'An assessment', author: 'another account' };
     }
   }));
   return {
@@ -200,7 +200,7 @@ function theoryRecord(draft, { uri, cid }) {
 function checkTheoryForProject(theory, project) {
   if (theory && !allowsTheoryView(theory.view, project)) {
     throw new Error(theory.view === 'inferred'
-      ? 'Use a stated theory of change on your project page. This draft contains an inferred reading.'
+      ? 'Use a stated theory of change on your project page. This draft has an assessment instead.'
       : 'This draft uses an unsupported theory of change view.');
   }
 }
@@ -853,8 +853,8 @@ export async function editProject(main, context, key) {
         : `${funding.length} funding entries are copied as drafts. Once your page is published, they wait under Funding, kept on this device, until you review each one.`),
       readings.length > 0 && el('div', {},
         el('p', {}, readings.length === 1
-          ? 'Also copied: a reading this page lists, another account’s view of how the project works.'
-          : `Also copied: ${readings.length} readings this page lists, other accounts’ views of how the project works.`),
+          ? 'Also copied: an assessment this page lists, by another account.'
+          : `Also copied: ${readings.length} assessments this page lists, by other accounts.`),
         el('ul', {}, readings.map(({ title: readingTitle, author }) => el('li', {}, `${readingTitle}, by ${author}`))),
         el('p', { className: 'hint' }, readings.length === 1 ? 'It shows on your page once the move is complete.' : 'They show on your page once the move is complete.')));
   }
@@ -910,7 +910,7 @@ export async function editProject(main, context, key) {
               [leftBehind.theories.length && `${leftBehind.theories.length} theory ${leftBehind.theories.length === 1 ? 'version' : 'versions'}`,
                 leftBehind.funding.length && `${leftBehind.funding.length} funding ${leftBehind.funding.length === 1 ? 'entry' : 'entries'}`].filter(Boolean).join(' and '),
             ]),
-            leftCount > 0 && el('p', { className: 'hint' }, 'If you keep them, they stay in your account but no longer show anywhere. Theories their page keeps as a reading are never removed.'),
+            leftCount > 0 && el('p', { className: 'hint' }, 'If you keep them, they stay in your account but no longer show anywhere. Assessments their page keeps are never removed.'),
             actions(button('Mark this page moved', () => markMoved(remove.checked)), button('Not yet', () => { collect(); confirmMove = false; draw(); main.querySelector('#handover .actions button')?.focus(); }, true)),
           ] : actions(button('Mark this page moved…', prepareMove)),
           !confirmMove && !confirmWithdraw && el('button', { type: 'button', className: 'text-button', onClick: withdrawOffer }, 'Withdraw the offer'));
@@ -955,7 +955,7 @@ export async function editProject(main, context, key) {
       el('button', { type: 'button', className: 'text-button', onClick: onRemove }, 'Remove', el('span', { className: 'sr-only' }, ` ${label}`)));
     return el('section', { className: 'editor-section left-behind', id: 'left-behind' },
       el('h2', { tabindex: '-1' }, 'Left in your account'),
-      el('p', { className: 'hint' }, 'These no longer show anywhere. Theories the new page keeps as a reading aren’t listed.'),
+      el('p', { className: 'hint' }, 'These no longer show anywhere. Assessments the new page keeps aren’t listed.'),
       el('ul', { className: 'plain-links' },
         theories.map((entry) => row(`Theory of change: ${entry.record.title}`, () => removeLeftBehind('theories', entry))),
         funding.map((entry) => row(`Funding: ${entry.record.funder.name}${entry.record.year ? `, ${entry.record.year}` : ''}`,

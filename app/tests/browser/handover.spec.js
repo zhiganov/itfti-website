@@ -120,7 +120,7 @@ test('the offered account starts its own page, adopting the theory and bringing 
   await expect(panel.getByRole('radio', { name: /Publish it as your project’s theory of change/ })).toBeChecked();
   // A stated theory can't become someone else's outside reading.
   await expect(panel.getByRole('radio', { name: /Keep it as/ })).toHaveCount(0);
-  await expect(panel).toContainText('Also copied: a reading this page lists, another account’s view of how the project works.');
+  await expect(panel).toContainText('Also copied: an assessment this page lists, by another account.');
   await expect(panel).toContainText(`${holderName} (@maple-desk.example) offered you this page.`);
   await expect(panel).toContainText('External Maple reading, by @reader.example');
 
@@ -374,7 +374,7 @@ test('Notifications groups what needs the account by what it asks, and marks onl
   }, contributor);
   await page.goto('/notifications');
   await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeFocused();
-  const step = page.getByRole('region', { name: 'Needs your step' });
+  const step = page.getByRole('region', { name: 'Waiting for you' });
   await expect(step.getByRole('listitem')).toHaveCount(1);
   await expect(step).toContainText(`New: ${mapleDesk.project.name}, offered by ${holderName}.`);
   await expect(step).toContainText('Page updated 6 December 2026');
@@ -395,8 +395,8 @@ test('Notifications groups what needs the account by what it asks, and marks onl
     $type: projectCollection, name: 'Maple Desk (own account)', movedFrom: oldUri, createdAt: '2026-12-09T10:00:00Z',
   }, reader);
   await page.reload();
-  await expect(page.getByRole('region', { name: 'Needs your step' })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Waiting on others' })).toContainText(`You started your page: open it. ${holderName} still needs to mark theirs moved.`);
+  await expect(page.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Waiting for someone else' })).toContainText(`You started your page: open it. ${holderName} still needs to mark theirs moved.`);
   expect(account.writes).toEqual([]);
 });
 
@@ -404,7 +404,7 @@ test('the navigation counts what is new, and the holder sees offers still waitin
   const account = await mockAccount({ existing: true });
   offerTo(account, reader);
   await page.goto('/notifications');
-  await expect(page.getByRole('region', { name: 'Waiting on others' })).toContainText(`${mapleDesk.project.name}, offered to @reader.example. They haven’t started their page yet.`);
+  await expect(page.getByRole('region', { name: 'Waiting for someone else' })).toContainText(`${mapleDesk.project.name}, offered to @reader.example. They haven’t started their page yet.`);
   account.store(projectCollection, newKey, {
     $type: projectCollection, name: 'Maple Desk (own account)', movedFrom: oldUri, createdAt: '2026-12-05T10:00:00Z',
   }, reader);
@@ -413,7 +413,7 @@ test('the navigation counts what is new, and the holder sees offers still waitin
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
   await expect(nav.getByRole('link', { name: 'Notifications (1 new)' })).toBeVisible();
   await nav.getByRole('link', { name: 'Notifications (1 new)' }).click();
-  const step = page.getByRole('region', { name: 'Needs your step' });
+  const step = page.getByRole('region', { name: 'Waiting for you' });
   await expect(step).toContainText(`New: @reader.example started their page from ${mapleDesk.project.name}: Maple Desk (own account).`);
   await expect(step.getByRole('link', { name: `Mark ${mapleDesk.project.name} moved` })).toHaveAttribute('href', `${editorProjectUrl}#handover`);
   await expect(nav.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
