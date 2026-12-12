@@ -68,7 +68,7 @@ export async function makeProjectRecord(fields, previous, resolveDid, now = new 
   return validateProjectRecord(PROJECT, record);
 }
 
-export function projectForm(fields, { api, suggestions, onInput, onSubmit, changeRows, hasTheory, handover = false }) {
+export function projectForm(fields, { api, suggestions, onInput, onSubmit, changeRows, handover = false }) {
   const options = statuses.includes(fields.status) ? statuses : [...statuses, fields.status];
   return el('form', { onInput, onSubmit },
     el('fieldset', {},
@@ -111,7 +111,6 @@ export function projectForm(fields, { api, suggestions, onInput, onSubmit, chang
         el('h2', {}, 'Support'),
         supportLinkField('How people can support this project', fields.supportProfile),
       ),
-      hasTheory && el('p', { className: 'hint' }, 'Your theory of change will be in the preview.'),
       el('button', { type: 'submit', className: 'button' }, 'Review before publishing'),
     ),
   );
