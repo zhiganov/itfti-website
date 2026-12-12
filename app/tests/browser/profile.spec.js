@@ -803,9 +803,10 @@ test('an organisation profile saves to Certified’s records after its preview a
   await section.getByLabel('Where it’s based', { exact: true }).selectOption({ label: 'United Kingdom' });
   const preview = section.locator('.organisation-preview');
   await expect(preview.locator('.organisation-line')).toHaveText('Organisation: Alex Example Repairs CIC · social enterprise · United Kingdom · founded 2019');
-  await expect(preview).toContainText('Also creates your public name on Certified: Alex Example.');
+  await expect(section.locator('.organisation-also')).toHaveText('Also creates your public name on Certified: Alex Example.');
+  await expect(preview).not.toContainText('Also creates');
   await section.getByRole('button', { name: 'Save organisation profile', exact: true }).click();
-  await expect(section.locator('#organisation-approve-error')).toHaveText('Tick the box to approve this organisation profile before publishing.');
+  await expect(section.locator('#organisation-approve-error')).toHaveText('Tick the box to approve this organisation profile before saving.');
   await expect(section.locator('.organisation-status')).toHaveText('');
   expect(state.certifiedWrites).toEqual([]);
   await section.getByRole('checkbox', { name: 'I approve this organisation profile for anyone to read.', exact: true }).check();
@@ -819,8 +820,8 @@ test('an organisation profile saves to Certified’s records after its preview a
       location: { uri: `at://${DID}/app.certified.location/${location.rkey}` } } });
   expect(profile).toMatchObject({ method: 'putRecord', collection: 'app.certified.actor.profile', rkey: 'self', swapRecord: null,
     record: { displayName: 'Alex Example' } });
-  // Saved once, the public name exists, so the preview no longer says it creates one.
-  await expect(preview).not.toContainText('Also creates');
+  // Saved once, the public name exists, so the section no longer says it creates one.
+  await expect(section.locator('.organisation-also')).toHaveCount(0);
   expect(state.writes()).toBe(0);
   expect(state.errors).toEqual([]);
 });
@@ -838,7 +839,7 @@ test('saving keeps the organisation fields the form doesn’t show, never rewrit
   await expect(section.getByLabel('Type of organisation', { exact: true })).toHaveValue('ngo');
   await expect(section.getByLabel('Type of organisation', { exact: true }).locator('option', { hasText: 'NGO' })).toHaveCount(1);
   await expect(section.getByLabel('Founded', { exact: true })).toHaveValue('2015');
-  await expect(section.locator('.organisation-preview')).not.toContainText('Also creates');
+  await expect(section.locator('.organisation-also')).toHaveCount(0);
   await section.getByLabel('Legal name', { exact: true }).fill('New Name Ltd');
   await section.getByRole('checkbox', { name: 'I approve this organisation profile for anyone to read.', exact: true }).check();
   await section.getByRole('button', { name: 'Save organisation profile', exact: true }).click();

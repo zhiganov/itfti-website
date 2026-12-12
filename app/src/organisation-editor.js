@@ -162,7 +162,7 @@ export function createOrganisationEditor({ api, signedIn, identity, loginAgain }
     fieldError = null;
     try {
       makeOrganisationRecord(values, state.org?.record); // Checks the form before anything is written.
-      if (!approved) throw new OrganisationFieldError('approve', 'Tick the box to approve this organisation profile before publishing.');
+      if (!approved) throw new OrganisationFieldError('approve', 'Tick the box to approve this organisation profile before saving.');
     } catch (error) {
       fail(error);
       draw();
@@ -256,8 +256,7 @@ export function createOrganisationEditor({ api, signedIn, identity, loginAgain }
     const country = countries().find((entry) => entry.code === current.country)?.name || '';
     const types = current.type ? [TYPE_WORDS[current.type] || current.type] : [];
     const parts = [legalName, types.join(', '), country, /^\d{4}$/.test(current.founded.trim()) && { founded: current.founded.trim() }].filter(Boolean);
-    return el('div', {}, organisationView(parts, did),
-      !state.profile && el('p', { className: 'hint' }, `Also creates your public name on Certified: ${publicName(legalName) || NO_HANDLE}.`));
+    return organisationView(parts, did);
   }
 
   function draw() {
@@ -285,6 +284,8 @@ export function createOrganisationEditor({ api, signedIn, identity, loginAgain }
     const form = el('form', { onSubmit: save, onInput: () => {
       values = formValues(form);
       previewSlot.replaceChildren(preview(values));
+      const also = form.querySelector('.organisation-also');
+      if (also) also.textContent = `Also creates your public name on Certified: ${publicName(values.legalName.trim()) || NO_HANDLE}.`;
     } },
     // Without the approval nothing can be saved, so only Sign in again is live.
     el('fieldset', { disabled: working || needsApproval },
@@ -296,6 +297,8 @@ export function createOrganisationEditor({ api, signedIn, identity, loginAgain }
         optionLabel: (code) => (code ? countries().find((entry) => entry.code === code)?.name || code : 'Not given') }),
       el('h3', { className: 'organisation-preview-label' }, 'This is how it will read on your pages'),
       previewSlot,
+      // What saving also does sits under the frame: it isn't public text.
+      !state.profile && el('p', { className: 'hint organisation-also' }, `Also creates your public name on Certified: ${publicName(values.legalName.trim()) || NO_HANDLE}.`),
       el('label', { className: 'checkbox-label' }, approve, 'I approve this organisation profile for anyone to read.'),
       fieldError?.field === 'approve' && el('p', { className: 'field-error', id: 'organisation-approve-error' }, fieldError.message),
       el('div', { className: 'actions' }, el('button', { type: 'submit', className: 'button secondary' }, 'Save organisation profile'))));
