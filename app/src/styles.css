@@ -402,3 +402,8 @@ nav a[aria-current="page"] { text-decoration-thickness: 4px; }
 .hypercerts-list .hypercerts-line { margin: 0; }
 .hypercerts-list .record-preview-detail { max-width: 68ch; }
 .hypercerts-list .hypercerts-source { margin: 4px 0 0; }
+
+/* An account's organisation profile, under its byline (#136). */
+.organisation { margin-top: 8px; }
+.organisation-line { margin: 0; overflow-wrap: anywhere; }
+.organisation .hint { margin: 2px 0 0; }

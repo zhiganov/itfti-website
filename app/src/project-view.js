@@ -4,6 +4,7 @@ import { httpsUrl, profilePath, validDid } from './profile.js';
 import { linkedText, reportView } from './views.js';
 import { evidenceLink, previewRecords } from './evidence.js';
 import { showHypercerts } from './hypercerts.js';
+import { showOrganisation } from './organisation.js';
 import { contributorHidden, suppressedDids } from './moderation.js';
 import {
   allowsTheoryView, funderHost, funderPath, fundingForProject, handoverAgrees, InvalidProjectRecord, parseProjectPath, PROJECT, THEORY, projectPageHolder,
@@ -606,6 +607,8 @@ export async function publicProject(main, api, path) {
     const funding = el('div', {}, el('p', { className: 'hint' }, 'Reading funding…'));
     // What people using Hypercerts apps say about the page, after Funding (#140).
     const othersSay = el('div');
+    // The holder's organisation profile, only when the holder runs the project (#136).
+    const organisation = el('div');
     const theory = el('div', {}, notice('Reading the theory of change…'));
     const readings = el('div');
     const disclosure = holder && unclaimedNotice(project, holder, false);
@@ -622,7 +625,7 @@ export async function publicProject(main, api, path) {
     const editPath = `/projects/edit/${encodeURIComponent(key)}`;
     const ownHandle = own ? (holder ? holder.handle : publisher) : '';
     const missing = el('div');
-    main.replaceChildren(...[el('h1', {}, project.name), disclosure || projectByline(did, publisher, project, own ? editPath : ''),
+    main.replaceChildren(...[el('h1', {}, project.name), disclosure || projectByline(did, publisher, project, own ? editPath : ''), organisation,
       own && disclosure && el('p', { className: 'hint project-byline' }, link(editPath, 'Edit this page', { className: 'owner-edit' })),
       offered, ...projectDetails(project), own && missing, funding, othersSay, contributors, theory, readings,
       projectSource(project, projectUri, result.source, refresh, publisher || holder?.name)].filter(Boolean));
@@ -644,6 +647,7 @@ export async function publicProject(main, api, path) {
       project.contributors?.length && showContributors(contributors, api, project, projectUri),
       fundingShown,
       showHypercerts(othersSay, api, projectUri),
+      !project.unclaimed && showOrganisation(organisation, api, did),
       (project.movedFrom ? verifiedOrigin(api, project, projectUri) : Promise.resolve(null)).then(origin => {
         if (main.isConnected) showOrigin(main, origin);
         if (!project.unclaimed && project.readings?.length) {

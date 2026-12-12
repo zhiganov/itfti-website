@@ -381,6 +381,21 @@ test('a report that is a record keeps its title on the link and says what the re
   expect(await report.locator('.record-preview').evaluate((node) => getComputedStyle(node).fontWeight)).toBe('400');
 });
 
+test('a project page run by its holder shows the holder’s organisation profile; an unclaimed page doesn’t', async ({ page }) => {
+  const organisation = {
+    [`${owner}/app.certified.actor.organization/self`]: { $type: 'app.certified.actor.organization', legalName: 'Maple Desk CIC',
+      organizationType: ['social-enterprise'], foundedDate: '2019-04-01T00:00:00Z', createdAt: '2026-01-01T00:00:00Z' },
+  };
+  await mockProjectRequests(page, { cited: organisation });
+  await page.goto(projectUrl);
+  await expect(page.locator('.organisation-line')).toHaveText('Organisation: Maple Desk CIC · social enterprise · founded 2019');
+  await expect(page.getByText('From its Certified organisation profile', { exact: true })).toBeVisible();
+  await mockProjectRequests(page, { cited: organisation, project: { unclaimed: true } });
+  await page.goto(projectUrl);
+  await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
+  await expect(page.locator('.organisation-line')).toHaveCount(0);
+});
+
 test('what others say on Hypercerts follows Funding, each with its source, and is absent when there is nothing', async ({ page }) => {
   const pageUri = `at://${owner}/${projectCollection}/${projectKey}`;
   const ref = { uri: pageUri, cid: 'bafy' };

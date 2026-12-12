@@ -18,6 +18,7 @@ import { confirmPart } from './contribution-editor.js';
 import { CONTRIBUTIONS_PATH } from './contributions.js';
 import { suppressedDids } from './moderation.js';
 import { ownerPanel, publicProject, recordDate, showProfileProjects } from './project-view.js';
+import { showOrganisation } from './organisation.js';
 import { editProject, listEditableProjects, PROJECTS_PATH, projectEditorPath } from './project-editor.js';
 import { validRkey } from './projects.js';
 import { collectReports, reportEditor } from './report-fields.js';
@@ -205,9 +206,13 @@ async function publicProfile(main, did, version) {
     return;
   }
   document.title = `${identity?.displayName?.trim() || handleOf(identity) || 'Impact profile'} — impact profile`;
+  // The account's organisation profile, if it has one (#136).
+  const organisation = el('div');
+  void showOrganisation(organisation, api, did);
   // append() would print a skipped part as "false", so leave those out.
   main.append(...[el('h1', { className: 'profile-heading' }, 'Impact profile'),
     identityView(did, identity, identity ? '' : 'Bluesky details could not be loaded.'),
+    organisation,
     own && el('p', { className: 'profile-edit' }, link('/edit', 'Edit your profile', { className: 'owner-edit' })),
     recordView(record),
     el('section', { className: 'record-source' },
