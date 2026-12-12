@@ -65,8 +65,12 @@ export function parseProjectPath(path) {
 export async function projectPageHolder(api, did) {
   const identity = await api.readIdentity(did).catch(() => null);
   const handle = handleOf(identity);
+  const name = accountName(identity);
   return {
-    name: accountName(identity),
+    did,
+    name,
+    // "Name (@handle)": a display name alone can be anything (itfti-website#147).
+    label: handle && name !== handle ? `${name} (${handle})` : name,
     handle: handle || NO_HANDLE,
     url: `https://bsky.app/profile/${encodeURIComponent(handle ? handle.slice(1) : did)}`,
   };

@@ -385,7 +385,8 @@ test('the unclaimed draft publishes the page, then its reconstruction after its 
   await expect(unclaimedBox(page)).toBeChecked();
   await review(page);
   const disclosure = page.getByRole('complementary', { name: 'Unclaimed project', exact: true });
-  const attribution = "Fictional Neighbours Network made this page. Alder Tool Library hasn't claimed it and didn't write the theory of change below.";
+  // The notice names the account by name and handle.
+  const attribution = /^Fictional Neighbours Network \(@[^)]+\) made this page\. Alder Tool Library hasn't claimed it and didn't write the theory of change below\.$/;
   const outsideHeading = page.getByRole('heading', { level: 2, name: 'Theory of change, reconstructed by Fictional Neighbours Network' });
   // The page's own preview has no theory, so it doesn't speak of one.
   await expect(disclosure).toContainText("Alder Tool Library hasn't claimed it");
@@ -399,7 +400,7 @@ test('the unclaimed draft publishes the page, then its reconstruction after its 
   expect(stored.value.unclaimed).toBe(true);
 
   await reviewTheory(page, alderDraft.theoryOfChange.title);
-  await expect(disclosure.getByText(attribution, { exact: true })).toBeVisible();
+  await expect(disclosure.getByText(attribution)).toBeVisible();
   await expect(outsideHeading).toBeVisible();
   expect(account.writes).toHaveLength(1);
   await approveAndPublish(page, 'Publish theory of change');
@@ -408,7 +409,7 @@ test('the unclaimed draft publishes the page, then its reconstruction after its 
   expectWrites(account, ['createRecord', projectCollection], ['createRecord', theoryCollection]);
   expect(account.writes[1].body.record).toMatchObject({ view: 'inferred', project: { uri: stored.uri, cid: stored.cid } });
   await publicLink(page).click();
-  await expect(disclosure.getByText(attribution, { exact: true })).toBeVisible();
+  await expect(disclosure.getByText(attribution)).toBeVisible();
   await expect(disclosure).toContainText(`If you run ${alderDraft.project.name} and want this page claimed, changed or removed, email hello@citizeninfra.org.`);
   await expect(disclosure.getByRole('link', { name: 'hello@citizeninfra.org', exact: true }))
     .toHaveAttribute('href', 'mailto:hello@citizeninfra.org');
@@ -1104,4 +1105,16 @@ test('a stated theory is refused for a page whose account doesn’t run the proj
   await namedButton(page, 'Import draft').click();
   await expect(page.getByRole('alert')).toHaveText('This page says you don’t run the project, so its theory of change must be your reconstruction. This draft says it’s the project’s own.');
   expect(account.writes).toEqual([]);
+});
+
+test('ticking "I don’t run this project" says the page won’t show a support link', async ({ page, mockAccount }) => {
+  await mockAccount({ existing: true });
+  await page.goto(editorProjectUrl);
+  const note = page.getByText('Pages for projects you don’t run don’t show a support link.', { exact: true });
+  await expect(note).toBeHidden();
+  await unclaimedBox(page).check();
+  await expect(note).toBeVisible();
+  await expect(page.getByText(/Your theory of change shows as your reconstruction\. Funding shows only with an evidence link\./)).toBeVisible();
+  await unclaimedBox(page).uncheck();
+  await expect(note).toBeHidden();
 });

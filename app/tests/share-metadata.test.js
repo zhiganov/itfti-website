@@ -50,9 +50,11 @@ test('unclaimed project and theory HTML identify the outside account', async () 
   const get = handler({ project: { ...maple.project, unclaimed: true }, theory: { ...maple.theory, view: 'inferred' } });
   const project = await (await get(new Request(`${origin}${projectUrl}`))).text();
   const theory = await (await get(new Request(`${origin}${theoryUrl}`))).text();
-  assert.match(project, /property="og:description" content="Unclaimed project page by Fictional Network\./);
-  assert.match(theory, /property="og:title" content="How Maple Desk helps residents · ItFtI"/);
-  assert.match(theory, /property="og:description" content="Theory of change reconstructed by Fictional Network\./);
+  // Named by name and handle, and the title carries the provenance too.
+  assert.match(project, /property="og:title" content="Maple Desk \(page by @[^)]+\) · ItFtI"/);
+  assert.match(project, /property="og:description" content="Page made by Fictional Network \(@[^)]+\), not by Maple Desk\./);
+  assert.match(theory, /property="og:title" content="How Maple Desk helps residents \(a reconstruction\) · ItFtI"/);
+  assert.match(theory, /property="og:description" content="Theory of change reconstructed by Fictional Network \(@[^)]+\)\./);
   assert.ok(theory.includes(`<meta property="og:url" content="${origin}${theoryUrl}">`));
 });
 
@@ -69,13 +71,14 @@ test('profile HTML escapes the name and public summary and keeps strict styles',
   assert.doesNotMatch(response.headers.get('content-security-policy'), /unsafe-inline/);
 });
 
-test('a public profile still has an account-specific title when identity details are unavailable', async () => {
+test('a public profile is never named by its DID, even when identity details are unavailable', async () => {
   const get = handler({ overrides: {
     readIdentity: async () => { throw new Error('Bluesky details unavailable'); },
   } });
   const response = await get(new Request(`${origin}${profileUrl}`));
   const result = await response.text();
-  assert.ok(result.includes(`<title>${did} — impact profile · ItFtI</title>`));
+  assert.ok(result.includes('<title>Unnamed account — impact profile · ItFtI</title>'));
+  assert.ok(!result.includes(`<title>${did}`));
   assert.ok(result.includes(`<link rel="canonical" href="${origin}${profileUrl}">`));
 });
 

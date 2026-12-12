@@ -96,7 +96,7 @@ function theoryContent(record, { holder = null, projectName = '', unclaimed = fa
   const mailto = `${CONTACT_MAIL}?subject=${encodeURIComponent(`${projectName || 'A project'} on ItFtI`)}${pageUrl
     ? `&body=${encodeURIComponent(`I run ${projectName || 'this project'}. About this page: ${window.location.origin}${pageUrl}`)}` : ''}`;
   return [
-    holder && el('p', { className: 'toc-byline' }, `Written by ${holder.name}. ${name} hasn’t confirmed it.`),
+    holder && el('p', { className: 'toc-byline' }, `Written by ${holder.label || holder.name}. ${name} hasn’t confirmed it.`),
     el('p', { className: 'hint' }, record.createdAt && ['Published ', recordDate(record.createdAt)], record.createdAt && record.period && ' · ', record.period),
     record.uncertainty && el('p', { className: 'toc-uncertainty' }, el('strong', {}, 'Main uncertainty: '), record.uncertainty),
     el('p', { className: 'toc-support' }, supportLine(record),
@@ -118,17 +118,21 @@ function theoryContent(record, { holder = null, projectName = '', unclaimed = fa
   ];
 }
 
-export function projectDetails(record) {
+// On an unclaimed page, what the outside account linked is said to be theirs,
+// and its support link isn't shown: nobody should give through a route the
+// project didn't set (itfti-website#147).
+export function projectDetails(record, holder = null) {
+  const linkedBy = record.unclaimed && holder && el('p', { className: 'hint' }, `Linked by ${holder.label || holder.name}, not by ${record.name}.`);
   return [
     record.summary && el('p', { className: 'work-summary' }, linkedText(record.summary)),
     record.status && el('p', { className: 'hint' }, 'Status: ', record.status),
     areaTags(record.areas),
-    record.links?.length > 0 && section('Project links', el('ul', { className: 'plain-links' },
+    record.links?.length > 0 && section('Project links', linkedBy, el('ul', { className: 'plain-links' },
       record.links.map(entry => el('li', {}, link(httpsUrl(entry.url), entry.label))))),
-    record.reports?.length > 0 && section('Reports & learning',
+    record.reports?.length > 0 && section('Reports & learning', linkedBy && linkedBy.cloneNode(true),
       el('p', { className: 'hint reports-note' }, 'Report bases are declared by the author; see each report for its review.'),
       el('ul', { className: 'reports' }, record.reports.map(reportView))),
-    record.supportProfile && section('Support', link(httpsUrl(record.supportProfile), 'How to support this project')),
+    record.supportProfile && !record.unclaimed && section('Support', link(httpsUrl(record.supportProfile), 'How to support this project')),
   ];
 }
 
@@ -261,7 +265,9 @@ async function showContributors(slot, api, project, projectUri) {
 
 export function unclaimedNotice(project, holder, hasTheory) {
   return el('aside', { className: 'project-disclosure', 'aria-label': 'Unclaimed project' },
-    el('p', {}, el('strong', {}, holder.name), ' made this page. ',
+    el('p', {}, el('strong', {}, holder.name),
+      holder.did && holder.handle?.startsWith('@') && holder.handle !== holder.name && [' (', link(profilePath(holder.did), holder.handle), ')'],
+      ' made this page. ',
       project.name, " hasn't claimed it",
       el('span', { className: 'project-reading-attribution', hidden: !hasTheory }, " and didn't write the theory of change below"), '.'),
     el('p', {}, `If you run ${project.name} and want this page claimed, changed or removed, email `,
@@ -318,7 +324,7 @@ async function showTheory(slot, api, did, key, projectUri, project, holder, hand
   }
 }
 
-async function readingView(api, reference, projectUris) {
+async function readingView(api, reference, projectUris, projectName = '') {
   const ref = recordRef(reference.uri, THEORY);
   if (!ref) return null;
   let did;
@@ -345,14 +351,17 @@ async function readingView(api, reference, projectUris) {
   }
   if (record.view !== 'inferred' || !projectUris.includes(record.project.uri)) return null;
   return el('details', { className: 'toc-reading' }, el('summary', {}, label),
-    el('h3', {}, record.title), theoryContent(record, { holder: { name: author } }));
+    el('h3', {}, record.title), theoryContent(record, { holder: { name: author }, projectName }));
 }
 
 // A page started from an offered one can keep the readings of the page it
 // replaced, once the handover is complete.
-async function showReadings(slot, api, readings, projectUris) {
-  const views = await Promise.all(readings.map(reference => readingView(api, reference, projectUris)));
-  if (slot.isConnected && views.some(Boolean)) slot.replaceChildren(section('Reconstructed by others', views));
+async function showReadings(slot, api, readings, projectUris, projectName = '') {
+  const views = await Promise.all(readings.map(reference => readingView(api, reference, projectUris, projectName)));
+  if (slot.isConnected && views.some(Boolean)) {
+    slot.replaceChildren(section('Reconstructed by others',
+      projectName && el('p', { className: 'hint' }, `${projectName} lists these. Other accounts wrote them; ${projectName} hasn’t confirmed them.`), views));
+  }
 }
 
 export function summaryFirstLine(summary) {
@@ -646,15 +655,15 @@ export async function publicProject(main, api, path) {
     const missing = el('div');
     main.replaceChildren(...[el('h1', {}, project.name), disclosure || projectByline(did, publisher, project, own ? editPath : ''), organisation,
       own && disclosure && el('p', { className: 'hint project-byline' }, link(editPath, 'Edit this page', { className: 'owner-edit' })),
-      offered, ...projectDetails(project), own && missing, funding, othersSay, contributors, theory, readings,
-      projectSource(project, projectUri, result.source, refresh, publisher || holder?.name)].filter(Boolean));
+      offered, ...projectDetails(project, holder), own && missing, funding, othersSay, contributors, theory, readings,
+      projectSource(project, projectUri, result.source, refresh, publisher || holder?.label)].filter(Boolean));
     // Funding decides the first gap, so the panel waits for it, and is drawn again after a retry.
     const fillMissing = (count) => {
       if (!own || !missing.isConnected) return;
       const gaps = [
         count === 0 && [`${editPath}#funding`, 'Add funding'],
         !project.reports?.length && [`${editPath}#reports`, 'Link a report'],
-        !project.supportProfile && [`${editPath}#support`, 'Add a support link'],
+        !project.supportProfile && !project.unclaimed && [`${editPath}#support`, 'Add a support link'],
       ].filter(Boolean);
       missing.replaceChildren(...(gaps.length ? [missingPanel(ownHandle, 'page', gaps)] : []));
     };
@@ -670,7 +679,7 @@ export async function publicProject(main, api, path) {
       (project.movedFrom ? verifiedOrigin(api, project, projectUri) : Promise.resolve(null)).then(origin => {
         if (main.isConnected) showOrigin(main, origin);
         if (!project.unclaimed && project.readings?.length) {
-          return showReadings(readings, api, project.readings, [projectUri, origin?.uri].filter(Boolean));
+          return showReadings(readings, api, project.readings, [projectUri, origin?.uri].filter(Boolean), project.name);
         }
       }),
     ]);
