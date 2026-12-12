@@ -302,7 +302,9 @@ export async function editProject(main, context, key) {
   const addMode = key && ADD_MODES.has(addParam) ? addParam : null;
   // A new project starts from the import; an existing one keeps it closed.
   let importOpen = !key || !!addMode;
-  let tab = addMode ? 'theory' : key && window.location.hash === '#handover' ? 'handover' : 'details';
+  // A public page's owner links straight to a tab: #funding, #details, #handover.
+  const HASH_TABS = { '#handover': 'handover', '#funding': 'funding', '#details': 'details' };
+  let tab = addMode ? 'theory' : (key && HASH_TABS[window.location.hash]) || 'details';
   let theoryCandidate = null;
   let draftKept = true;
   // What the last import or discard did, said where it happened: in the import
@@ -1457,4 +1459,6 @@ export async function editProject(main, context, key) {
   draw();
   // Your projects links straight to a page's handover step, in its tab.
   if (window.location.hash === '#handover') main.querySelector('#handover h2')?.focus();
+  else if (key && window.location.hash === '#funding') main.querySelector('#funding')?.focus();
+  else if (key && window.location.hash === '#details') main.querySelector('#name')?.focus();
 }

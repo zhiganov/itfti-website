@@ -16,12 +16,28 @@ import { confirmedLine, confirmPath, partDetails, partPlacement, partProject, pa
 
 const dates = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
 
-function recordDate(createdAt) {
+export function recordDate(createdAt) {
   return el('time', { datetime: createdAt }, dates.format(new Date(createdAt)));
 }
 
 function section(title, ...body) {
   return el('section', { className: 'work-section' }, el('h2', {}, title), body);
+}
+
+// The owner's view of their own page: next steps visitors never see. The
+// signed-in hint lives on this device and isn't a sign-in, so the panel names
+// the account it was left for; the editor checks the real sign-in.
+export function ownerPanel(handle, ...body) {
+  return el('aside', { className: 'project-offer owner-panel', 'aria-label': 'For you only' }, ...body,
+    typeof handle === 'string' && handle.startsWith('@') && el('p', { className: 'hint' }, `Signed in on this device as ${handle}.`));
+}
+
+// What a page doesn't have yet, each with a link to add it.
+export function missingPanel(handle, noun, missing) {
+  return ownerPanel(handle,
+    el('p', {}, el('strong', {}, 'Only you see this.'), ` Your ${noun} doesn’t have yet:`),
+    el('ul', { className: 'owner-missing' }, missing.map(([href, label]) => el('li', {}, link(href, label)))),
+    el('p', { className: 'hint' }, 'Visitors don’t see empty sections.'));
 }
 
 const linkCount = (count) => count === 1 ? '1 link' : `${count} links`;
@@ -168,19 +184,29 @@ export function fundingSection(entries, { unclaimed = false, holder = '', projec
       el('ul', { className: 'plain-links funding-list' }, other.map(fundingItem))]);
 }
 
+// Resolves to how many entries the page shows, or null if funding couldn't be read.
 async function showFunding(slot, api, did, projectUri, project, holder) {
   try {
     const entries = fundingForProject(await api.listFunding(did), projectUri);
     const view = fundingSection(entries, { unclaimed: project.unclaimed === true, holder: holder?.name, projectName: project.name });
     if (slot.isConnected) slot.replaceChildren(...(view ? [view] : []));
+    return view ? entries.length : 0;
   } catch {
-    if (slot.isConnected) slot.replaceChildren(el('p', { className: 'hint' }, 'Funding could not be loaded.'));
+    if (slot.isConnected) {
+      slot.replaceChildren(el('p', { className: 'hint' }, 'Funding could not be loaded. ',
+        el('button', { type: 'button', className: 'text-button', onClick: () => {
+          slot.replaceChildren(el('p', { className: 'hint' }, 'Reading funding…'));
+          void showFunding(slot, api, did, projectUri, project, holder);
+        } }, 'Try again')));
+    }
+    return null;
   }
 }
 
-export function projectByline(did, label, project) {
+export function projectByline(did, label, project, editPath = '') {
   return el('p', { className: 'hint project-byline' },
-    'Published by ', link(profilePath(did), label), '. Updated ', lastUpdate(project), '.');
+    'Published by ', link(profilePath(did), label), '. Updated ', lastUpdate(project), '.',
+    editPath && [' ', link(editPath, 'Edit this project', { className: 'owner-edit' })]);
 }
 
 // Names who published the record. A claimed page already gives the date in
@@ -251,22 +277,21 @@ export function theorySection(record, holder, { version = false, projectName = '
 }
 
 // Only for the signed-in account that holds the project.
-function startTheory(holder, key) {
-  return section(theoryTitle(holder),
-    el('p', {}, holder ? 'You haven’t reconstructed this project’s theory of change yet.'
+function startTheory(holder, key, handle) {
+  return ownerPanel(handle,
+    el('p', {}, el('strong', {}, 'Only you see this.'), ' ', holder ? 'You haven’t reconstructed this project’s theory of change yet.'
       : 'You haven’t published a theory of change for this project yet.'),
-    el('p', { className: 'hint' }, 'Visitors don’t see this section until you publish one.'),
     link(`/projects/edit/${encodeURIComponent(key)}?add=${holder ? 'reading' : 'theory'}`,
       holder ? 'Add a reconstructed theory of change' : 'Add a theory of change', { className: 'button secondary' }));
 }
 
-async function showTheory(slot, api, did, key, projectUri, project, holder) {
+async function showTheory(slot, api, did, key, projectUri, project, holder, handle) {
   try {
     const all = await api.listTheories(did);
     if (!slot.isConnected) return;
     const [current, ...earlier] = projectTheories(all, projectUri, project);
     const view = current ? theorySection(current.record, holder, { projectName: project.name, pageUrl: projectPath(did, key) })
-      : signedInHint() === did ? startTheory(holder, key) : null;
+      : signedInHint() === did ? startTheory(holder, key, handle) : null;
     slot.replaceChildren(...(view ? [view] : []));
     if (earlier.length) {
       slot.append(section('Earlier versions', el('ul', { className: 'plain-links' },
@@ -471,7 +496,7 @@ async function showContributions(slot, api, did, { hasProfile = true } = {}) {
   }
 }
 
-export async function showProfileProjects(main, api, did, { hasProfile = true } = {}) {
+export async function showProfileProjects(main, api, did, { hasProfile = true, record = null, handle = '' } = {}) {
   const slot = el('div');
   const contributions = el('div');
   // Provenance closes the page, as on project pages.
@@ -480,12 +505,26 @@ export async function showProfileProjects(main, api, did, { hasProfile = true } 
   else main.append(slot, contributions);
   void showContributions(contributions, api, did, { hasProfile });
   try {
-    const projects = (await api.listProjects(did)).filter(({ record }) => !record.movedTo);
+    const projects = (await api.listProjects(did)).filter(({ record: project }) => !project.movedTo);
+    // On their own profile, the owner sees what it doesn't have yet.
+    const gaps = record && signedInHint() === did ? [
+      !record.reports?.length && ['/edit', 'Link a report'],
+      !record.supportProfile && ['/edit', 'Add a support link'],
+      !projects.length && ['/projects/edit/new', 'Add a project'],
+    ].filter(Boolean) : [];
+    if (slot.isConnected && gaps.length) slot.append(missingPanel(handle, 'profile', gaps));
     if (slot.isConnected && projects.length) slot.append(section('Projects',
-      el('ul', { className: 'plain-links project-list' }, projects.map(({ key, record }) =>
-        projectListItem(projectPath(did, key), record)))));
+      el('ul', { className: 'plain-links project-list' }, projects.map(({ key, record: project }) =>
+        projectListItem(projectPath(did, key), project)))));
   } catch {
-    if (slot.isConnected) slot.append(el('p', { className: 'hint' }, 'Projects could not be loaded.'));
+    if (slot.isConnected) {
+      slot.replaceChildren(el('p', { className: 'hint' }, 'Projects could not be loaded. ',
+        el('button', { type: 'button', className: 'text-button', onClick: () => {
+          slot.remove();
+          contributions.remove();
+          void showProfileProjects(main, api, did, { hasProfile, record, handle });
+        } }, 'Try again')));
+    }
   }
 }
 
@@ -553,15 +592,33 @@ export async function publicProject(main, api, path) {
     const offered = project.offeredTo && signedInHint() === project.offeredTo
       && offerPrompt(project, projectUri, (holder || await projectPageHolder(api, did)).name);
     if (!main.isConnected) return;
-    main.replaceChildren(...[el('h1', {}, project.name), disclosure || projectByline(did, publisher, project), offered,
-      ...projectDetails(project), funding, contributors, theory, readings,
+    // The account that holds the page gets an edit link and, once funding is
+    // read, a list of what the page doesn't have yet.
+    const own = signedInHint() === did;
+    const editPath = `/projects/edit/${encodeURIComponent(key)}`;
+    const ownHandle = own ? (holder ? holder.handle : publisher) : '';
+    const missing = el('div');
+    main.replaceChildren(...[el('h1', {}, project.name), disclosure || projectByline(did, publisher, project, own ? editPath : ''),
+      own && disclosure && el('p', { className: 'hint project-byline' }, link(editPath, 'Edit this page', { className: 'owner-edit' })),
+      offered, ...projectDetails(project), own && missing, funding, contributors, theory, readings,
       projectSource(project, projectUri, result.source, refresh, publisher || holder?.name)].filter(Boolean));
+    const fundingShown = showFunding(funding, api, did, projectUri, project, holder);
+    if (own) {
+      void fundingShown.then((count) => {
+        const gaps = [
+          count === 0 && [`${editPath}#funding`, 'Add funding'],
+          !project.reports?.length && [`${editPath}#details`, 'Link a report'],
+          !project.supportProfile && [`${editPath}#details`, 'Add a support link'],
+        ].filter(Boolean);
+        if (gaps.length && missing.isConnected) missing.replaceChildren(missingPanel(ownHandle, 'page', gaps));
+      });
+    }
     await Promise.all([
-      showTheory(theory, api, did, key, projectUri, project, holder).then(record => {
+      showTheory(theory, api, did, key, projectUri, project, holder, ownHandle).then(record => {
         if (record && disclosure?.isConnected) disclosure.querySelector('.project-reading-attribution').hidden = false;
       }),
       project.contributors?.length && showContributors(contributors, api, project, projectUri),
-      showFunding(funding, api, did, projectUri, project, holder),
+      fundingShown,
       (project.movedFrom ? verifiedOrigin(api, project, projectUri) : Promise.resolve(null)).then(origin => {
         if (main.isConnected) showOrigin(main, origin);
         if (!project.unclaimed && project.readings?.length) {

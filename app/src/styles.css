@@ -145,6 +145,13 @@ details[open] summary { margin-bottom: 16px; }
 .project-offer .button { margin-top: 12px; }
 .project-offer .hint { margin-top: 12px; }
 .named-prompt { margin-top: 24px; }
+/* Owner-only panels: the 8px context rule, "Only you see this." first (DESIGN.md Viewer-aware prompts). */
+.owner-panel { margin-top: 32px; }
+.owner-missing { margin: 12px 0 0; padding-inline-start: 1.25em; }
+.owner-missing li + li { margin-top: 6px; }
+.owner-edit { font-weight: 600; }
+.profile-edit { margin-top: 12px; }
+.profile-links { margin-top: 16px; }
 .named-prompt ul { margin-top: 12px; }
 .contribution-source { margin-top: 4px; }
 .handover-section { padding-top: 26px; margin-top: 36px; border-top: 4px solid var(--ink); max-width: 68ch; }
@@ -215,7 +222,7 @@ details[open] summary { margin-bottom: 16px; }
 .actions { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 20px; }
 .profile-heading { font-size: 1.5rem; border-bottom: 4px solid var(--ink); padding-bottom: 20px; }
 main > .identity { margin-top: 32px; }
-main > .record, .record-source > * { max-width: 850px; }
+main > .record, .record-source > *, .profile-page > div > .work-section { max-width: 850px; }
 .record-source { margin-top: 36px; padding-top: 26px; border-top: 4px solid var(--ink); }
 .record-source h2 { margin-bottom: 16px; }
 .record-source > a { display: inline-block; margin-top: 16px; }

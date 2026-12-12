@@ -17,7 +17,7 @@ import { signedInHint } from './signed-in.js';
 import { confirmPart } from './contribution-editor.js';
 import { CONTRIBUTIONS_PATH } from './contributions.js';
 import { suppressedDids } from './moderation.js';
-import { publicProject, showProfileProjects } from './project-view.js';
+import { ownerPanel, publicProject, recordDate, showProfileProjects } from './project-view.js';
 import { editProject, listEditableProjects, PROJECTS_PATH, projectEditorPath } from './project-editor.js';
 import { validRkey } from './projects.js';
 import { collectReports, reportEditor } from './report-fields.js';
@@ -167,6 +167,7 @@ function home(main, version) {
 
 async function publicProfile(main, did, version) {
   document.title = 'Impact profile — ItFtI';
+  main.classList.add('profile-page');
   if (!validDid(did)) {
     main.append(el('h1', {}, 'This profile address is incomplete'), el('p', {}, 'Open a profile using its Bluesky handle or DID.'), link('/', 'Find a profile'));
     return;
@@ -186,28 +187,38 @@ async function publicProfile(main, did, version) {
     return;
   }
   const { record, source } = recordResult.value;
+  const identity = identityResult.status === 'fulfilled' ? identityResult.value : null;
+  // The hint is this device's last sign-in, not a sign-in: owner text is only
+  // a next step, and the editor checks the real session.
+  const own = signedInHint() === did;
   if (!record) {
-    main.append(el('h1', {}, 'No published impact profile'),
+    main.append(el('h1', {}, 'No published impact profile'), ...(own ? [
+      ownerPanel(handleOf(identity),
+        el('p', {}, el('strong', {}, 'Only you see this.'), ' You haven’t published an ItFtI profile yet. Visitors see this page until you do.'),
+        link('/edit', 'Create your profile', { className: 'button' })),
+    ] : [
       el('p', {}, 'This account has no ItFtI profile record. It may not have been published, or its owner may have removed it.'),
-      link(`https://bsky.app/profile/${encodeURIComponent(did)}`, 'View the account on Bluesky'),
-      link('/', 'Find another profile', { className: 'next-link' }));
+      el('p', { className: 'profile-links' }, link(`https://bsky.app/profile/${encodeURIComponent(did)}`, 'View the account on Bluesky')),
+      link('/', 'Find another profile', { className: 'next-link' }),
+    ]));
     void showProfileProjects(main, api, did, { hasProfile: false });
     return;
   }
-  const identity = identityResult.status === 'fulfilled' ? identityResult.value : null;
   document.title = `${identity?.displayName?.trim() || handleOf(identity) || 'Impact profile'} — impact profile`;
-  main.append(el('h1', { className: 'profile-heading' }, 'Impact profile'),
+  // append() would print a skipped part as "false", so leave those out.
+  main.append(...[el('h1', { className: 'profile-heading' }, 'Impact profile'),
     identityView(did, identity, identity ? '' : 'Bluesky details could not be loaded.'),
+    own && el('p', { className: 'profile-edit' }, link('/edit', 'Edit your profile', { className: 'owner-edit' })),
     recordView(record),
     el('section', { className: 'record-source' },
       el('h2', {}, 'About this record'),
-      el('p', {}, 'Published by this account. Claims and linked reports belong to their authors; ItFtI does not certify them.'),
-      el('p', {}, `Updated ${new Date(record.updatedAt || record.createdAt).toLocaleDateString(undefined, { dateStyle: 'long' })}.`),
+      el('p', {}, `Published by ${handleOf(identity) || 'this account'}. Claims and linked reports belong to their authors; ItFtI does not certify them.`),
+      el('p', {}, 'Updated ', recordDate(record.updatedAt || record.createdAt), '.'),
       link(source, 'Read the source record'),
       el('p', { className: 'record-uri' }, recordUri(did)),
       el('button', { className: 'text-button', onClick: () => render() }, 'Refresh from source'),
-    ));
-  void showProfileProjects(main, api, did);
+    )].filter(Boolean));
+  void showProfileProjects(main, api, did, { record, handle: handleOf(identity) });
 }
 
 function loginView(main, message = '', { returnTo, account = '' } = {}) {

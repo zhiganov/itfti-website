@@ -378,10 +378,31 @@ test('without a theory of change, visitors see no theory section and the signed-
 
   await page.evaluate((did) => localStorage.setItem('itfti.signedInDid', did), owner);
   await page.reload();
-  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Theory of change', exact: true }) });
-  await expect(section).toContainText('You haven’t published a theory of change for this project yet.');
-  await expect(section).toContainText('Visitors don’t see this section until you publish one.');
-  await expect(section.getByRole('link', { name: 'Add a theory of change', exact: true })).toHaveAttribute('href', `/projects/edit/${projectKey}?add=theory`);
+  // Owner prompts share one form: a panel only the owner sees, naming the account.
+  const panel = page.getByRole('complementary', { name: 'For you only' }).filter({ hasText: 'theory of change' });
+  await expect(panel).toContainText('Only you see this. You haven’t published a theory of change for this project yet.');
+  await expect(panel).toContainText('Signed in on this device as @maple-desk.example.');
+  await expect(panel.getByRole('link', { name: 'Add a theory of change', exact: true })).toHaveAttribute('href', `/projects/edit/${projectKey}?add=theory`);
+});
+
+test('the owner gets an edit link and a list of what the page lacks; visitors see neither', async ({ page }) => {
+  await mockProjectRequests(page, { theories: false, project: { reports: undefined, supportProfile: undefined } });
+  await page.goto(projectUrl);
+  await expect(page.getByRole('heading', { name: 'About this record', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Edit this project', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('complementary', { name: 'For you only' })).toHaveCount(0);
+
+  await page.evaluate((did) => localStorage.setItem('itfti.signedInDid', did), owner);
+  await page.reload();
+  await expect(page.locator('.project-byline').getByRole('link', { name: 'Edit this project', exact: true }))
+    .toHaveAttribute('href', `/projects/edit/${projectKey}`);
+  const missing = page.getByRole('complementary', { name: 'For you only' }).filter({ hasText: 'doesn’t have yet' });
+  await expect(missing).toContainText('Only you see this. Your page doesn’t have yet:');
+  await expect(missing.getByRole('listitem')).toHaveText(['Add funding', 'Link a report', 'Add a support link']);
+  await expect(missing.getByRole('link', { name: 'Add funding', exact: true })).toHaveAttribute('href', `/projects/edit/${projectKey}#funding`);
+  await expect(missing.getByRole('link', { name: 'Link a report', exact: true })).toHaveAttribute('href', `/projects/edit/${projectKey}#details`);
+  await expect(missing).toContainText('Visitors don’t see empty sections.');
+  await expect(missing).toContainText('Signed in on this device as @maple-desk.example.');
 });
 
 test('an unclaimed page offers its holder a reconstruction, and a theory address still says when nothing is there', async ({ page }) => {
@@ -390,6 +411,7 @@ test('an unclaimed page offers its holder a reconstruction, and a theory address
   await page.evaluate((did) => localStorage.setItem('itfti.signedInDid', did), owner);
   await page.reload();
   await expect(page.getByRole('link', { name: 'Add a reconstructed theory of change', exact: true })).toHaveAttribute('href', `/projects/edit/${projectKey}?add=reading`);
+  await expect(page.getByRole('link', { name: 'Edit this page', exact: true })).toHaveAttribute('href', `/projects/edit/${projectKey}`);
   await page.goto(`${projectUrl}/toc/3mwcj3b6uak3z`);
   await expect(page.getByText('No reconstructed theory of change at this address.', { exact: true })).toBeVisible();
 });
