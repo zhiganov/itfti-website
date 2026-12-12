@@ -318,15 +318,16 @@ test('the holder can remove what stays behind, and finds the page under Moved', 
   await page.goto(editorProjectUrl);
   await openTab(page, 'Handover and removal');
   await namedButton(handover(page), 'Mark this page moved…').click();
-  await handover(page).getByRole('checkbox', { name: 'Also remove from my account: 2 theory versions and 1 funding entry' }).check();
+  // The page's hidden reconstruction is left behind too, so it can be removed.
+  await handover(page).getByRole('checkbox', { name: 'Also remove from my account: 3 theory versions and 1 funding entry' }).check();
   await namedButton(handover(page), 'Mark this page moved').click();
   await expect(page.getByText('What it left in your account was removed.')).toBeVisible();
   await expect(page.locator('#left-behind')).toHaveCount(0);
   expect(account.writes.map(({ action, body }) => `${action} ${body.collection}`)).toEqual([
-    `putRecord ${projectCollection}`, `deleteRecord ${theoryCollection}`, `deleteRecord ${theoryCollection}`, `deleteRecord ${fundingCollection}`,
+    `putRecord ${projectCollection}`, `deleteRecord ${theoryCollection}`, `deleteRecord ${theoryCollection}`, `deleteRecord ${theoryCollection}`, `deleteRecord ${fundingCollection}`,
   ]);
-  // Another project's theory and other accounts' records stay.
-  expect(account.getRecord(theoryCollection, inferredTheoryKey)).toBeDefined();
+  // The page's hidden reconstruction went with it; other accounts' records stay.
+  expect(account.getRecord(theoryCollection, inferredTheoryKey)).toBeUndefined();
 
   await page.getByRole('link', { name: 'Back to your projects' }).click();
   const moved = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Moved', exact: true }) });

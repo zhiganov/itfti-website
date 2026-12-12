@@ -261,6 +261,7 @@ Public pages show visitors the record and nothing about what's missing. The acco
 - A tab with work waiting says so in its name, in body type after a middle dot: "Theory of change · 1 draft", "Funding · 2 drafts", "Details · from your draft". On phones the mark sits on its own line.
 - Switching tabs never redraws: forms keep what was typed.
 - On a new project, Theory of change and Funding say "Publish the project details first." and keep their waiting drafts.
+- The Theory of change tab lists every version that belongs to the page, including ones the page doesn't show (a reconstruction while the page says the account runs the project), marked "Not shown on the page while it says your account runs the project." Removal and handover cover them too. A details preview that would hide versions says so first.
 
 #### Drafts in the editor
 - The import sits above the tabs: "Import a draft from ItF", open on a new project and closed on an existing one. It says a draft can hold project details, a theory of change and funding entries, and that each part is published on its own.

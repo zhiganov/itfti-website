@@ -112,6 +112,10 @@ const cid = mapleDesk.theory.project.cid;
 const theory = { ...mapleDesk.theory, project: { uri: uriFor(PROJECT, projectKey), cid } };
 const oldScope = `atproto repo:${COLLECTION}`;
 
+// Theory writes read their project first, to check the theory fits the page.
+const projectReader = (value = project) => createApi(async (url) => url.includes('plc.directory') ? json(doc)
+  : json({ uri: uriFor(PROJECT, projectKey), cid, value }));
+
 test('project scope uses the current token, and needs full grants for both collections', async () => {
   const has = (scope, token = {}) => hasProjectScope({ sub: DID, async getTokenInfo() { return { scope, sub: DID, ...token }; } });
   assert.equal(await has(SCOPE), true);
@@ -133,7 +137,7 @@ test('project and theory writes use exact generated keys, owner, collections, CA
   assert.equal(new Set(keys).size, keys.length);
   assert.deepEqual(keys, [...keys].sort());
 
-  const api = createApi();
+  const api = projectReader();
   const events = [];
   const session = {
     sub: DID,
@@ -183,7 +187,7 @@ test('each project write checks granted scope again and the old grant still publ
       return json({ uri: uriFor(body.collection, body.rkey), cid });
     },
   };
-  const api = createApi();
+  const api = projectReader();
   await api.createProject(session, project, projectKey);
   scope = oldScope;
   for (const write of [
@@ -201,7 +205,7 @@ test('each project write checks granted scope again and the old grant still publ
 });
 
 test('invalid authoring records, keys, ownership and CAS never reach the PDS', async () => {
-  const api = createApi();
+  const api = projectReader();
   const session = {
     sub: DID,
     async getTokenInfo() { return { scope: SCOPE }; },
@@ -243,9 +247,12 @@ test('publishing an inferred theory requires the current unclaimed project in th
     ...inferred, project: { uri: uriFor(PROJECT, projectKey, other), cid },
   }, theoryKey), /must point to a project in your account/);
   assert.equal(calls.length, 0);
-  await assert.rejects(sourceApi.createTheory(session, inferred, theoryKey), /unless the project is unclaimed/);
+  await assert.rejects(sourceApi.createTheory(session, inferred, theoryKey), /Use a stated theory of change/);
   source.value = { ...project, unclaimed: false };
-  await assert.rejects(sourceApi.createTheory(session, inferred, theoryKey), /unless the project is unclaimed/);
+  await assert.rejects(sourceApi.createTheory(session, inferred, theoryKey), /Use a stated theory of change/);
+  // The project's own theory can't go on a page for a project the account doesn't run.
+  source.value = { ...project, unclaimed: true };
+  await assert.rejects(sourceApi.createTheory(session, theory, theoryKey), /must be your reconstruction/);
   source = { ...source, cid: 'different-cid', value: { ...project, unclaimed: true } };
   await assert.rejects(sourceApi.createTheory(session, inferred, theoryKey), { mustReload: true });
   assert.equal(writes.length, 0);

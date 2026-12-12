@@ -7,7 +7,7 @@ import { DRAFT_MAX_BYTES } from './draft.js';
 import { recordsEqual } from './profile.js';
 import { parseProjectDraft } from './project-draft.js';
 import {
-  allowsTheoryView, fundingForProject, handoverAgrees, PROJECT, THEORY, projectPageHolder, projectPath, recordRef, sortFunding,
+  allowsNewTheory, allowsTheoryView, fundingForProject, INFERRED_ON_CLAIMED, STATED_ON_UNCLAIMED, theoriesForPage, handoverAgrees, PROJECT, THEORY, projectPageHolder, projectPath, recordRef, sortFunding,
   validateProjectRecord,
 } from './projects.js';
 import { contributorSection, projectDetails, projectTheories, theorySection, unclaimedNotice } from './project-view.js';
@@ -230,11 +230,12 @@ function theoryRecord(draft, { uri, cid }) {
   });
 }
 
+// A new theory must fit the page: the project's own on a page the account
+// runs, a reconstruction on one it doesn't.
 function checkTheoryForProject(theory, project) {
-  if (theory && !allowsTheoryView(theory.view, project)) {
-    throw new Error(theory.view === 'inferred'
-      ? 'Use a stated theory of change on your project page. This draft has a reconstructed theory of change.'
-      : 'This draft uses an unsupported theory of change view.');
+  if (theory && !allowsNewTheory(theory.view, project)) {
+    throw new Error(theory.view === 'inferred' ? INFERRED_ON_CLAIMED
+      : theory.view === 'stated' ? STATED_ON_UNCLAIMED : 'This draft uses an unsupported theory of change view.');
   }
 }
 
@@ -544,8 +545,12 @@ export async function editProject(main, context, key) {
     }, { local: true, focus: 'h1' });
   }
 
-  function versionsFor(project = loaded?.record) {
-    return loaded ? projectTheories(loaded.theories, loaded.uri, project) : [];
+  // Every theory version that belongs to this page, shown on it or not, so the
+  // holder can always remove them or leave them behind in a handover.
+  function versionsFor() {
+    if (!loaded) return [];
+    return theoriesForPage(loaded.theories, loaded.uri)
+      .sort((left, right) => Date.parse(right.record.createdAt) - Date.parse(left.record.createdAt) || right.key.localeCompare(left.key));
   }
 
   function setStatus(text = '', error = false) {
@@ -716,7 +721,10 @@ export async function editProject(main, context, key) {
         project.unclaimed && projectPageHolder(api, did),
       ]);
       if (!ownsRoute()) return;
-      candidate = { project, contributors, holder };
+      // Versions the page shows now and won't after this change.
+      const hidden = loaded ? versionsFor().filter(({ record }) =>
+        allowsTheoryView(record.view, loaded.record) && !allowsTheoryView(record.view, project)).length : 0;
+      candidate = { project, contributors, holder, hidden };
       removal = null;
       setDirty(true);
       setStatus();
@@ -944,6 +952,7 @@ export async function editProject(main, context, key) {
           link(projectPath(did, key, entry.key), entry.record.title),
           el('time', { datetime: entry.record.createdAt, className: 'hint' },
             new Date(entry.record.createdAt).toLocaleDateString(undefined, { dateStyle: 'long', timeZone: 'UTC' })),
+          !allowsTheoryView(entry.record.view, loaded.record) && el('p', { className: 'hint' }, 'Not shown on the page while it says your account runs the project.'),
           removal === entry ? el('div', {},
             el('p', {}, 'Delete this version from your account?'),
             actions(button('Delete this version', () => removeVersion(entry)), button('Keep this version', () => changeRemoval(null), true)))
@@ -953,8 +962,11 @@ export async function editProject(main, context, key) {
 
   function removalSection() {
     const checkbox = el('input', { type: 'checkbox' });
-    const kind = loaded.record.unclaimed === true ? 'reconstructions' : 'stated theories';
     const versions = versionsFor();
+    // A page can hold both kinds: a hidden reconstruction on a page the account runs.
+    const views = new Set(versions.map(({ record }) => record.view));
+    const kind = views.size > 1 ? 'theory versions' : views.has('inferred') || (!views.size && loaded.record.unclaimed === true)
+      ? 'reconstructions' : 'stated theories';
     return el('section', { className: 'unpublish-section' }, el('h2', {}, 'Remove this project'),
       removal !== 'project' ? el('button', { className: 'text-button', onClick: () => changeRemoval('project') }, 'Remove project') : [
         el('p', {}, `Delete “${loaded.record.name}” from your account. Reconstructions in other people’s accounts stay theirs. Funding entries stay in your account until you remove them under Funding.`),
@@ -986,20 +998,23 @@ export async function editProject(main, context, key) {
         el('p', {}, 'You already started your page from this one: ', link(projectEditorPath(started.key), started.record.name), '.'),
         el('p', {}, `${holderName} still needs to mark the old page moved. It shows on their Notifications and Your projects pages.`));
     }
+    // A theory on an unclaimed page was written from outside the project,
+    // whatever its record says.
     const view = theory?.record.view === 'inferred';
+    const outside = view || record.unclaimed === true;
     return el('section', attrs, title,
       el('p', {}, `${holderName}${offered.holderHandle !== holderName ? ` (${offered.holderHandle})` : ''} offered you this page. Its details are copied into the form below. Change what you like, then publish.`),
       el('p', {}, `After that, ${holderName} marks the old page moved. Anyone who opens it then finds a link to yours.`),
       theory && !offered.fromDraft && el('fieldset', { className: 'offered-theory' },
         el('legend', {}, `Theory of change: ${theory.record.title}`),
-        el('p', { className: 'hint' }, view ? `${holderName} wrote it from outside the project, as their view of how it works. ` : '',
+        el('p', { className: 'hint' }, outside ? `${holderName} wrote it from outside the project, as their view of how it works. ` : '',
           link(projectPath(offered.did, offered.key, theory.key), 'Read it (opens in a new tab)', NEW_TAB)),
         fields.unclaimed
           ? theoryOption('adopt', 'Publish it as your reconstruction', 'A new version in your account. Your page shows it as your reconstruction, which the project hasn’t confirmed.')
           : theoryOption('adopt', 'Publish it as your project’s theory of change', 'A new version in your account. Your page says the project stands behind it.'),
         view && !fields.unclaimed && theoryOption('reading', `Keep it as ${holderName}’s reconstruction`, 'It stays in their account. Your page lists it under Reconstructed by others once the move is complete.'),
         theoryOption('leave', 'Leave it out', 'You can add a theory of change later.'),
-        !view && !fields.unclaimed && el('p', { className: 'hint' }, 'It was the project’s own theory, so you can publish it as yours or leave it out.')),
+        !outside && !fields.unclaimed && el('p', { className: 'hint' }, 'It was the project’s own theory, so you can publish it as yours or leave it out.')),
       funding.length > 0 && el('p', {}, funding.length === 1
         ? 'One funding entry is copied as a draft. Once your page is published, it waits under Funding, kept on this device, until you review it.'
         : `${funding.length} funding entries are copied as drafts. Once your page is published, they wait under Funding, kept on this device, until you review each one.`),
@@ -1170,7 +1185,7 @@ export async function editProject(main, context, key) {
 
   function preview() {
     const { project, holder, contributors } = candidate;
-    const theory = versionsFor(project)[0]?.record;
+    const theory = loaded ? projectTheories(loaded.theories, loaded.uri, project)[0]?.record : undefined;
     const backToEditing = () => {
       candidate = null;
       draw();
@@ -1185,6 +1200,7 @@ export async function editProject(main, context, key) {
       el('div', { className: 'review-note project-preview-intro' },
         el('p', {}, 'This is a preview. Publishing will save the approved content as public records in your account.'),
         stillWaiting() && el('p', {}, 'This publishes the project details only. Your theory of change and funding drafts publish from their own tabs.'),
+        candidate.hidden > 0 && el('p', {}, `After this change the page stops showing ${candidate.hidden === 1 ? '1 theory version' : `${candidate.hidden} theory versions`}: a reconstruction only shows on a page for a project you don’t run. You can still remove them under Theory of change.`),
         offered && !loaded && el('p', {}, `It starts from ${offered.record.name} by ${offered.holderName}. After you publish, they mark that page moved.`),
         el('button', { className: 'text-button', onClick: backToEditing }, 'Back to editing')),
       el('article', { className: 'project-preview' }, el('h2', { className: 'preview-project-name' }, project.name),
