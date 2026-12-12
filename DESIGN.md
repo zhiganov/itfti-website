@@ -298,6 +298,12 @@ Wherever someone finds a person (homepage lookup, sign-in, handover, contributor
 - Errors follow the form rule: under the field, 600 weight, tied with aria-describedby and aria-invalid, focus on the field.
 - Contributors are a list of people, each with photo, name, handle and a Remove text button. A person is checked as they are added ("Checking…" in the hint line), then stored by DID. A handle that can't be checked keeps its row with the problem in words.
 
+#### Named as a contributor
+A profile lists the other accounts' project pages that name this person as a contributor, under "Named as a contributor", after the person's own Projects. Nobody can confirm a contribution yet, so the heading and a body-size sentence say so: "These projects name this person as a contributor. This person hasn't confirmed it." On an account without an ItFtI profile, a second sentence says the list comes from other people's project pages.
+- Rows are project list rows. A claimed page adds the hint "Named by the project; not confirmed." An unclaimed page's naming is said in full at body size: "Named by @holder, which made this page. The project hasn't claimed it."
+- The person named, signed in on this device, sees a context panel under the list (8px top rule, aside labelled "For you only"). It opens with "Only you see this." and says they can't confirm yet. Each project gets an email link, "Ask to hide me on [project]", whose body carries the page and their profile. The panel says what happens: ItFtI stops showing them on that project's page and on this list; the project's own record isn't changed. Hidden pairs live in `app/src/moderation.js` (`hiddenContributors`), next to account takedowns.
+- If the index can't be read, a hint says so with a "Try again" text button.
+
 #### Per-record publishing
 Each funding entry is its own public record, published on its own, not with the project review. The editor shows how one record is published:
 - The form opens with its h3 focused. One hint says which fields are required; everything else is optional. No asterisks.

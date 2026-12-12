@@ -2,7 +2,7 @@ import { el, link, notice } from './dom.js';
 import { CONTACT_EMAIL, CONTACT_MAIL } from './config.js';
 import { httpsUrl, profilePath, validDid } from './profile.js';
 import { linkedText, reportView } from './views.js';
-import { suppressedDids } from './moderation.js';
+import { contributorHidden, suppressedDids } from './moderation.js';
 import {
   allowsTheoryView, funderHost, funderPath, fundingForProject, handoverAgrees, InvalidProjectRecord, parseProjectPath, PROJECT, THEORY, projectPageHolder,
   projectPath, recordRef, sortFunding, validateProjectRecord,
@@ -197,9 +197,9 @@ export function projectSource(project, projectUri, source, onRefresh, publisher 
     el('button', { className: 'text-button', type: 'button', onClick: onRefresh }, 'Refresh from source'));
 }
 
-export async function contributorSection(api, contributors, unclaimed) {
+export async function contributorSection(api, contributors, unclaimed, projectUri = '') {
   const names = await Promise.all([...new Set(contributors)].map(async did => {
-    if (suppressedDids.has(did)) return null;
+    if (suppressedDids.has(did) || contributorHidden(projectUri, did)) return null;
     // A contributor is named by handle. A value that isn't a DID is left out.
     return validDid(did) ? el('li', {}, link(profilePath(did), await accountLabel(api, did))) : null;
   }));
@@ -208,8 +208,8 @@ export async function contributorSection(api, contributors, unclaimed) {
     el('ul', { className: 'plain-links' }, names)) : null;
 }
 
-async function showContributors(slot, api, project) {
-  const view = await contributorSection(api, project.contributors, project.unclaimed);
+async function showContributors(slot, api, project, projectUri) {
+  const view = await contributorSection(api, project.contributors, project.unclaimed, projectUri);
   if (slot.isConnected && view) slot.replaceChildren(view);
 }
 
@@ -354,12 +354,70 @@ function offerPrompt(project, projectUri, holderName) {
     el('p', { className: 'hint' }, 'If you don’t want it, tell them. They can withdraw the offer.'));
 }
 
-export async function showProfileProjects(main, api, did) {
+// A project that names this person, with who named them. An unclaimed page's
+// naming is said in full, at body size, as on funder pages.
+function contributionItem(entry) {
+  const { did, key, record } = entry;
+  const holder = handleOf(entry) || entry.displayName?.trim() || NO_HANDLE;
+  return projectListItem(projectPath(did, key), record,
+    record.unclaimed
+      ? el('p', { className: 'contribution-source' }, `Named by ${holder}, which made this page. The project hasn’t claimed it.`)
+      : el('p', { className: 'hint' }, 'Named by the project; not confirmed.'));
+}
+
+// Only for the person named, on their own profile. The hint is not a sign-in:
+// asking to be hidden goes by email and is checked by a person.
+function namedPrompt(named, did) {
+  const profile = `${window.location.origin}${profilePath(did)}`;
+  const mailto = (record, href) => `${CONTACT_MAIL}?subject=${encodeURIComponent(`Hide me on ${record.name} on ItFtI`)}&body=${encodeURIComponent(
+    `I'm named as a contributor to ${record.name} and don't want to be shown there.\nThe page: ${window.location.origin}${href}\nMy profile: ${profile}`)}`;
+  return el('aside', { className: 'project-offer named-prompt', 'aria-label': 'For you only' },
+    el('p', {}, el('strong', {}, 'Only you see this.'), ' You can’t confirm these yet. Don’t want to be shown on one? Ask ItFtI to hide it: we stop showing you on that project’s page and on this list. The project’s own record isn’t changed.'),
+    el('ul', { className: 'plain-links' }, named.map(({ did: holder, key, record }) => {
+      const href = projectPath(holder, key);
+      return el('li', {}, link(mailto(record, href), `Ask to hide me on ${record.name}`));
+    })),
+    el('p', { className: 'hint' }, 'These links open an email. You can also write to ', link(CONTACT_MAIL, CONTACT_EMAIL), ' with the project’s address.'));
+}
+
+async function showContributions(slot, api, did, { hasProfile = true } = {}) {
+  slot.replaceChildren();
+  try {
+    const own = signedInHint() === did;
+    // A person's own projects are listed above; here only other accounts' pages.
+    const named = (await api.projectsWhere({ contributor: did }))
+      .filter(({ did: holder, key, record }) => holder !== did && !record.movedTo && record.name && !suppressedDids.has(holder)
+        && !contributorHidden(`at://${holder}/${PROJECT}/${key}`, did));
+    if (!slot.isConnected || !named.length) return;
+    slot.append(section('Named as a contributor',
+      el('p', {}, 'These projects name this person as a contributor. This person hasn’t confirmed it.'),
+      !hasProfile && el('p', {}, 'This account hasn’t published an ItFtI profile. The list comes from other people’s project pages.'),
+      el('ul', { className: 'plain-links project-list' }, named.map(contributionItem)),
+      own && namedPrompt(named, did)));
+  } catch {
+    if (slot.isConnected) {
+      slot.append(el('p', { className: 'hint', role: 'status' }, 'Projects that name this person could not be loaded. ',
+        el('button', { type: 'button', className: 'text-button', onClick: async () => {
+          await showContributions(slot, api, did, { hasProfile });
+          // Keep focus in the section: its heading on success, else the new Try again.
+          const heading = slot.querySelector('h2');
+          if (heading) {
+            heading.setAttribute('tabindex', '-1');
+            heading.focus();
+          } else slot.querySelector('button')?.focus();
+        } }, 'Try again')));
+    }
+  }
+}
+
+export async function showProfileProjects(main, api, did, { hasProfile = true } = {}) {
   const slot = el('div');
+  const contributions = el('div');
   // Provenance closes the page, as on project pages.
   const source = main.querySelector(':scope > .record-source');
-  if (source) source.before(slot);
-  else main.append(slot);
+  if (source) source.before(slot, contributions);
+  else main.append(slot, contributions);
+  void showContributions(contributions, api, did, { hasProfile });
   try {
     const projects = (await api.listProjects(did)).filter(({ record }) => !record.movedTo);
     if (slot.isConnected && projects.length) slot.append(section('Projects',
@@ -441,7 +499,7 @@ export async function publicProject(main, api, path) {
       showTheory(theory, api, did, key, projectUri, project, holder).then(record => {
         if (record && disclosure?.isConnected) disclosure.querySelector('.project-reading-attribution').hidden = false;
       }),
-      project.contributors?.length && showContributors(contributors, api, project),
+      project.contributors?.length && showContributors(contributors, api, project, projectUri),
       showFunding(funding, api, did, projectUri, project, holder),
       (project.movedFrom ? verifiedOrigin(api, project, projectUri) : Promise.resolve(null)).then(origin => {
         if (main.isConnected) showOrigin(main, origin);

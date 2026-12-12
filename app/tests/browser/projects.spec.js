@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import mapleDesk from '../fixtures/maple-desk.json' with { type: 'json' };
-import { mockProjectRequests, owner, projectKey, projectUrl, earlierKeys, inferredTheoryKey, movedKey, recentKey, theoryCollection, projectCollection, fundingCollection } from '../fixtures/project-requests.js';
+import { contributor, mockProjectRequests, owner, projectKey, projectUrl, earlierKeys, inferredTheoryKey, movedKey, recentKey, theoryCollection, projectCollection, fundingCollection } from '../fixtures/project-requests.js';
 
 const mermaidModule = /\/(?:\.vite\/deps\/mermaid\.js|assets\/mermaid\.core-[^/]+\.js)(?:\?|$)/;
 const claims = (page) => page.getByRole('list', { name: 'Theory of change in words' });
@@ -165,7 +165,8 @@ test('suppressed project owners are hidden before fetching their project', async
   const seen = await mockProjectRequests(page);
   await page.route('**/src/moderation.js', route => route.fulfill({
     contentType: 'application/javascript',
-    body: `export const suppressedDids = new Set([${JSON.stringify(owner)}]);`,
+    body: `export const suppressedDids = new Set([${JSON.stringify(owner)}]);
+export const contributorHidden = () => false;`,
   }));
   await page.goto(projectUrl);
   await expect(page.getByRole('heading', { name: 'This project is unavailable on ItFtI' })).toBeVisible();
@@ -187,6 +188,72 @@ test('home and profile skip Mermaid and profiles link only current projects', as
   await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Theory of change', exact: true })).toHaveCount(0);
   expect(mermaidRequests).toEqual([]);
+});
+
+test('a profile lists the projects that name its owner, and only they see how to be hidden', async ({ page }) => {
+  await mockProjectRequests(page, { theories: false });
+  const profileUrl = `/profile/${encodeURIComponent(contributor)}`;
+  await page.goto(profileUrl);
+  const named = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Named as a contributor', exact: true }) });
+  await expect(named.getByRole('link', { name: 'Maple Desk', exact: true })).toHaveAttribute('href', projectUrl);
+  await expect(named).toContainText('These projects name this person as a contributor. This person hasn’t confirmed it.');
+  await expect(named).toContainText('Named by the project; not confirmed.');
+  // This account has no ItFtI profile, so the page says where the list comes from.
+  await expect(named).toContainText('The list comes from other people’s project pages.');
+  // A moved page is not listed, and visitors get no prompt.
+  await expect(named.getByRole('link', { name: 'Old Maple Desk' })).toHaveCount(0);
+  await expect(page.getByRole('complementary', { name: 'For you only' })).toHaveCount(0);
+  // The person named, signed in on this device, can ask ItFtI to hide a listing.
+  await page.evaluate((did) => localStorage.setItem('itfti.signedInDid', did), contributor);
+  await page.reload();
+  const prompt = page.getByRole('complementary', { name: 'For you only' });
+  await expect(prompt).toContainText('You can’t confirm these yet.');
+  const hide = prompt.getByRole('link', { name: 'Ask to hide me on Maple Desk', exact: true });
+  const href = await hide.getAttribute('href');
+  expect(href).toMatch(/^mailto:hello@citizeninfra\.org\?subject=Hide%20me%20on%20Maple%20Desk%20on%20ItFtI&body=/);
+  expect(decodeURIComponent(href)).toContain(`My profile: http://127.0.0.1:4175/profile/${encodeURIComponent(contributor)}`);
+  // The project's own profile doesn't list its own project here.
+  await page.goto(`/profile/${encodeURIComponent(owner)}`);
+  await expect(page.getByRole('link', { name: 'Maple Desk', exact: true })).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Named as a contributor' })).toHaveCount(0);
+});
+
+test('a contributor ItFtI hid from one project is shown on neither page', async ({ page }) => {
+  await mockProjectRequests(page, { theories: false });
+  const uri = `at://${owner}/${projectCollection}/${projectKey}`;
+  await page.route('**/src/moderation.js', (route) => route.fulfill({
+    contentType: 'application/javascript',
+    body: `export const suppressedDids = new Set([]);
+export const hiddenContributors = new Map([[${JSON.stringify(uri)}, new Set([${JSON.stringify(contributor)}])]]);
+export const contributorHidden = (projectUri, did) => hiddenContributors.get(projectUri)?.has(did) === true;`,
+  }));
+  await page.goto(projectUrl);
+  await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Contributors', exact: true })).toHaveCount(0);
+  await page.goto(`/profile/${encodeURIComponent(contributor)}`);
+  await expect(page.getByRole('heading', { name: 'No published impact profile' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Named as a contributor' })).toHaveCount(0);
+});
+
+test('if the index fails, Try again loads the list and keeps focus in the section', async ({ page }) => {
+  await mockProjectRequests(page, { theories: false });
+  let fail = true;
+  await page.route('https://mcp.itfti.org/api/projects?*', (route) => (fail ? route.fulfill({ status: 503, json: {} }) : route.fallback()));
+  await page.goto(`/profile/${encodeURIComponent(contributor)}`);
+  const retry = page.getByRole('button', { name: 'Try again', exact: true });
+  await expect(page.getByRole('status').filter({ hasText: 'Projects that name this person could not be loaded.' })).toBeVisible();
+  fail = false;
+  await retry.focus();
+  await page.keyboard.press('Enter');
+  const heading = page.getByRole('heading', { name: 'Named as a contributor', exact: true });
+  await expect(heading).toBeFocused();
+});
+
+test('an unclaimed page says in full who named the person', async ({ page }) => {
+  await mockProjectRequests(page, { theories: false, project: { unclaimed: true } });
+  await page.goto(`/profile/${encodeURIComponent(contributor)}`);
+  await expect(page.locator('.contribution-source'))
+    .toHaveText('Named by @maple-desk.example, which made this page. The project hasn’t claimed it.');
 });
 
 test('a project run by its holder names the publisher and shows the record source', async ({ page }) => {
