@@ -1,7 +1,7 @@
 import { el, link, notice } from './dom.js';
 import { accountName } from './account-names.js';
 import { contributorHidden, suppressedDids } from './moderation.js';
-import { projectPath } from './projects.js';
+import { projectPath, THEORY } from './projects.js';
 import { profilePath } from './profile.js';
 import { handoversFor, offerRow, pendingRow, waitingRow } from './handovers.js';
 
@@ -39,7 +39,10 @@ function markSeen(did, events) {
 // Every event, in three groups. Waiting for someone else never counts as new.
 export async function notificationsFor(api, did) {
   const own = await api.listProjects(did);
-  const [handovers, named] = await Promise.all([handoversFor(api, did, own), api.projectsWhere({ contributor: did })]);
+  const [handovers, named, listing, theories] = await Promise.all([
+    handoversFor(api, did, own), api.projectsWhere({ contributor: did }), api.projectsWhere({ readingsBy: did }), api.listTheories(did),
+  ]);
+  const titles = new Map(theories.map(({ key, record }) => [`at://${did}/${THEORY}/${key}`, record.title]));
   const events = [];
   for (const entry of handovers.offers) {
     events.push({ group: entry.mine ? 'others' : 'step', key: `offer:${entry.uri}${entry.mine ? ':started' : ''}`, at: updated(entry.record), ...offerRow(entry) });
@@ -59,6 +62,19 @@ export async function notificationsFor(api, did) {
         entry.record.unclaimed ? ` names you as a contributor. ${accountName(entry)} made that page; the project hasn’t claimed it.` : ' names you as a contributor.'],
       step: null,
     });
+  }
+  // Other projects that list a reconstruction this account wrote.
+  for (const entry of listing) {
+    if (entry.did === did || entry.record.movedTo || !entry.record.name || suppressedDids.has(entry.did)) continue;
+    for (const ref of entry.record.readings.filter(({ uri }) => uri.startsWith(`at://${did}/${THEORY}/`))) {
+      const title = titles.get(ref.uri);
+      events.push({
+        group: 'listed', key: `listed:${entry.uri}:${ref.uri}`, at: updated(entry.record),
+        text: [link(projectPath(entry.did, entry.key), entry.record.name),
+          title ? ` lists your reconstruction “${title}”.` : ' lists one of your reconstructions.'],
+        step: null,
+      });
+    }
   }
   return events.sort((a, b) => b.at - a.at);
 }
@@ -96,19 +112,19 @@ function group(id, title, hint, events, fresh) {
     el('ul', { className: 'plain-links notification-list' }, events.map((event) => eventItem(event, fresh.has(event.key)))));
 }
 
-export async function showNotifications(main, { api, did, ownsRoute, onSeen, signOut }) {
+export async function showNotifications(main, { api, did, ownsRoute, onSeen, signOut, focusVisible = false }) {
   document.title = 'Notifications · ItFtI';
   const title = el('h1', { tabindex: '-1' }, 'Notifications');
   const top = el('div', { className: 'heading-row' }, title,
     el('button', { type: 'button', className: 'text-button', onClick: signOut }, 'Sign out'));
-  const intro = el('p', { className: 'lede' }, 'Handovers waiting for you or for someone else, and projects that name you.');
+  const intro = el('p', { className: 'lede' }, 'Handovers waiting for you or for someone else, and projects that name you or list your reconstruction.');
   main.replaceChildren(top, intro, notice('Checking the project index…'));
   let events;
   try {
     events = await notificationsFor(api, did);
   } catch {
     if (!ownsRoute()) return;
-    const retry = el('button', { type: 'button', className: 'button secondary', onClick: () => showNotifications(main, { api, did, ownsRoute, onSeen, signOut }) }, 'Try again');
+    const retry = el('button', { type: 'button', className: 'button secondary', onClick: () => showNotifications(main, { api, did, ownsRoute, onSeen, signOut, focusVisible: true }) }, 'Try again');
     main.replaceChildren(top, intro,
       notice('The project index couldn’t be read, so nothing could be checked. Your projects are unchanged.', true), retry);
     retry.focus();
@@ -125,9 +141,11 @@ export async function showNotifications(main, { api, did, ownsRoute, onSeen, sig
     events.length === 0 && el('p', {}, 'Nothing needs you right now.'),
     group('step-title', 'Waiting for you', 'Start your page from one offered to you, or mark yours moved once they’ve started theirs.', of('step'), fresh),
     group('others-title', 'Waiting for someone else', 'Nothing to do here until the other account does its part.', of('others'), fresh),
+    group('listed-title', 'Projects that list your reconstruction', 'Another project shows a theory of change you reconstructed on its page.', of('listed'), fresh),
     group('named-title', 'Projects that name you', ['These projects list you as a contributor. You can’t confirm it yet. They also show on ', link(profilePath(did), 'your profile'), '.'], of('named'), fresh),
     el('p', { className: 'hint notifications-note' }, 'This list comes from the public project index, so a change can take a few minutes to show. What you’ve seen is kept on this device only. We don’t send emails.')].filter(Boolean));
-  title.focus();
+  // Keep focus moving for everyone, but show the outline only to keyboard users.
+  title.focus({ focusVisible });
   markSeen(did, events);
   onSeen?.();
 }

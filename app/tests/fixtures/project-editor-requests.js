@@ -92,11 +92,13 @@ export async function mockProjectEditorRequests(page, {
       const offeredTo = query.get('offeredTo');
       const movedFrom = query.get('movedFrom');
       const contributor = query.get('contributor');
+      const readingsBy = query.get('readingsBy');
       const projects = [...records.values()].filter(({ uri: address }) => address.split('/')[3] === projectCollection)
         .filter(({ value }) => !value.movedTo
           && (!offeredTo || value.offeredTo === offeredTo)
           && (!movedFrom || value.movedFrom === movedFrom)
-          && (!contributor || value.contributors?.includes(contributor)))
+          && (!contributor || value.contributors?.includes(contributor))
+          && (!readingsBy || value.readings?.some((ref) => ref.uri.startsWith(`at://${readingsBy}/${theoryCollection}/`))))
         .map(({ uri: address, cid, value }) => {
           const [, , repo, , rkey] = address.split('/');
           const handle = [...identities].find(([, identity]) => identity === repo)?.[0] ?? repo;

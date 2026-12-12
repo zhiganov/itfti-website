@@ -147,14 +147,16 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
   // callers check a page again before acting on it.
   async function projectsWhere(filters) {
     const query = new URLSearchParams({ limit: '100' });
-    for (const name of ['offeredTo', 'movedFrom', 'contributor']) if (filters[name]) query.set(name, filters[name]);
+    for (const name of ['offeredTo', 'movedFrom', 'contributor', 'readingsBy']) if (filters[name]) query.set(name, filters[name]);
     const { response, data } = await read(`${PROFILE_INDEX}/api/projects?${query}`);
     if (!response.ok || !Array.isArray(data?.projects)) throw new Error('The project index is unavailable.');
     // Check each record matches, in case the index doesn't know a filter.
     return data.projects.filter(({ record }) => record
       && (!filters.offeredTo || record.offeredTo === filters.offeredTo)
       && (!filters.movedFrom || record.movedFrom === filters.movedFrom)
-      && (!filters.contributor || (Array.isArray(record.contributors) && record.contributors.includes(filters.contributor))));
+      && (!filters.contributor || (Array.isArray(record.contributors) && record.contributors.includes(filters.contributor)))
+      && (!filters.readingsBy || (Array.isArray(record.readings)
+        && record.readings.some((ref) => typeof ref?.uri === 'string' && ref.uri.startsWith(`at://${filters.readingsBy}/${THEORY}/`)))));
   }
 
   async function fundingByFunder(host, cursor = null) {

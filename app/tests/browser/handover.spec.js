@@ -425,3 +425,19 @@ test('Notifications says when nothing needs you', async ({ page, mockAccount }) 
   await expect(page.getByText('Nothing needs you right now.')).toBeVisible();
   await expect(page.locator('main')).not.toContainText('false');
 });
+
+test('Notifications lists projects that show your reconstruction, and the navigation marks the page', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, signedInAs: reader });
+  account.store(theoryCollection, '3mwcj3b6uak4d', { ...mapleDesk.theory, view: 'inferred', title: 'How the desk helps' }, reader);
+  account.store(projectCollection, '3mwcj3b6uak4e', {
+    $type: projectCollection, name: 'Repair Café', createdAt: '2026-12-08T10:00:00Z',
+    readings: [{ uri: `at://${reader}/${theoryCollection}/3mwcj3b6uak4d`, cid: 'bafyreading' }],
+  }, contributor);
+  await page.goto('/notifications');
+  const listed = page.getByRole('region', { name: 'Projects that list your reconstruction' });
+  await expect(listed).toContainText('New: Repair Café lists your reconstruction “How the desk helps”.');
+  await expect(listed.getByRole('button')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Notifications', exact: true })).toHaveAttribute('aria-current', 'page');
+  await page.goto('/projects/edit');
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Your projects', exact: true })).toHaveAttribute('aria-current', 'page');
+});
