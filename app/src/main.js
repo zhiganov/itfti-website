@@ -510,7 +510,7 @@ async function editor(main, version) {
         onInput: (event) => { counter.textContent = `${graphemes(event.target.value)} / 300 characters`; },
       }), counter,
       areasField(fields.areas, suggestions),
-      el('section', { className: 'editor-section' },
+      el('section', { className: 'editor-section', id: 'reports', tabindex: '-1' },
         el('h2', {}, 'Reports & learning'),
         el('p', {}, 'Link only reports you have approved for public sharing.'),
         fields.reports.map((report, index) => reportEditor(report, index, () => {
@@ -549,6 +549,9 @@ async function editor(main, version) {
     }
   }
   draw();
+  // A public profile's owner links straight to the part to fill in.
+  if (window.location.hash === '#reports') main.querySelector('#reports')?.focus();
+  else if (window.location.hash === '#support') main.querySelector('#supportProfile')?.focus();
 }
 
 async function projectEditor(main, path, route, version) {

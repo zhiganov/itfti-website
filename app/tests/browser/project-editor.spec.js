@@ -1016,4 +1016,8 @@ test('a public page’s owner links open the editor on the right tab', async ({ 
   await page.goto(`${editorProjectUrl}#details`);
   await expect(tab(page, 'Details')).toHaveAttribute('aria-selected', 'true');
   await expect(projectName(page)).toBeFocused();
+  await page.goto(`${editorProjectUrl}#support`);
+  await expect(page.getByLabel('How people can support this project', { exact: true })).toBeFocused();
+  await page.goto(`${editorProjectUrl}#reports`);
+  await expect(page.locator('#reports')).toBeFocused();
 });

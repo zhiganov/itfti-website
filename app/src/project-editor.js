@@ -303,7 +303,7 @@ export async function editProject(main, context, key) {
   // A new project starts from the import; an existing one keeps it closed.
   let importOpen = !key || !!addMode;
   // A public page's owner links straight to a tab: #funding, #details, #handover.
-  const HASH_TABS = { '#handover': 'handover', '#funding': 'funding', '#details': 'details' };
+  const HASH_TABS = { '#handover': 'handover', '#funding': 'funding', '#details': 'details', '#reports': 'details', '#support': 'details' };
   let tab = addMode ? 'theory' : (key && HASH_TABS[window.location.hash]) || 'details';
   let theoryCandidate = null;
   let draftKept = true;
@@ -1461,4 +1461,6 @@ export async function editProject(main, context, key) {
   if (window.location.hash === '#handover') main.querySelector('#handover h2')?.focus();
   else if (key && window.location.hash === '#funding') main.querySelector('#funding')?.focus();
   else if (key && window.location.hash === '#details') main.querySelector('#name')?.focus();
+  else if (key && window.location.hash === '#reports') main.querySelector('#reports')?.focus();
+  else if (key && window.location.hash === '#support') main.querySelector('#supportProfile')?.focus();
 }

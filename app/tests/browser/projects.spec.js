@@ -400,7 +400,7 @@ test('the owner gets an edit link and a list of what the page lacks; visitors se
   await expect(missing).toContainText('Only you see this. Your page doesn’t have yet:');
   await expect(missing.getByRole('listitem')).toHaveText(['Add funding', 'Link a report', 'Add a support link']);
   await expect(missing.getByRole('link', { name: 'Add funding', exact: true })).toHaveAttribute('href', `/projects/edit/${projectKey}#funding`);
-  await expect(missing.getByRole('link', { name: 'Link a report', exact: true })).toHaveAttribute('href', `/projects/edit/${projectKey}#details`);
+  await expect(missing.getByRole('link', { name: 'Link a report', exact: true })).toHaveAttribute('href', `/projects/edit/${projectKey}#reports`);
   await expect(missing).toContainText('Visitors don’t see empty sections.');
   await expect(missing).toContainText('Signed in on this device as @maple-desk.example.');
 });

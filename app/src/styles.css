@@ -147,6 +147,7 @@ details[open] summary { margin-bottom: 16px; }
 .named-prompt { margin-top: 24px; }
 /* Owner-only panels: the 8px context rule, "Only you see this." first (DESIGN.md Viewer-aware prompts). */
 .owner-panel { margin-top: 32px; }
+.profile-page .owner-panel { max-width: 850px; }
 .owner-missing { margin: 12px 0 0; padding-inline-start: 1.25em; }
 .owner-missing li + li { margin-top: 6px; }
 .owner-edit { font-weight: 600; }

@@ -184,21 +184,30 @@ export function fundingSection(entries, { unclaimed = false, holder = '', projec
       el('ul', { className: 'plain-links funding-list' }, other.map(fundingItem))]);
 }
 
-// Resolves to how many entries the page shows, or null if funding couldn't be read.
-async function showFunding(slot, api, did, projectUri, project, holder) {
+// Resolves to how many entries the page shows, or null if funding couldn't be
+// read. onShown hears each result, retries included.
+async function showFunding(slot, api, did, projectUri, project, holder, onShown = () => {}) {
   try {
     const entries = fundingForProject(await api.listFunding(did), projectUri);
     const view = fundingSection(entries, { unclaimed: project.unclaimed === true, holder: holder?.name, projectName: project.name });
     if (slot.isConnected) slot.replaceChildren(...(view ? [view] : []));
-    return view ? entries.length : 0;
+    const count = view ? entries.length : 0;
+    onShown(count);
+    return count;
   } catch {
     if (slot.isConnected) {
-      slot.replaceChildren(el('p', { className: 'hint' }, 'Funding could not be loaded. ',
-        el('button', { type: 'button', className: 'text-button', onClick: () => {
-          slot.replaceChildren(el('p', { className: 'hint' }, 'Reading funding…'));
-          void showFunding(slot, api, did, projectUri, project, holder);
+      slot.replaceChildren(el('p', { className: 'hint', role: 'status' }, 'Funding could not be loaded. ',
+        el('button', { type: 'button', className: 'text-button', onClick: async () => {
+          await showFunding(slot, api, did, projectUri, project, holder, onShown);
+          // Keep focus here: the section on success, else the new Try again.
+          const target = slot.querySelector('h2') || slot.querySelector('button');
+          if (target) {
+            if (target.tagName === 'H2') target.setAttribute('tabindex', '-1');
+            target.focus();
+          } else slot.parentElement?.querySelector('.owner-missing a')?.focus();
         } }, 'Try again')));
     }
+    onShown(null);
     return null;
   }
 }
@@ -415,12 +424,12 @@ export function otherPartItem(part, own, { checked = true } = {}) {
 
 // Only for the person named, on their own profile. The hint is not a sign-in:
 // asking to be hidden goes by email and is checked by a person.
-function namedPrompt(named, did, parts) {
+function namedPrompt(named, did, parts, handle) {
   const profile = `${window.location.origin}${profilePath(did)}`;
   const mailto = (record, href) => `${CONTACT_MAIL}?subject=${encodeURIComponent(`Hide me on ${record.name} on ItFtI`)}&body=${encodeURIComponent(
     `I'm named as a contributor to ${record.name} and don't want to be shown there.\nThe page: ${window.location.origin}${href}\nMy profile: ${profile}`)}`;
   // One row per project, its name first, then what you can do about it.
-  return el('aside', { className: 'project-offer named-prompt', 'aria-label': 'For you only' },
+  const panel = ownerPanel(handle,
     el('p', {}, el('strong', {}, 'Only you see this.')),
     el('ul', { className: 'named-actions' }, named.map(({ did: holder, key, record, uri }) => {
       const href = projectPath(holder, key);
@@ -434,9 +443,11 @@ function namedPrompt(named, did, parts) {
         el('p', {}, link(mailto(record, href), `Ask to hide me on ${record.name}`)));
     })),
     el('p', { className: 'hint' }, 'Don’t want to be shown on one? Ask ItFtI to hide it: we stop showing you on that project’s page and on this list. The project’s own record isn’t changed. The hide links open an email; you can also write to ', link(CONTACT_MAIL, CONTACT_EMAIL), ' with the project’s address.'));
+  panel.classList.add('named-prompt');
+  return panel;
 }
 
-async function showContributions(slot, api, did, { hasProfile = true } = {}) {
+async function showContributions(slot, api, did, { hasProfile = true, handle = '' } = {}) {
   slot.replaceChildren();
   try {
     const own = signedInHint() === did;
@@ -477,14 +488,14 @@ async function showContributions(slot, api, did, { hasProfile = true } = {}) {
       el('p', {}, 'These projects name this person as a contributor. Where they’ve confirmed it, their part is shown.'),
       !hasProfile && el('p', {}, 'This account hasn’t published an ItFtI profile. The list comes from other people’s project pages.'),
       el('ul', { className: 'plain-links project-list' }, named.map((entry) => contributionItem(entry, parts.get(entry.uri)))),
-      own && namedPrompt(named, did, parts)));
+      own && namedPrompt(named, did, parts, handle)));
     if (others.length) slot.append(section('Other contributions',
       el('ul', { className: 'plain-links project-list' }, others.map(({ part, checked }) => otherPartItem(part, own, { checked })))));
   } catch {
     if (slot.isConnected) {
       slot.append(el('p', { className: 'hint', role: 'status' }, 'Projects that name this person could not be loaded. ',
         el('button', { type: 'button', className: 'text-button', onClick: async () => {
-          await showContributions(slot, api, did, { hasProfile });
+          await showContributions(slot, api, did, { hasProfile, handle });
           // Keep focus in the section: its heading on success, else the new Try again.
           const heading = slot.querySelector('h2');
           if (heading) {
@@ -503,29 +514,38 @@ export async function showProfileProjects(main, api, did, { hasProfile = true, r
   const source = main.querySelector(':scope > .record-source');
   if (source) source.before(slot, contributions);
   else main.append(slot, contributions);
-  void showContributions(contributions, api, did, { hasProfile });
-  try {
-    const projects = (await api.listProjects(did)).filter(({ record: project }) => !project.movedTo);
-    // On their own profile, the owner sees what it doesn't have yet.
-    const gaps = record && signedInHint() === did ? [
-      !record.reports?.length && ['/edit', 'Link a report'],
-      !record.supportProfile && ['/edit', 'Add a support link'],
-      !projects.length && ['/projects/edit/new', 'Add a project'],
-    ].filter(Boolean) : [];
-    if (slot.isConnected && gaps.length) slot.append(missingPanel(handle, 'profile', gaps));
-    if (slot.isConnected && projects.length) slot.append(section('Projects',
-      el('ul', { className: 'plain-links project-list' }, projects.map(({ key, record: project }) =>
-        projectListItem(projectPath(did, key), project)))));
-  } catch {
-    if (slot.isConnected) {
-      slot.replaceChildren(el('p', { className: 'hint' }, 'Projects could not be loaded. ',
-        el('button', { type: 'button', className: 'text-button', onClick: () => {
-          slot.remove();
-          contributions.remove();
-          void showProfileProjects(main, api, did, { hasProfile, record, handle });
-        } }, 'Try again')));
+  void showContributions(contributions, api, did, { hasProfile, handle });
+  // On their own profile, the owner sees what it doesn't have yet. The record's
+  // gaps show even if their projects can't be read.
+  const own = record && signedInHint() === did;
+  const gaps = (projects) => [
+    !record.reports?.length && ['/edit#reports', 'Link a report'],
+    !record.supportProfile && ['/edit#support', 'Add a support link'],
+    projects && !projects.length && ['/projects/edit/new', 'Add a project'],
+  ].filter(Boolean);
+  const draw = async () => {
+    try {
+      const projects = (await api.listProjects(did)).filter(({ record: project }) => !project.movedTo);
+      if (!slot.isConnected) return;
+      const missing = own ? gaps(projects) : [];
+      slot.replaceChildren(...[missing.length && missingPanel(handle, 'profile', missing),
+        projects.length && section('Projects', el('ul', { className: 'plain-links project-list' }, projects.map(({ key, record: project }) =>
+          projectListItem(projectPath(did, key), project))))].filter(Boolean));
+    } catch {
+      if (!slot.isConnected) return;
+      const missing = own ? gaps(null) : [];
+      slot.replaceChildren(...[missing.length && missingPanel(handle, 'profile', missing),
+        el('p', { className: 'hint', role: 'status' }, 'Projects could not be loaded. ',
+          el('button', { type: 'button', className: 'text-button', onClick: async () => {
+            await draw();
+            // Keep focus here: the Projects heading on success, else the new Try again.
+            const target = slot.querySelector('h2') || slot.querySelector('[role="status"] button') || slot.querySelector('.owner-missing a');
+            if (target?.tagName === 'H2') target.setAttribute('tabindex', '-1');
+            target?.focus();
+          } }, 'Try again'))].filter(Boolean));
     }
-  }
+  };
+  await draw();
 }
 
 export async function publicProject(main, api, path) {
@@ -602,17 +622,17 @@ export async function publicProject(main, api, path) {
       own && disclosure && el('p', { className: 'hint project-byline' }, link(editPath, 'Edit this page', { className: 'owner-edit' })),
       offered, ...projectDetails(project), own && missing, funding, contributors, theory, readings,
       projectSource(project, projectUri, result.source, refresh, publisher || holder?.name)].filter(Boolean));
-    const fundingShown = showFunding(funding, api, did, projectUri, project, holder);
-    if (own) {
-      void fundingShown.then((count) => {
-        const gaps = [
-          count === 0 && [`${editPath}#funding`, 'Add funding'],
-          !project.reports?.length && [`${editPath}#details`, 'Link a report'],
-          !project.supportProfile && [`${editPath}#details`, 'Add a support link'],
-        ].filter(Boolean);
-        if (gaps.length && missing.isConnected) missing.replaceChildren(missingPanel(ownHandle, 'page', gaps));
-      });
-    }
+    // Funding decides the first gap, so the panel waits for it, and is drawn again after a retry.
+    const fillMissing = (count) => {
+      if (!own || !missing.isConnected) return;
+      const gaps = [
+        count === 0 && [`${editPath}#funding`, 'Add funding'],
+        !project.reports?.length && [`${editPath}#reports`, 'Link a report'],
+        !project.supportProfile && [`${editPath}#support`, 'Add a support link'],
+      ].filter(Boolean);
+      missing.replaceChildren(...(gaps.length ? [missingPanel(ownHandle, 'page', gaps)] : []));
+    };
+    const fundingShown = showFunding(funding, api, did, projectUri, project, holder, fillMissing);
     await Promise.all([
       showTheory(theory, api, did, key, projectUri, project, holder, ownHandle).then(record => {
         if (record && disclosure?.isConnected) disclosure.querySelector('.project-reading-attribution').hidden = false;
