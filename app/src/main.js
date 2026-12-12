@@ -279,6 +279,10 @@ function loginView(main, message = '', { returnTo, account = '' } = {}) {
         el('li', {}, 'Approve access to your ItFtI records.'),
       ),
       link('https://bsky.app/', 'Create an account on Bluesky'),
+      // People without Bluesky sign up with an email code on an existing host;
+      // ItFtI holds no identities (#137, decided 2026-12-12).
+      el('p', { className: 'email-sign-up' }, 'No Bluesky account? Create one with your email at ',
+        link('https://certified.app/', 'Certified'), ', then sign in here.'),
       el('p', { className: 'hint' }, 'Bluesky handles sign-up and your password. Creating an account or signing in does not publish an ItFtI impact record. Existing accounts on compatible ATProto providers can sign in directly above.'),
     ),
     el('section', { className: 'explainer' },
