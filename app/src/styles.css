@@ -267,7 +267,8 @@ main > .record, .record-source > * { max-width: 850px; }
 .project-ownership { margin-bottom: 24px; }
 .project-ownership .checkbox-label { margin-block: 0 8px; }
 /* The project editor: links under the title, the import, then one slab tab per record type (DESIGN.md Install Commands). */
-.editor-links { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: -20px 0 32px; }
+.editor-links { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0 0 32px; padding: 0; list-style: none; }
+.editor-links li { margin: 0; }
 .project-import { max-width: 68ch; margin-bottom: 36px; }
 .project-import .draft-import { margin-block: 0; }
 .project-import-result { margin-top: 20px; padding: 16px 20px; border: 2px dashed var(--ink); }
