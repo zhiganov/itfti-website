@@ -140,9 +140,10 @@ const describeOnce = (uri, api) => {
 
 // The line that says what a record is: kind, who, and its date.
 function lineNodes(preview) {
+  // A no-break space before each dot, so a line never starts with one.
   return [preview.line,
-    preview.date && [' · ', el('time', { datetime: preview.date, className: 'record-date' }, longDate(preview.date))],
-    preview.after && ` · ${preview.after}`];
+    preview.date && ['\u00a0· ', el('time', { datetime: preview.date, className: 'record-date' }, longDate(preview.date))],
+    preview.after && `\u00a0· ${preview.after}`];
 }
 
 // The same line for a form, or the not-loaded message.

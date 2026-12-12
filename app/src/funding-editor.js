@@ -262,9 +262,13 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
   // Pasted links already checked in this form, and the address each is saved as.
   const checked = new Map();
 
+  // A link the field check refused is left out of the preview.
+  const refused = () => element.querySelector('#funding-evidence')?.getAttribute('aria-invalid') === 'true';
+
   function preview(values) {
     try {
-      if (checked.has(values.evidence.trim())) values = { ...values, evidence: checked.get(values.evidence.trim()) };
+      if (refused()) values = { ...values, evidence: '' };
+      else if (checked.has(values.evidence.trim())) values = { ...values, evidence: checked.get(values.evidence.trim()) };
       const record = makeFundingRecord(values, project().uri, editing.entry?.record, { unclaimed: unclaimed() });
       if (!record.funder.name || !record.funder.website) throw new Error();
       return el('div', {}, unclaimed() && fundingAttribution(holderName, project().record.name),
@@ -324,6 +328,7 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
       const value = evidenceInput.value.trim();
       evidenceCheck.replaceChildren();
       evidenceCheck.classList.remove('field-error');
+      evidenceInput.removeAttribute('aria-invalid');
       if (!value || /^https:\/\//.test(value) && !value.includes('bsky.app/') && !value.includes('smokesignal.events/')) return;
       try {
         const uri = await toEvidence(value, api, 'The evidence link');
@@ -337,9 +342,12 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
         }
       } catch (error) {
         if (!evidenceInput.isConnected || evidenceInput.value.trim() !== value) return;
+        checked.delete(value);
         evidenceInput.setAttribute('aria-invalid', 'true');
         evidenceCheck.classList.add('field-error');
         evidenceCheck.textContent = error.message || NOT_FOUND;
+        // The preview shows the entry as it can be published: without this link.
+        previewSlot.replaceChildren(preview(collect(formElement)));
       }
     });
     const orgId = control('Organisation ID', 'orgId', { maxlength: '64', help: 'Optional. The funder’s ID in published grants data, such as 360Giving.', spellcheck: 'false' });
@@ -493,7 +501,8 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
       const target = element.querySelector(focusAfterDraw);
       focusAfterDraw = '';
       target?.focus();
-    }    // Owners see what each cited record is, as visitors do.
+    }
+    // Owners see what each cited record is, as visitors do.
     void previewRecords(element, api);
   }
 

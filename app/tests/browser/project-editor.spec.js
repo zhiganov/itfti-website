@@ -654,6 +654,9 @@ test('a pasted Bluesky link is checked when the field is left and saved as the r
   await evidence.blur();
   await expect(section.locator('#funding-evidence-check')).toHaveText('We couldn’t find that record. Check the link and try again.');
   await expect(evidence).toHaveAttribute('aria-invalid', 'true');
+  // The preview leaves out a link the check refused.
+  await expect(section.locator('.funding-preview')).toContainText('Riverside Trust · 2025');
+  await expect(section.locator('.funding-preview').getByRole('link', { name: /Evidence/ })).toHaveCount(0);
   await evidence.fill(`https://bsky.app/profile/${owner}/post/3lpost`);
   await evidence.blur();
   await expect(section.locator('#funding-evidence-check')).toContainText('Bluesky post by');
