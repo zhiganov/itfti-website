@@ -42,3 +42,19 @@ test('a handover counts only when the offer, the new page and the move agree', a
   assert.throws(() => validateProjectRecord(PROJECT, { ...base, movedFrom: newUri.replace('org.itfti.project', 'org.itfti.funding') }), /started from is invalid/);
   assert.equal(validateProjectRecord(PROJECT, { ...base, movedFrom: oldUri }).movedFrom, oldUri);
 });
+
+test('a contribution record names a public project page by address and says what was done', async () => {
+  const { CONTRIBUTION, validateProjectRecord: check } = await import('../src/projects.js');
+  const part = {
+    $type: CONTRIBUTION, project: { name: 'Maple Desk', uri: 'at://did:web:maple-desk.example/org.itfti.project/3mwcj3b6uak2f' },
+    role: 'One editing pass', kind: 'docs', status: 'done', createdAt: '2026-12-12T10:00:00.000Z',
+  };
+  assert.equal(check(CONTRIBUTION, part), part);
+  assert.throws(() => check(CONTRIBUTION, { ...part, role: '   ' }), /Say what you did/);
+  assert.throws(() => check(CONTRIBUTION, { ...part, project: { name: 'X', uri: 'at://did:web:x.example/org.itfti.funding/3mwcj3b6uak2f' } }), /project address is invalid/);
+  assert.throws(() => check(CONTRIBUTION, { ...part, periodStart: '2026-05-01T00:00:00.000Z', periodEnd: '2026-01-01T00:00:00.000Z' }), /Until must be after From/);
+  assert.throws(() => check(CONTRIBUTION, { ...part, links: ['http://example.org'] }), /Link/);
+  // A part in a group space can leave the project out.
+  const { project, ...inSpace } = part;
+  assert.equal(check(CONTRIBUTION, inSpace), inSpace);
+});

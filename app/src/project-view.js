@@ -12,6 +12,7 @@ import { theoryDiagram } from './theory-diagram.js';
 import { areaTags } from './area-view.js';
 import { signedInHint } from './signed-in.js';
 import { handleOf, NO_HANDLE } from './account-names.js';
+import { confirmedLine, confirmPath, partDetails, partPlacement, partProject, partsByProject } from './contributions.js';
 
 const dates = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
 
@@ -201,7 +202,14 @@ export async function contributorSection(api, contributors, unclaimed, projectUr
   const names = await Promise.all([...new Set(contributors)].map(async did => {
     if (suppressedDids.has(did) || contributorHidden(projectUri, did)) return null;
     // A contributor is named by handle. A value that isn't a DID is left out.
-    return validDid(did) ? el('li', {}, link(profilePath(did), await accountLabel(api, did))) : null;
+    if (!validDid(did)) return null;
+    // Their part, if they published one from their own account for this page.
+    const [label, parts] = await Promise.all([
+      accountLabel(api, did),
+      projectUri ? api.listContributions(did).catch(() => []) : [],
+    ]);
+    const part = partsByProject(parts).get(projectUri);
+    return el('li', {}, link(profilePath(did), label), part && confirmedLine(part.record));
   }));
   return names.some(Boolean) ? section('Contributors',
     el('p', { className: 'hint' }, unclaimed ? 'Named by the account that made this page.' : 'Named by the project.'),
@@ -356,28 +364,51 @@ function offerPrompt(project, projectUri, holderName) {
 
 // A project that names this person, with who named them. An unclaimed page's
 // naming is said in full, at body size, as on funder pages.
-function contributionItem(entry) {
+export function contributionItem(entry, part) {
   const { did, key, record } = entry;
   const holder = handleOf(entry) || entry.displayName?.trim() || NO_HANDLE;
   return projectListItem(projectPath(did, key), record,
-    record.unclaimed
-      ? el('p', { className: 'contribution-source' }, `Named by ${holder}, which made this page. The project hasn’t claimed it.`)
-      : el('p', { className: 'hint' }, 'Named by the project; not confirmed.'));
+    record.unclaimed && el('p', { className: 'contribution-source' }, `Named by ${holder}, which made this page. The project hasn’t claimed it.`),
+    part ? confirmedLine(part.record) : !record.unclaimed && el('p', { className: 'hint' }, 'Named by the project; not confirmed.'));
+}
+
+// A part this person published for a project that doesn't name them.
+// The provenance is said in full at body size, as for unclaimed pages. When the
+// project page can't be checked (moved or gone), only who described it is said.
+export function otherPartItem(part, own, { checked = true } = {}) {
+  const name = part.record.project?.name || 'A project';
+  const ref = recordRef(partProject(part.record), PROJECT);
+  return el('li', {},
+    ref ? link(projectPath(ref.actor, ref.key), name) : el('strong', {}, name),
+    el('p', {}, part.record.role),
+    partDetails(part.record) && el('p', { className: 'hint' }, partDetails(part.record)),
+    el('p', { className: 'contribution-source' }, checked ? `Described by them. ${name} doesn’t list them as a contributor.` : 'Described by them.'),
+    own && ref && el('p', { className: 'part-actions' },
+      link(confirmPath(partProject(part.record)), 'Change your part', { className: 'text-button', 'aria-label': `Change your part in ${name}` }),
+      link(confirmPath(partProject(part.record), { remove: true }), 'Remove your part', { className: 'text-button', 'aria-label': `Remove your part in ${name}` })));
 }
 
 // Only for the person named, on their own profile. The hint is not a sign-in:
 // asking to be hidden goes by email and is checked by a person.
-function namedPrompt(named, did) {
+function namedPrompt(named, did, parts) {
   const profile = `${window.location.origin}${profilePath(did)}`;
   const mailto = (record, href) => `${CONTACT_MAIL}?subject=${encodeURIComponent(`Hide me on ${record.name} on ItFtI`)}&body=${encodeURIComponent(
     `I'm named as a contributor to ${record.name} and don't want to be shown there.\nThe page: ${window.location.origin}${href}\nMy profile: ${profile}`)}`;
+  // One row per project, its name first, then what you can do about it.
   return el('aside', { className: 'project-offer named-prompt', 'aria-label': 'For you only' },
-    el('p', {}, el('strong', {}, 'Only you see this.'), ' You can’t confirm these yet. Don’t want to be shown on one? Ask ItFtI to hide it: we stop showing you on that project’s page and on this list. The project’s own record isn’t changed.'),
-    el('ul', { className: 'plain-links' }, named.map(({ did: holder, key, record }) => {
+    el('p', {}, el('strong', {}, 'Only you see this.')),
+    el('ul', { className: 'named-actions' }, named.map(({ did: holder, key, record, uri }) => {
       const href = projectPath(holder, key);
-      return el('li', {}, link(mailto(record, href), `Ask to hide me on ${record.name}`));
+      return el('li', {},
+        el('p', {}, el('strong', {}, record.name)),
+        parts.has(uri)
+          ? el('p', { className: 'part-actions' },
+            link(confirmPath(uri), 'Change your part', { className: 'text-button', 'aria-label': `Change your part in ${record.name}` }),
+            link(confirmPath(uri, { remove: true }), 'Remove your part', { className: 'text-button', 'aria-label': `Remove your part in ${record.name}` }))
+          : link(confirmPath(uri), `Confirm your part in ${record.name}`, { className: 'button secondary small' }),
+        el('p', {}, link(mailto(record, href), `Ask to hide me on ${record.name}`)));
     })),
-    el('p', { className: 'hint' }, 'These links open an email. You can also write to ', link(CONTACT_MAIL, CONTACT_EMAIL), ' with the project’s address.'));
+    el('p', { className: 'hint' }, 'Don’t want to be shown on one? Ask ItFtI to hide it: we stop showing you on that project’s page and on this list. The project’s own record isn’t changed. The hide links open an email; you can also write to ', link(CONTACT_MAIL, CONTACT_EMAIL), ' with the project’s address.'));
 }
 
 async function showContributions(slot, api, did, { hasProfile = true } = {}) {
@@ -385,15 +416,45 @@ async function showContributions(slot, api, did, { hasProfile = true } = {}) {
   try {
     const own = signedInHint() === did;
     // A person's own projects are listed above; here only other accounts' pages.
-    const named = (await api.projectsWhere({ contributor: did }))
-      .filter(({ did: holder, key, record }) => holder !== did && !record.movedTo && record.name && !suppressedDids.has(holder)
-        && !contributorHidden(`at://${holder}/${PROJECT}/${key}`, did));
-    if (!slot.isConnected || !named.length) return;
-    slot.append(section('Named as a contributor',
-      el('p', {}, 'These projects name this person as a contributor. This person hasn’t confirmed it.'),
+    // Their own parts come from their account; without them nothing shows as confirmed.
+    const [found, ownParts] = await Promise.all([
+      api.projectsWhere({ contributor: did }),
+      api.listContributions(did).catch(() => []),
+    ]);
+    const named = found.map((entry) => ({ ...entry, uri: entry.uri || `at://${entry.did}/${PROJECT}/${entry.key}` }))
+      .filter(({ did: holder, uri, record }) => holder !== did && !record.movedTo && record.name && !suppressedDids.has(holder)
+        && !contributorHidden(uri, did));
+    if (!slot.isConnected) return;
+    const parts = partsByProject(ownParts);
+    const namedUris = new Set(named.map(({ uri }) => uri));
+    // Check each other part's project page before saying it doesn't name them:
+    // hidden or taken-down pages are left out, and moved or missing ones can't be checked.
+    const checkedParts = (await Promise.all(ownParts.filter(({ record }) => !namedUris.has(partProject(record))).map(async (part) => {
+      const uri = partProject(part.record);
+      const ref = recordRef(uri, PROJECT);
+      if (!ref) return { part, checked: false };
+      const page = await api.readProject(ref.actor, ref.key).catch(() => null);
+      if (!page) return suppressedDids.has(ref.actor) || contributorHidden(uri, did) ? null : { part, checked: false };
+      const placement = partPlacement({ did: ref.actor, uri, record: page.record }, did);
+      if (placement === 'hidden') return null;
+      if (placement === 'moved') return { part, checked: false };
+      // A page that names them but isn't in the index yet still shows as confirmed.
+      if (placement === 'confirmed') return { late: { did: ref.actor, key: ref.key, uri, record: page.record, handle: '' }, part };
+      return { part, checked: true };
+    }))).filter(Boolean);
+    if (!slot.isConnected) return;
+    for (const { late, part } of checkedParts.filter(({ late }) => late)) {
+      named.push(late);
+      parts.set(late.uri, part);
+    }
+    const others = checkedParts.filter(({ late }) => !late);
+    if (named.length) slot.append(section('Named as a contributor',
+      el('p', {}, 'These projects name this person as a contributor. Where they’ve confirmed it, their part is shown.'),
       !hasProfile && el('p', {}, 'This account hasn’t published an ItFtI profile. The list comes from other people’s project pages.'),
-      el('ul', { className: 'plain-links project-list' }, named.map(contributionItem)),
-      own && namedPrompt(named, did)));
+      el('ul', { className: 'plain-links project-list' }, named.map((entry) => contributionItem(entry, parts.get(entry.uri)))),
+      own && namedPrompt(named, did, parts)));
+    if (others.length) slot.append(section('Other contributions',
+      el('ul', { className: 'plain-links project-list' }, others.map(({ part, checked }) => otherPartItem(part, own, { checked })))));
   } catch {
     if (slot.isConnected) {
       slot.append(el('p', { className: 'hint', role: 'status' }, 'Projects that name this person could not be loaded. ',

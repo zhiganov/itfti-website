@@ -10,9 +10,11 @@ export const contributor = 'did:web:mira.example';
 
 const pds = 'https://pds.example.org';
 const appView = 'https://public.api.bsky.app';
-const collections = [projectCollection, theoryCollection, fundingCollection];
+export const contributionCollection = 'org.itfti.contribution';
+const collections = [projectCollection, theoryCollection, fundingCollection, contributionCollection];
 export const projectOnlyScope = `${oldProjectScope} repo:${projectCollection} repo:${theoryCollection}`;
-const fullScope = `${projectOnlyScope} repo:${fundingCollection}`;
+export const noContributionScope = `${projectOnlyScope} repo:${fundingCollection}`;
+const fullScope = `${noContributionScope} repo:${contributionCollection}`;
 const sdkModule = /\/(?:\.vite\/deps\/@atproto_oauth-client-browser|assets\/dist-[\w-]+)\.js$/;
 const fixtureCid = mapleDesk.theory.project.cid;
 const base32 = 'abcdefghijklmnopqrstuvwxyz234567';

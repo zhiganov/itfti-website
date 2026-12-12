@@ -4,6 +4,7 @@ import theory from '../lexicons/org.itfti.theoryOfChange.json' with { type: 'jso
 import definitions from '../lexicons/org.itfti.defs.json' with { type: 'json' };
 import strongRef from '../lexicons/com.atproto.repo.strongRef.json' with { type: 'json' };
 import funding from '../lexicons/org.itfti.funding.json' with { type: 'json' };
+import contribution from '../lexicons/org.itfti.contribution.json' with { type: 'json' };
 import { httpsUrl } from './profile.js';
 import { tocToText } from './toc-mermaid.mjs';
 import { accountName, handleOf, NO_HANDLE } from './account-names.js';
@@ -11,7 +12,8 @@ import { accountName, handleOf, NO_HANDLE } from './account-names.js';
 export const PROJECT = project.id;
 export const THEORY = theory.id;
 export const FUNDING = funding.id;
-const lexicons = new Lexicons([project, theory, definitions, strongRef, funding]);
+export const CONTRIBUTION = contribution.id;
+const lexicons = new Lexicons([project, theory, definitions, strongRef, funding, contribution]);
 
 export function allowsTheoryView(view, project) {
   return view === 'stated' || (view === 'inferred' && project?.unclaimed === true);
@@ -91,6 +93,12 @@ export function validateProjectRecord(collection, record) {
       if (record.funder.funderFile) httpsUrl(record.funder.funderFile, "The funder's file");
       if (record.evidence) httpsUrl(record.evidence, 'The evidence link');
       if (record.amount && !/^[A-Z]{3}$/.test(record.amount.currency)) throw new Error('Write the currency as a three-letter code, such as GBP.');
+    } else if (collection === CONTRIBUTION) {
+      if (!record.role.trim()) throw new Error('Say what you did.');
+      // A part that names a public project page points at it by address.
+      if (record.project?.uri?.startsWith('at://') && !recordRef(record.project.uri, PROJECT)) throw new Error('The project address is invalid.');
+      for (const url of record.links || []) httpsUrl(url, 'Link');
+      if (record.periodStart && record.periodEnd && Date.parse(record.periodEnd) < Date.parse(record.periodStart)) throw new Error('Until must be after From.');
     } else {
       // Lexicon validation checks the fields; the generator checks the graph.
       tocToText(record);

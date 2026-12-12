@@ -4,7 +4,7 @@ import { isValidNsid, isValidTid } from '@atproto/syntax';
 import { APPVIEW, COLLECTION, RECORD_KEY } from './config.js';
 import { httpsUrl, normaliseArea, validDid, recordUri, validateRecord } from './profile.js';
 import { boundedFetch } from './transport.js';
-import { allowsTheoryView, FUNDING, InvalidProjectRecord, PROJECT, THEORY, recordRef, validRkey, validateProjectRecord } from './projects.js';
+import { allowsTheoryView, CONTRIBUTION, FUNDING, InvalidProjectRecord, PROJECT, THEORY, recordRef, validRkey, validateProjectRecord } from './projects.js';
 
 export class ProfileError extends Error {
   constructor(message, { mustReload = false } = {}) {
@@ -29,6 +29,7 @@ export class ProjectPermissionError extends ProjectWriteError {
 }
 
 const fundingPermission = () => new ProjectPermissionError('Funding needs a new approval. Sign in again to add or change funding.');
+const contributionPermission = () => new ProjectPermissionError('Confirming your part needs a new approval. Sign in again to publish it.');
 
 const repoActions = ['create', 'update', 'delete'];
 const validCid = (cid) => typeof cid === 'string' && validateCidString(cid);
@@ -45,6 +46,11 @@ export function hasProjectScope(session) {
 // Funding is a separate approval, so earlier sign-ins keep working for projects.
 export function hasFundingScope(session) {
   return hasRepoScope(session, [FUNDING]);
+}
+
+// Your own contributions are a separate approval too.
+export function hasContributionScope(session) {
+  return hasRepoScope(session, [CONTRIBUTION]);
 }
 
 async function hasRepoScope(session, wanted) {
@@ -372,9 +378,11 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
       }
     }
     const body = JSON.stringify({ repo, collection, rkey, ...fields });
-    if (collection === FUNDING ? !await hasFundingScope(session) : !await hasProjectScope(session)) {
-      throw collection === FUNDING ? fundingPermission() : new ProjectPermissionError();
-    }
+    const permitted = collection === FUNDING ? hasFundingScope(session)
+      : collection === CONTRIBUTION ? hasContributionScope(session) : hasProjectScope(session);
+    const permissionError = () => (collection === FUNDING ? fundingPermission()
+      : collection === CONTRIBUTION ? contributionPermission() : new ProjectPermissionError());
+    if (!await permitted) throw permissionError();
 
     const uncertain = () => new ProjectWriteError('The account server did not confirm the change. Reload the record before trying again.',
       { code: 'WriteUncertain', mustReload: true, uncertain: true });
@@ -393,7 +401,7 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
           { code: 'InvalidSwap', mustReload: true });
       }
       if (response.status === 403 && /\berror="insufficient_scope"/.test(response.headers.get('www-authenticate') || '')) {
-        throw collection === FUNDING ? fundingPermission() : new ProjectPermissionError();
+        throw permissionError();
       }
       throw new ProjectWriteError('The account server refused the change.');
     }
@@ -422,5 +430,9 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
     createFunding: (session, record, key) => writeProject(session, 'createRecord', FUNDING, key, { record }),
     updateFunding: (session, key, record, cid) => writeProject(session, 'putRecord', FUNDING, key, { record, swapRecord: cid }),
     deleteFunding: (session, key, cid) => writeProject(session, 'deleteRecord', FUNDING, key, { swapRecord: cid }),
+    listContributions: (did) => listProjectRecords(did, CONTRIBUTION),
+    createContribution: (session, record, key) => writeProject(session, 'createRecord', CONTRIBUTION, key, { record }),
+    updateContribution: (session, key, record, cid) => writeProject(session, 'putRecord', CONTRIBUTION, key, { record, swapRecord: cid }),
+    deleteContribution: (session, key, cid) => writeProject(session, 'deleteRecord', CONTRIBUTION, key, { swapRecord: cid }),
   };
 }

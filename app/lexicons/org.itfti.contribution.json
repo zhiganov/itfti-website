@@ -4,7 +4,7 @@
   "defs": {
     "main": {
       "type": "record",
-      "description": "One bounded contribution, described by the person who did it. Describes the work, not its impact. In a public repo, name the project; in a project's space, the project is the space's owner.",
+      "description": "One bounded contribution, described by the person who did it. Describes the work, not its impact. On a public project page, set project.uri to the org.itfti.project record's at:// address: a project that names this account as a contributor then shows the part as confirmed. In a project's space, the project is the space's owner.",
       "key": "tid",
       "record": {
         "type": "object",

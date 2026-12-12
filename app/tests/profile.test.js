@@ -65,9 +65,9 @@ test('DIDs and read-back comparisons are structural', () => {
   assert.ok(!recordsEqual({ a: 1 }, { a: 2 }));
 });
 
-test('OAuth metadata requests the four app collections and binds to the exact host', () => {
+test('OAuth metadata requests the five app collections and binds to the exact host', () => {
   const metadata = clientMetadata('https://preview.example.org');
-  assert.equal(metadata.scope, `atproto repo:${COLLECTION} repo:org.itfti.project repo:org.itfti.theoryOfChange repo:org.itfti.funding`);
+  assert.equal(metadata.scope, `atproto repo:${COLLECTION} repo:org.itfti.project repo:org.itfti.theoryOfChange repo:org.itfti.funding repo:org.itfti.contribution`);
   assert.deepEqual(metadata.redirect_uris, ['https://preview.example.org/oauth/callback']);
   assert.equal(metadata.token_endpoint_auth_method, 'none');
   assert.throws(() => clientMetadata('http://example.org'));
