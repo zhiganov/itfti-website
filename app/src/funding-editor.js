@@ -2,6 +2,7 @@ import { hasFundingScope, newProjectKey } from './api.js';
 import { el, field, link, notice } from './dom.js';
 import { FUNDING, fundingForProject, projectPageHolder, sortFunding, validateProjectRecord } from './projects.js';
 import { fundingAttribution, fundingItem, fundingLabel } from './project-view.js';
+import { EVIDENCE_HINT, toEvidence } from './evidence.js';
 
 const outcomes = ['', 'awarded', 'pending', 'rejected', 'withdrawn'];
 const outcomeNames = { '': 'Choose an outcome', awarded: 'Awarded', pending: 'Waiting for a decision', rejected: 'Not funded', withdrawn: 'Withdrawn' };
@@ -227,6 +228,11 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
     }
     const { entry, draftIndex } = editing;
     run('Publishing the funding entry…', async () => {
+      try {
+        editing.values.evidence = await toEvidence(editing.values.evidence, api, 'The evidence link');
+      } catch (error) {
+        throw new FieldError('evidence', error.message);
+      }
       const record = makeFundingRecord(editing.values, project().uri, entry?.record, { unclaimed: unclaimed() });
       if (entry) await api.updateFunding(signedIn, entry.key, record, entry.cid);
       else await api.createFunding(signedIn, record, newProjectKey());
@@ -300,9 +306,9 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
     outcomeSelect.setAttribute('aria-describedby', [outcomeSelect.getAttribute('aria-describedby'), outcomeNote.id].filter(Boolean).join(' '));
     const evidenceRequired = unclaimed();
     const evidence = control('Evidence link', 'evidence', {
-      type: 'url', maxlength: '2048', required: evidenceRequired,
-      help: evidenceRequired ? 'Required, because you don’t run this project. The funder’s announcement or grants database entry.'
-        : 'Optional. The funder’s announcement or grants database entry.',
+      type: 'text', inputmode: 'url', spellcheck: 'false', autocomplete: 'off', maxlength: '2048', required: evidenceRequired,
+      help: evidenceRequired ? `Required, because you don’t run this project. The funder’s announcement or grants database entry. ${EVIDENCE_HINT}`
+        : `Optional. The funder’s announcement or grants database entry. ${EVIDENCE_HINT}`,
     });
     const orgId = control('Organisation ID', 'orgId', { maxlength: '64', help: 'Optional. The funder’s ID in published grants data, such as 360Giving.', spellcheck: 'false' });
     const previewSlot = el('div', { className: 'funding-preview' }, preview(values));

@@ -41,7 +41,7 @@ const entry = (did, collection, rkey, value, contentId = cid) => ({
   uri: `at://${did}/${collection}/${rkey}`, cid: contentId, value,
 });
 
-export async function mockProjectRequests(page, { project = {}, theories = true, siteOrigin, editedReading = false, funding = [], theory = {}, parts = [] } = {}) {
+export async function mockProjectRequests(page, { project = {}, theories = true, siteOrigin, editedReading = false, funding = [], theory = {}, parts = [], cited = {} } = {}) {
   // Extra fields for every theory version served, such as method.
   const withTheory = (record) => ({ ...record, ...theory });
   const seen = [];
@@ -103,7 +103,10 @@ export async function mockProjectRequests(page, { project = {}, theories = true,
       const did = query.get('repo');
       const collection = query.get('collection');
       const key = query.get('rkey');
-      if (did === owner && collection === projectCollection) {
+      // Records cited as evidence, keyed by repo/collection/rkey.
+      if (cited[`${did}/${collection}/${key}`]) {
+        data = entry(did, collection, key, cited[`${did}/${collection}/${key}`]);
+      } else if (did === owner && collection === projectCollection) {
         data = entry(owner, collection, key, key === movedKey ? movedProject : projectRecord, 'updated-project-cid');
       } else if (did === owner && collection === theoryCollection && records.has(key)) {
         data = entry(owner, collection, key, withTheory(records.get(key)));

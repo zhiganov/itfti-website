@@ -13,6 +13,7 @@ import {
 import { contributorSection, projectDetails, projectTheories, theorySection, unclaimedNotice } from './project-view.js';
 import { collectProjectFields, fieldsFromProject, makeProjectRecord, projectForm } from './project-form.js';
 import { createFundingEditor, draftRow } from './funding-editor.js';
+import { toEvidence } from './evidence.js';
 
 export const PROJECTS_PATH = '/projects/edit';
 export const projectEditorPath = (key) => `${PROJECTS_PATH}/${key ? encodeURIComponent(key) : 'new'}`;
@@ -681,6 +682,16 @@ export async function editProject(main, context, key) {
     collect();
     await run('Checking the project…', async () => {
       const unchanged = loaded && recordsEqual(fields, fieldsFromProject(loaded.record));
+      // A pasted Bluesky or Smoke Signal link is saved as its record's address,
+      // and a record address must lead to a public record (#130).
+      if (!unchanged) {
+        for (const [index, report] of fields.reports.entries()) {
+          if (!report.url?.trim()) continue;
+          try { report.url = await toEvidence(report.url, api, 'Report link'); } catch (error) {
+            throw new Error(`Report ${index + 1}: ${error.message}`);
+          }
+        }
+      }
       const project = unchanged && !draftReadings ? loaded.record : await makeProjectRecord(fields, loaded?.record, api.resolveDid);
       if (!ownsRoute()) return;
       const readings = draftReadings ?? (offered && !loaded ? offeredReadings() : null);

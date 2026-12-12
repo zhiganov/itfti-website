@@ -1,10 +1,11 @@
 import { handleOf, NO_HANDLE } from './account-names.js';
 import { el, link } from './dom.js';
-import { validDid } from './profile.js';
+import { atRecord, validDid } from './profile.js';
 import { suppressedDids } from './moderation.js';
 import { FUNDER_PREFIX, projectPath, validRkey } from './projects.js';
 import { indexedList } from './area-view.js';
 import { summaryFirstLine } from './project-view.js';
+import { evidenceLink, previewRecords } from './evidence.js';
 
 const PUBLISH_FUNDER_FILE = 'https://itfti.org/fti/publish';
 const REPORT = 'mailto:hello@citizeninfra.org';
@@ -34,7 +35,7 @@ function entryRows(seen) {
     for (const entry of entries) {
       const key = entry?.project?.key;
       const name = text(entry?.project?.name);
-      const evidence = typeof entry?.evidence === 'string' && entry.evidence.startsWith('https://') ? entry.evidence : '';
+      const evidence = typeof entry?.evidence === 'string' && (entry.evidence.startsWith('https://') || atRecord(entry.evidence)) ? entry.evidence : '';
       const unclaimed = entry?.project?.unclaimed === true;
       if (!validDid(entry?.did) || !validRkey(key) || !name || suppressedDids.has(entry.did)) continue;
       if (entry.outcome !== 'awarded' || (unclaimed && !evidence) || seen.has(entry.uri)) continue;
@@ -52,7 +53,7 @@ function entryRows(seen) {
         unclaimed
           ? el('p', {}, `${holder} made ${name}’s page and says it had this funding. ${name} hasn’t confirmed it.`)
           : el('p', { className: 'hint' }, `Stated by ${holder}, which runs the project.`),
-        evidence && el('p', {}, link(evidence, ['Evidence', el('span', { className: 'sr-only' }, ` for ${name}`)]))));
+        evidence && el('p', {}, evidenceLink(evidence, ['Evidence', el('span', { className: 'sr-only' }, ` for ${name}`)]))));
     }
     return rows;
   };
@@ -82,6 +83,8 @@ export function publicFunder(main, api, path) {
         document.title = `${page.name} · ItFtI`;
       }
       if (page.website) website.href = page.website;
+      // Rows go in once this page returns; then say what each cited record is.
+      setTimeout(() => { if (main.isConnected) void previewRecords(main, api); }, 0);
       return page;
     },
     entries: (page) => page.entries,

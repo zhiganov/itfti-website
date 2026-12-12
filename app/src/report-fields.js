@@ -1,5 +1,6 @@
 import { el, field } from './dom.js';
 import { PROVENANCE, REPORT_STATES, provenanceLabel, stateLabel } from './profile.js';
+import { EVIDENCE_HINT } from './evidence.js';
 
 const names = ['id', 'title', 'url', 'revision', 'period', 'published', 'provenance', 'state', 'statusUrl'];
 
@@ -17,12 +18,15 @@ export function collectReports(data, reports) {
   });
 }
 
-export function reportEditor(report, index, remove) {
+// Project reports can also be public ATProto records (#130); profile reports stay web links.
+export function reportEditor(report, index, remove, { records = false } = {}) {
   const prefix = `reports.${index}.`;
   return el('fieldset', { className: 'report-editor' },
     el('legend', {}, `Report ${index + 1}`),
     field('Report title (optional)', prefix + 'title', report.title, { maxlength: '1200' }),
-    field('Public report URL', prefix + 'url', report.url, { type: 'url', required: true, maxlength: '2048' }),
+    field('Public report URL', prefix + 'url', report.url, records
+      ? { type: 'text', inputmode: 'url', spellcheck: 'false', autocomplete: 'off', required: true, maxlength: '2048', help: EVIDENCE_HINT }
+      : { type: 'url', required: true, maxlength: '2048' }),
     el('div', { className: 'field-pair' },
       field('Report ID', prefix + 'id', report.id, { required: true, maxlength: '128', help: 'A stable name, such as learning-2026.' }),
       field('Revision', prefix + 'revision', report.revision, { required: true, maxlength: '64', help: 'The exact version this link describes.' }),

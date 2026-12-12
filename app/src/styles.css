@@ -388,3 +388,7 @@ nav a[aria-current="page"] { text-decoration-thickness: 4px; }
 .contribution-form { max-width: 68ch; }
 .contribution-form h2 { margin-top: 32px; margin-bottom: 12px; }
 .remove-part { margin-top: 16px; }
+
+/* Evidence that is a public ATProto record: what it is, after the link (#130). */
+.record-preview { overflow-wrap: anywhere; }
+.record-preview-detail { display: block; overflow-wrap: anywhere; }

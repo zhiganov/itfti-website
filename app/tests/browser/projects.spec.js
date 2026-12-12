@@ -348,6 +348,25 @@ test('a project page lists its funding, newest first, with other applications ap
   await expect(page.getByText('Other Project Funder')).toHaveCount(0);
 });
 
+test('funding evidence that is a record says what it is, and a missing record says so', async ({ page }) => {
+  const post = `at://${contributor}/app.bsky.feed.post/3lpost`;
+  await mockProjectRequests(page, {
+    funding: [
+      fundingEntry('3mwcj3b6uak4a', { year: 2025, programme: 'Open Tools Fund', evidence: post }),
+      fundingEntry('3mwcj3b6uak4b', { year: 2024, programme: 'Small Grants', evidence: `at://${contributor}/app.bsky.feed.post/3lgone` }),
+    ],
+    cited: { [`${contributor}/app.bsky.feed.post/3lpost`]: { $type: 'app.bsky.feed.post', text: 'Riverside Trust is funding Maple Desk.\nMore soon.', createdAt: '2026-03-03T10:00:00Z' } },
+  });
+  await page.goto(projectUrl);
+  const awarded = page.locator('.funding-list').first().locator('li');
+  const evidence = awarded.first().getByRole('link', { name: 'Evidence for Riverside Trust, 2025', exact: true });
+  await expect(evidence).toHaveAttribute('href', `https://bsky.app/profile/${contributor}/post/3lpost`);
+  await expect(awarded.first()).toContainText('Bluesky post by @mira.example · 3 Mar 2026');
+  await expect(awarded.first()).toContainText('Riverside Trust is funding Maple Desk.');
+  await expect(awarded.first()).not.toContainText('More soon.');
+  await expect(awarded.nth(1)).toContainText('This record couldn’t be loaded. It may have been deleted.');
+});
+
 test('an unclaimed page shows only funding with evidence, says who states it, and no funding shows no section', async ({ page }) => {
   await mockProjectRequests(page, { project: { unclaimed: true }, funding: [
     fundingEntry('3mwcj3b6uak4a', { programme: 'Without evidence' }),
