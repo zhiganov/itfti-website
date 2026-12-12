@@ -86,13 +86,23 @@ test('an invalid project shows an explanation', async ({ page }) => {
 });
 
 test('a moved project only directs people to its replacement', async ({ page }) => {
-  const seen = await mockProjectRequests(page);
+  // The replacement says it started from the moved page, so the move is real.
+  const seen = await mockProjectRequests(page, { project: { movedFrom: `at://${owner}/${projectCollection}/${movedKey}` } });
   await page.goto(`/project/${encodeURIComponent(owner)}/${movedKey}`);
   await expect(page.getByRole('heading', { name: 'This page moved' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Go to Maple Desk' })).toHaveAttribute('href', projectUrl);
   await expect(page.locator('main .lede')).toHaveText('Go to Maple Desk, now held by @maple-desk.example.');
   await expect(page.getByRole('heading', { name: 'Theory of change', exact: true })).toHaveCount(0);
   expect(seen.some(entry => entry.collection === theoryCollection)).toBe(false);
+});
+
+test('a move the new page doesn’t confirm names no page', async ({ page }) => {
+  // The page it points at never started from it: any holder can write movedTo.
+  await mockProjectRequests(page);
+  await page.goto(`/project/${encodeURIComponent(owner)}/${movedKey}`);
+  await expect(page.getByRole('heading', { name: 'This page moved' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Go to / })).toHaveCount(0);
+  await expect(page.locator('main .lede')).toHaveCount(0);
 });
 
 test('earlier versions and readings belong to the selected project', async ({ page }) => {

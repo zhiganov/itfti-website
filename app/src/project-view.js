@@ -367,6 +367,23 @@ export function projectListItem(href, record, ...extra) {
 }
 
 // The earlier page, only once its holder has marked it moved to this one.
+// Where a moved page went, if the new page agrees it started from this one
+// (itfti-website#146). Any holder can write movedTo, so it alone proves nothing.
+async function verifiedMove(api, project, projectUri) {
+  const ref = recordRef(project.movedTo, PROJECT);
+  if (!ref) return null;
+  try {
+    const did = await api.resolveDid(ref.actor);
+    if (suppressedDids.has(did)) return null;
+    const uri = `at://${did}/${PROJECT}/${ref.key}`;
+    const next = await api.readProject(did, ref.key);
+    if (uri !== project.movedTo || !next || !handoverAgrees(projectUri, project, uri, next.record)) return null;
+    return { did, key: ref.key, name: next.record.name, holder: await accountLabel(api, did) };
+  } catch {
+    return null;
+  }
+}
+
 async function verifiedOrigin(api, project, projectUri) {
   const ref = recordRef(project.movedFrom, PROJECT);
   if (!ref) return null;
@@ -576,14 +593,12 @@ export async function publicProject(main, api, path) {
     }
     const project = validateProjectRecord(PROJECT, result.record);
     if (project.movedTo) {
-      const ref = recordRef(project.movedTo, PROJECT);
-      const [next, holder] = await Promise.all([
-        api.resolveDid(ref.actor).then((newDid) => api.readProject(newDid, ref.key)).catch(() => null),
-        accountLabel(api, ref.actor),
-      ]);
+      // Name the new page only when it really started from this one and its
+      // account isn't hidden. Otherwise the page just says it moved.
+      const moved = await verifiedMove(api, project, `at://${did}/${PROJECT}/${key}`);
       if (!main.isConnected) return;
-      main.replaceChildren(el('h1', {}, 'This page moved'),
-        el('p', { className: 'lede' }, link(projectPath(ref.actor, ref.key), `Go to ${next?.record?.name || project.name}`), `, now held by ${holder}.`));
+      main.replaceChildren(el('h1', {}, 'This page moved'), ...(moved ? [el('p', { className: 'lede' },
+        link(projectPath(moved.did, moved.key), `Go to ${moved.name}`), `, now held by ${moved.holder}.`)] : []));
       return;
     }
     const projectUri = `at://${did}/${PROJECT}/${key}`;
