@@ -3,7 +3,7 @@ import mapleDesk from '../fixtures/maple-desk.json' with { type: 'json' };
 import {
   fundingCollection, inferredTheoryKey, owner, projectCollection, projectKey, recentKey, theoryCollection,
 } from '../fixtures/project-requests.js';
-import { editorProjectUrl, mockProjectEditorRequests, reader } from '../fixtures/project-editor-requests.js';
+import { contributor, editorProjectUrl, mockProjectEditorRequests, reader } from '../fixtures/project-editor-requests.js';
 
 // Handing a page over: the holder offers it, the offered account starts its
 // own page from it, then the holder marks the old page moved. All accounts and
@@ -362,4 +362,51 @@ test('the holder’s offer says where the other account will see it', async ({ p
   offerTo(account, reader);
   await page.goto(editorProjectUrl);
   await expect(handover(page)).toContainText('It shows under Offered to you on their Your projects page when they sign in with @reader.example.');
+});
+
+test('Notifications lists what needs the account, newest first, and clears the count once seen', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, signedInAs: reader });
+  offerTo(account, reader, { updatedAt: '2026-12-06T10:00:00Z' });
+  // Another account's page names the reader as a contributor, more recently.
+  account.store(projectCollection, '3mwcj3b6uak4c', {
+    $type: projectCollection, name: 'Repair Café', contributors: [reader], createdAt: '2026-12-08T10:00:00Z',
+  }, contributor);
+  await page.goto('/notifications');
+  const fresh = page.getByRole('region', { name: 'New since your last visit: 2' });
+  const items = fresh.getByRole('listitem');
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0)).toContainText('Repair Café names you as a contributor.');
+  await expect(items.nth(0)).toContainText('8 December 2026');
+  await expect(items.nth(1)).toContainText(`${holderName} offered you ${mapleDesk.project.name}.`);
+  await expect(items.nth(1).getByRole('link', { name: 'Start your page from this one' })).toHaveAttribute('href', startUrl);
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
+  // A second visit has nothing new: both move to Earlier, and the nav has no count.
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Earlier' }).getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('region', { name: /New since/ })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
+  expect(account.writes).toEqual([]);
+});
+
+test('the navigation counts what is new since the last visit to Notifications', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  offerTo(account, reader);
+  account.store(projectCollection, newKey, {
+    $type: projectCollection, name: 'Maple Desk (own account)', movedFrom: oldUri, createdAt: '2026-12-05T10:00:00Z',
+  }, reader);
+  await page.goto('/projects/edit');
+  await page.goto('/privacy');
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(nav.getByRole('link', { name: 'Notifications (1 new)' })).toBeVisible();
+  await nav.getByRole('link', { name: 'Notifications (1 new)' }).click();
+  const waiting = page.getByRole('region', { name: 'New since your last visit: 1' });
+  await expect(waiting).toContainText(`@reader.example started their page from ${mapleDesk.project.name}: Maple Desk (own account). Mark yours moved to finish the handover.`);
+  await expect(waiting.getByRole('link', { name: `Mark ${mapleDesk.project.name} moved` })).toHaveAttribute('href', `${editorProjectUrl}#handover`);
+  await expect(nav.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
+});
+
+test('Notifications says when nothing needs you', async ({ page, mockAccount }) => {
+  await mockAccount({ existing: true });
+  await page.goto('/notifications');
+  await expect(page.getByText('Nothing needs you right now.')).toBeVisible();
 });
