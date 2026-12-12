@@ -1,5 +1,6 @@
 import { el, link } from './dom.js';
 import { atRecord, httpsUrl, recordWebUrl, validDid } from './profile.js';
+import { handleOf, NO_HANDLE } from './account-names.js';
 
 // Evidence can be a web page or a public ATProto record (#130). People paste
 // what their browser shows, so a Bluesky post or Smoke Signal event link is
@@ -14,6 +15,8 @@ const EVENT = 'community.lexicon.calendar.event';
 const PULL = 'sh.tangled.repo.pull';
 const DOCUMENT = 'site.standard.document';
 const PUBLICATION = 'site.standard.publication';
+// Only records ItFtI can say something about count as evidence.
+const KNOWN = new Set([POST, EVENT, PULL, DOCUMENT]);
 
 // The record a pasted web link names, or null if it names none we know.
 // The account can be a handle; it is resolved to a DID before saving.
@@ -49,7 +52,7 @@ export async function toEvidence(input, api, label = 'Link') {
   let did;
   try { did = await api.resolveDid(named.actor); } catch { throw new Error(NOT_FOUND); }
   const uri = `at://${did}/${named.collection}/${named.rkey}`;
-  if (!atRecord(uri)) throw new Error(NOT_FOUND);
+  if (!atRecord(uri) || !KNOWN.has(named.collection)) throw new Error(NOT_FOUND);
   const found = await api.readRecordAt(did, named.collection, named.rkey).catch(() => null);
   if (!found) throw new Error(NOT_FOUND);
   return uri;
@@ -57,25 +60,30 @@ export async function toEvidence(input, api, label = 'Link') {
 
 // A link to a piece of evidence. A record links to where it can be read, and
 // is marked so previewRecords can say what it is once the page has loaded.
-export function evidenceLink(value, text) {
+export function evidenceLink(value, text, props = {}) {
   if (typeof value === 'string' && value.startsWith('at://')) {
     const href = recordWebUrl(value);
-    if (!href) return el('span', {}, text);
-    return el('span', { className: 'record-evidence', 'data-record': value }, link(href, text));
+    if (!href) return el('span', props, text);
+    return el('span', { className: 'record-evidence', 'data-record': value }, link(href, text, props));
   }
-  try { return link(httpsUrl(value), text); } catch { return el('span', {}, text); }
+  try { return link(httpsUrl(value), text, props); } catch { return el('span', props, text); }
 }
 
-const day = (value) => {
+// Record dates read as in DESIGN.md: "3 March 2026", in a time element.
+export const longDate = (value) => {
   const time = Date.parse(value);
-  return Number.isNaN(time) ? '' : new Date(time).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return Number.isNaN(time) ? '' : new Date(time).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 };
+const iso = (value) => (Number.isNaN(Date.parse(value)) ? '' : value);
+// The first line, cut at a word boundary.
 const plain = (value, max = 140) => {
   if (typeof value !== 'string') return '';
   const line = value.trim().split('\n')[0].trim();
-  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
+  if (line.length <= max) return line;
+  const cut = line.slice(0, max - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
 };
-const joined = (...parts) => parts.filter(Boolean).join(' · ');
 
 // What a record is, in a line, with where to read it. Never more than the
 // record says: a merged pull request shows work was done, not its effect.
@@ -86,9 +94,10 @@ export async function describeRecord(uri, api) {
   if (!found) return null;
   const record = found.record || {};
   const identity = await api.readIdentity(ref.did).catch(() => null);
-  const who = identity?.handle ? `@${identity.handle}` : (identity?.displayName || ref.did);
+  // A DID is never shown in place of an account.
+  const who = handleOf(identity) || identity?.displayName?.trim() || NO_HANDLE;
   if (ref.collection === POST) {
-    return { line: joined(`Bluesky post by ${who}`, day(record.createdAt)), detail: plain(record.text), href: recordWebUrl(uri) };
+    return { line: `Bluesky post by ${who}`, date: iso(record.createdAt), detail: plain(record.text), href: recordWebUrl(uri) };
   }
   if (ref.collection === PULL) {
     const repo = record.target?.repoDid || record.target?.repo;
@@ -112,14 +121,34 @@ export async function describeRecord(uri, api) {
     } catch { /* No readable site: the record viewer stands in. */ }
     if (!href.startsWith('https://')) href = recordWebUrl(uri);
     const title = plain(record.title, 120);
-    return { line: joined(publication ? `Post on ${publication}${title ? `: ${title}` : ''}` : (title || `Post by ${who}`), day(record.publishedAt)), href };
+    return { line: publication ? `Post on ${publication}${title ? `: ${title}` : ''}` : (title || `Post by ${who}`), date: iso(record.publishedAt), href };
   }
   if (ref.collection === EVENT) {
     const place = Array.isArray(record.locations) ? record.locations.map((entry) => plain(entry?.name, 80)).find(Boolean) : '';
     const online = typeof record.mode === 'string' && record.mode.endsWith('#virtual');
-    return { line: joined(`Event: ${plain(record.name, 120) || 'untitled'}`, day(record.startsAt), place || (online ? 'Online' : '')), href: recordWebUrl(uri) };
+    return { line: `Event: ${plain(record.name, 120) || 'untitled'}`, date: iso(record.startsAt), after: place || (online ? 'Online' : ''), href: recordWebUrl(uri) };
   }
   return { line: '', href: recordWebUrl(uri) };
+}
+
+// One read per record per page load: editors redraw often.
+const described = new Map();
+const describeOnce = (uri, api) => {
+  if (!described.has(uri)) described.set(uri, describeRecord(uri, api).catch(() => null));
+  return described.get(uri);
+};
+
+// The line that says what a record is: kind, who, and its date.
+function lineNodes(preview) {
+  return [preview.line,
+    preview.date && [' · ', el('time', { datetime: preview.date, className: 'record-date' }, longDate(preview.date))],
+    preview.after && ` · ${preview.after}`];
+}
+
+// The same line for a form, or the not-loaded message.
+export async function recordLine(uri, api) {
+  const preview = await describeOnce(uri, api);
+  return el('span', {}, preview?.line ? lineNodes(preview) : NOT_LOADED);
 }
 
 // Adds a preview under each record link inside root. A record that can't be
@@ -128,16 +157,16 @@ export async function previewRecords(root, api) {
   const marked = [...root.querySelectorAll('[data-record]')].filter((node) => !node.dataset.previewed);
   await Promise.all(marked.map(async (node) => {
     node.dataset.previewed = 'true';
-    let preview = null;
-    try { preview = await describeRecord(node.dataset.record, api); } catch { preview = null; }
+    const preview = await describeOnce(node.dataset.record, api);
     if (!node.isConnected) return;
     if (!preview) {
-      node.append(el('span', { className: 'record-preview hint' }, ` ${NOT_LOADED}`));
+      node.append(el('span', { className: 'record-preview hint' }, NOT_LOADED));
       return;
     }
     const anchor = node.querySelector('a');
     if (anchor && preview.href) anchor.href = preview.href;
-    if (preview.line) node.append(el('span', { className: 'record-preview' }, ` ${preview.line}`));
-    if (preview.detail) node.append(el('span', { className: 'record-preview-detail hint' }, ` ${preview.detail}`));
+    if (preview.line) node.append(el('span', { className: 'record-preview hint' }, lineNodes(preview)));
+    // The post's own words, marked as a quotation from it.
+    if (preview.detail) node.append(el('q', { className: 'record-preview-detail' }, preview.detail));
   }));
 }

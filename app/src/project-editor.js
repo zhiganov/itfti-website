@@ -293,6 +293,8 @@ export async function editProject(main, context, key) {
   let removed = false;
   let remainingDeletions = [];
   let working = false;
+  // The report link the last check refused, shown at its field.
+  let reportError = null;
   let mustReload = false;
   let needsApproval = false;
   let statusText = '';
@@ -680,6 +682,7 @@ export async function editProject(main, context, key) {
   async function review(event) {
     event.preventDefault();
     collect();
+    reportError = null;
     await run('Checking the project…', async () => {
       const unchanged = loaded && recordsEqual(fields, fieldsFromProject(loaded.record));
       // A pasted Bluesky or Smoke Signal link is saved as its record's address,
@@ -688,6 +691,7 @@ export async function editProject(main, context, key) {
         for (const [index, report] of fields.reports.entries()) {
           if (!report.url?.trim()) continue;
           try { report.url = await toEvidence(report.url, api, 'Report link'); } catch (error) {
+            reportError = { index, message: error.message };
             throw new Error(`Report ${index + 1}: ${error.message}`);
           }
         }
@@ -717,6 +721,12 @@ export async function editProject(main, context, key) {
       setDirty(true);
       setStatus();
     }, { redraw: false, focus: 'h1' });
+    // A report link that leads nowhere is marked at its field (the run keeps
+    // the form as it is on errors, so draw it again with the error).
+    if (reportError && ownsRoute()) {
+      draw();
+      main.querySelector(`#reports-${reportError.index}-url`)?.focus();
+    }
   }
 
   async function verifyProjectVersion() {
@@ -910,6 +920,7 @@ export async function editProject(main, context, key) {
 
   function changeRows(kind, index) {
     collect();
+    reportError = null;
     if (index === undefined) fields[kind].push(kind === 'links' ? { label: '', url: '' } : { provenance: 'self-report', state: 'current' });
     else fields[kind].splice(index, 1);
     setDirty(true);
@@ -1370,7 +1381,7 @@ export async function editProject(main, context, key) {
     }
     form = projectForm(fields, {
       api,
-      suggestions, onSubmit: review, changeRows,
+      suggestions, onSubmit: review, changeRows, reportError,
       onInput: (event) => {
         setDirty(true);
         // Changes to imported details are kept with the draft.

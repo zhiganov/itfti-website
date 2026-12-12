@@ -59,7 +59,7 @@ export function reportView(report) {
   return el('li', { className: flagged ? `report-flagged report-${report.state}` : undefined },
     flagged && el('p', { className: 'report-flag' }, report.state === 'withdrawn' ? 'Withdrawn' : 'Corrected'),
     flagged && status,
-    el('span', { className: 'report-title' }, evidenceLink(report.url, report.title || report.id)),
+    evidenceLink(report.url, report.title || report.id, { className: 'report-title' }),
     el('p', { className: 'report-context' },
       `${provenanceLabel(report.provenance)} · ${stateLabel(report.state)} · revision ${report.revision}`,
     ),

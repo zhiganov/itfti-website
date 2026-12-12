@@ -389,6 +389,9 @@ nav a[aria-current="page"] { text-decoration-thickness: 4px; }
 .contribution-form h2 { margin-top: 32px; margin-bottom: 12px; }
 .remove-part { margin-top: 16px; }
 
-/* Evidence that is a public ATProto record: what it is, after the link (#130). */
-.record-preview { overflow-wrap: anywhere; }
-.record-preview-detail { display: block; overflow-wrap: anywhere; }
+/* Evidence that is a public ATProto record: what it is, on its own line under
+   the link (#130), and a post's first line quoted with the 2px ink rule. */
+.record-preview { display: block; font-weight: 400; font-size: .875rem; line-height: 1.6; overflow-wrap: anywhere; }
+.record-date { white-space: nowrap; }
+.record-preview-detail { display: block; margin-top: 4px; padding-left: 14px; border-left: 2px solid var(--ink); font-weight: 400; font-size: .875rem; line-height: 1.6; overflow-wrap: anywhere; }
+.record-field-preview { margin-top: 6px; }

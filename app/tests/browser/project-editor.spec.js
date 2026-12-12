@@ -641,6 +641,47 @@ async function fillFunding(page, { name = 'Riverside Trust', website = 'https://
   if (currency) await page.getByLabel('Currency', { exact: true }).fill(currency);
 }
 
+test('a pasted Bluesky link is checked when the field is left and saved as the record address', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  account.store('app.bsky.feed.post', '3lpost', { $type: 'app.bsky.feed.post', text: 'Riverside Trust funds us.', createdAt: '2026-03-03T10:00:00Z' });
+  await page.goto(editorProjectUrl);
+  const section = fundingSection(page);
+  await section.getByRole('button', { name: 'Add funding', exact: true }).click();
+  await fillFunding(page, { year: '2025' });
+  await section.getByText('Evidence and funder ID (optional)', { exact: true }).click();
+  const evidence = page.getByLabel('Evidence link', { exact: true });
+  await evidence.fill(`https://bsky.app/profile/${owner}/post/3lgone`);
+  await evidence.blur();
+  await expect(section.locator('#funding-evidence-check')).toHaveText('We couldn’t find that record. Check the link and try again.');
+  await expect(evidence).toHaveAttribute('aria-invalid', 'true');
+  await evidence.fill(`https://bsky.app/profile/${owner}/post/3lpost`);
+  await evidence.blur();
+  await expect(section.locator('#funding-evidence-check')).toContainText('Bluesky post by');
+  await expect(section.locator('#funding-evidence-check')).toContainText('3 March 2026');
+  await expect(section.locator('.funding-preview .record-preview')).toContainText('Bluesky post by');
+  await section.getByRole('checkbox', { name: 'I approve this entry for anyone to read.', exact: true }).check();
+  await section.getByRole('button', { name: 'Publish funding', exact: true }).click();
+  await expect(section.getByText('Funding entry published.', { exact: true })).toBeFocused();
+  expect(fundingWrites(account)[0].body.record.evidence).toBe(`at://${owner}/app.bsky.feed.post/3lpost`);
+  // The owner's own list says what the record is, as the public page does.
+  await expect(section.locator('.funding-list .record-preview')).toContainText('Bluesky post by');
+});
+
+test('a report link that leads to no record is marked at its field', async ({ page, mockAccount }) => {
+  await mockAccount({ existing: true });
+  await page.goto(editorProjectUrl);
+  await namedButton(page, 'Add a report link').click();
+  const added = page.getByRole('group', { name: 'Report 2', exact: true });
+  await added.getByLabel('Public report URL', { exact: true }).fill(`at://${owner}/app.bsky.feed.post/3lgone`);
+  await added.getByLabel('Report ID', { exact: true }).fill('launch');
+  await added.getByLabel('Revision', { exact: true }).fill('1');
+  await namedButton(page, 'Review before publishing').click();
+  const url = page.getByRole('group', { name: 'Report 2', exact: true }).getByLabel('Public report URL', { exact: true });
+  await expect(url).toBeFocused();
+  await expect(url).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#reports-1-url-error')).toHaveText('We couldn’t find that record. Check the link and try again.');
+});
+
 test('an owner adds, edits and removes funding, each entry approved on its own', async ({ page, mockAccount }) => {
   const account = await mockAccount({ existing: true });
   await page.goto(editorProjectUrl);

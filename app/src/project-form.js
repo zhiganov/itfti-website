@@ -68,7 +68,7 @@ export async function makeProjectRecord(fields, previous, resolveDid, now = new 
   return validateProjectRecord(PROJECT, record);
 }
 
-export function projectForm(fields, { api, suggestions, onInput, onSubmit, changeRows, handover = false }) {
+export function projectForm(fields, { api, suggestions, onInput, onSubmit, changeRows, handover = false, reportError = null }) {
   const options = statuses.includes(fields.status) ? statuses : [...statuses, fields.status];
   return el('form', { onInput, onSubmit },
     el('fieldset', {},
@@ -102,7 +102,7 @@ export function projectForm(fields, { api, suggestions, onInput, onSubmit, chang
       el('section', { className: 'editor-section', id: 'reports', tabindex: '-1' },
         el('h2', {}, 'Reports & learning'),
         el('p', {}, 'Link only reports that are approved for public sharing.'),
-        fields.reports.map((report, index) => reportEditor(report, index, () => changeRows('reports', index), { records: true })),
+        fields.reports.map((report, index) => reportEditor(report, index, () => changeRows('reports', index), { records: true, error: reportError?.index === index ? reportError.message : '' })),
         fields.reports.length < 10 && el('button', {
           type: 'button', className: 'button secondary small', onClick: () => changeRows('reports'),
         }, 'Add a report link'),

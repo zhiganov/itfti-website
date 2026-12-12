@@ -2,7 +2,7 @@ import { hasFundingScope, newProjectKey } from './api.js';
 import { el, field, link, notice } from './dom.js';
 import { FUNDING, fundingForProject, projectPageHolder, sortFunding, validateProjectRecord } from './projects.js';
 import { fundingAttribution, fundingItem, fundingLabel } from './project-view.js';
-import { EVIDENCE_HINT, toEvidence } from './evidence.js';
+import { EVIDENCE_HINT, NOT_FOUND, previewRecords, recordLine, toEvidence } from './evidence.js';
 
 const outcomes = ['', 'awarded', 'pending', 'rejected', 'withdrawn'];
 const outcomeNames = { '': 'Choose an outcome', awarded: 'Awarded', pending: 'Waiting for a decision', rejected: 'Not funded', withdrawn: 'Withdrawn' };
@@ -259,8 +259,12 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
   }
 
   // The entry exactly as the project page will show it, attribution included.
+  // Pasted links already checked in this form, and the address each is saved as.
+  const checked = new Map();
+
   function preview(values) {
     try {
+      if (checked.has(values.evidence.trim())) values = { ...values, evidence: checked.get(values.evidence.trim()) };
       const record = makeFundingRecord(values, project().uri, editing.entry?.record, { unclaimed: unclaimed() });
       if (!record.funder.name || !record.funder.website) throw new Error();
       return el('div', {}, unclaimed() && fundingAttribution(holderName, project().record.name),
@@ -310,6 +314,34 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
       help: evidenceRequired ? `Required, because you don’t run this project. The funder’s announcement or grants database entry. ${EVIDENCE_HINT}`
         : `Optional. The funder’s announcement or grants database entry. ${EVIDENCE_HINT}`,
     });
+    // Check a link when the field is left, not only at publishing, and say
+    // what the record is, as the project page will.
+    const evidenceInput = evidence.querySelector('input');
+    const evidenceCheck = el('p', { className: 'hint record-field-preview', id: 'funding-evidence-check', 'aria-live': 'polite' });
+    evidence.append(evidenceCheck);
+    evidenceInput.setAttribute('aria-describedby', [evidenceInput.getAttribute('aria-describedby'), evidenceCheck.id].filter(Boolean).join(' '));
+    evidenceInput.addEventListener('change', async () => {
+      const value = evidenceInput.value.trim();
+      evidenceCheck.replaceChildren();
+      evidenceCheck.classList.remove('field-error');
+      if (!value || /^https:\/\//.test(value) && !value.includes('bsky.app/') && !value.includes('smokesignal.events/')) return;
+      try {
+        const uri = await toEvidence(value, api, 'The evidence link');
+        if (!evidenceInput.isConnected || evidenceInput.value.trim() !== value) return;
+        if (uri.startsWith('at://')) {
+          checked.set(value, uri);
+          evidenceInput.removeAttribute('aria-invalid');
+          evidenceCheck.replaceChildren(await recordLine(uri, api));
+          previewSlot.replaceChildren(preview(collect(formElement)));
+          void previewRecords(previewSlot, api);
+        }
+      } catch (error) {
+        if (!evidenceInput.isConnected || evidenceInput.value.trim() !== value) return;
+        evidenceInput.setAttribute('aria-invalid', 'true');
+        evidenceCheck.classList.add('field-error');
+        evidenceCheck.textContent = error.message || NOT_FOUND;
+      }
+    });
     const orgId = control('Organisation ID', 'orgId', { maxlength: '64', help: 'Optional. The funder’s ID in published grants data, such as 360Giving.', spellcheck: 'false' });
     const previewSlot = el('div', { className: 'funding-preview' }, preview(values));
     const approve = el('input', { type: 'checkbox', name: 'approve', id: 'funding-approve' });
@@ -325,8 +357,12 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
         markDirty(true);
         if (event.target.name === 'outcome') outcomeNote.textContent = noteFor(event.target.value);
         previewSlot.replaceChildren(preview(collect(formElement)));
+        void previewRecords(previewSlot, api);
       },
-      onChange: () => previewSlot.replaceChildren(preview(collect(formElement))),
+      onChange: () => {
+        previewSlot.replaceChildren(preview(collect(formElement)));
+        void previewRecords(previewSlot, api);
+      },
     },
     el('h3', { tabindex: '-1' }, title),
     el('fieldset', {},
@@ -457,7 +493,8 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
       const target = element.querySelector(focusAfterDraw);
       focusAfterDraw = '';
       target?.focus();
-    }
+    }    // Owners see what each cited record is, as visitors do.
+    void previewRecords(element, api);
   }
 
   // draw() rebuilds an open form from editing.values, so take in what was
