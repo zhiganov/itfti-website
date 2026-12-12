@@ -120,7 +120,7 @@ test('the offered account starts its own page, adopting the theory and bringing 
   await expect(panel.getByRole('radio', { name: /Publish it as your project’s theory of change/ })).toBeChecked();
   // A stated theory can't become someone else's outside reading.
   await expect(panel.getByRole('radio', { name: /Keep it as/ })).toHaveCount(0);
-  await expect(panel).toContainText('Also copied: an assessment this page lists, by another account.');
+  await expect(panel).toContainText('Also copied: a reading this page lists, another account’s view of how the project works.');
   await expect(panel).toContainText(`${holderName} (@maple-desk.example) offered you this page.`);
   await expect(panel).toContainText('External Maple reading, by @reader.example');
 
