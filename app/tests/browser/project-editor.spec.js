@@ -328,8 +328,8 @@ test('the unclaimed draft previews and publishes an assessment after approval', 
   await unclaimedBox(page).check();
   await review(page);
   const disclosure = page.getByRole('complementary', { name: 'Unclaimed project', exact: true });
-  const attribution = "Fictional Neighbours Network made this page. Alder Tool Library hasn't claimed it and didn't write the assessment below.";
-  const outsideHeading = page.getByRole('heading', { level: 2, name: 'Assessment by Fictional Neighbours Network' });
+  const attribution = "Fictional Neighbours Network made this page. Alder Tool Library hasn't claimed it and didn't write the theory of change below.";
+  const outsideHeading = page.getByRole('heading', { level: 2, name: 'Theory of change, reconstructed by Fictional Neighbours Network' });
   await expect(disclosure.getByText(attribution, { exact: true })).toBeVisible();
   await expect(outsideHeading).toBeVisible();
   expect(account.writes).toEqual([]);
@@ -405,7 +405,7 @@ test('a theory-only import opens an existing unclaimed project and its versions 
   await expect(unclaimedBox(page)).toBeChecked();
   expectWrites(account, ['createRecord', theoryCollection]);
   expect(account.getRecord(projectCollection, projectKey)).toEqual(project);
-  const versions = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Assessment versions', exact: true }) });
+  const versions = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Versions of your reconstruction', exact: true }) });
   const row = versions.getByRole('listitem').filter({ hasText: earlier.value.title });
   await namedButton(row, 'Remove version').click();
   await namedButton(page, 'Delete this version').click();
@@ -413,7 +413,7 @@ test('a theory-only import opens an existing unclaimed project and its versions 
   expect(account.writes[1].body).toMatchObject({ rkey: inferredTheoryKey, swapRecord: earlier.cid });
 
   await namedButton(page, 'Remove project').click();
-  await page.getByRole('checkbox', { name: 'Also delete the assessments for this project' }).check();
+  await page.getByRole('checkbox', { name: 'Also delete the reconstructions for this project' }).check();
   await namedButton(page, 'Delete this project').click();
   await expect(page.getByRole('status')).toHaveText('Project deleted from your account.');
   expect(account.getRecord(projectCollection, projectKey)).toBeUndefined();
@@ -513,7 +513,7 @@ for (const deleteTheories of [false, true]) {
     await namedButton(page, 'Remove project').click();
     const includeTheories = page.getByRole('checkbox', { name: 'Also delete the stated theories for this project', exact: true });
     await expect(includeTheories).not.toBeChecked();
-    await expect(page.getByText(/Assessments in other people’s accounts stay theirs\./)).toBeVisible();
+    await expect(page.getByText(/Reconstructions in other people’s accounts stay theirs\./)).toBeVisible();
     if (deleteTheories) await includeTheories.check();
     expect(account.writes).toEqual([]);
     await namedButton(page, 'Delete this project').click();

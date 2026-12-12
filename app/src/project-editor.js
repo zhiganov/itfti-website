@@ -147,9 +147,9 @@ async function loadOffered(api, did, uri) {
     try {
       const author = await api.resolveDid(theoryRef.actor);
       const [found, label] = await Promise.all([api.readTheory(author, theoryRef.key), projectPageHolder(api, author)]);
-      return { title: found?.record.title || 'A reading', author: label.name };
+      return { title: found?.record.title || 'A reconstruction', author: label.name };
     } catch {
-      return { title: 'A reading', author: 'another account' };
+      return { title: 'A reconstruction', author: 'another account' };
     }
   }));
   return {
@@ -178,7 +178,7 @@ function theoryGuide(mode, project) {
     ? `Prepare an app.itfti.org project draft with an inferred theory of change for the unclaimed project ${project.record.name}, projectUri ${project.uri}.`
     : `Prepare an app.itfti.org project draft with our stated theory of change for ${project.record.name}, projectUri ${project.uri}.`;
   return el('section', { className: 'theory-guide', id: 'add-theory', tabindex: '-1', 'aria-labelledby': 'add-theory-title' },
-    el('h2', { id: 'add-theory-title' }, reading ? 'Add an assessment' : 'Add a theory of change'),
+    el('h2', { id: 'add-theory-title' }, reading ? 'Add a reconstructed theory of change' : 'Add a theory of change'),
     el('p', {}, 'You write it with ItF in your AI agent, then import it here. This app has no theory editor.'),
     el('ol', {},
       el('li', {}, link(`${ITF_INSTALL_URL}#install`, 'Install ItF', NEW_TAB), ' in Claude, Codex or another agent.'),
@@ -215,7 +215,7 @@ function theoryRecord(draft, { uri, cid }) {
 function checkTheoryForProject(theory, project) {
   if (theory && !allowsTheoryView(theory.view, project)) {
     throw new Error(theory.view === 'inferred'
-      ? 'Use a stated theory of change on your project page. This draft contains an inferred reading.'
+      ? 'Use a stated theory of change on your project page. This draft has a reconstructed theory of change.'
       : 'This draft uses an unsupported theory of change view.');
   }
 }
@@ -325,7 +325,7 @@ export async function editProject(main, context, key) {
   }
 
   // The offered page's theory comes across only as the new owner chooses.
-  // On a page the new holder doesn't run either, the theory stays an assessment.
+  // On a page the new holder doesn't run either, the theory stays a reconstruction.
   function applyTheoryChoice() {
     const theory = offered?.theory?.record;
     stagedTheory = theory && theoryChoice === 'adopt' ? { ...withoutManaged(theory), view: fields.unclaimed ? 'inferred' : 'stated' } : null;
@@ -439,7 +439,7 @@ export async function editProject(main, context, key) {
   }
 
   // Before the move, list what stays behind in this account: theory versions
-  // (except any their page keeps as a reading) and funding entries.
+  // (except any reconstruction their page keeps) and funding entries.
   function prepareMove() {
     collect();
     return run('Checking what stays with this page…', async () => {
@@ -801,7 +801,7 @@ export async function editProject(main, context, key) {
     const unclaimed = loaded.record.unclaimed === true;
     const versions = versionsFor();
     return el('section', { className: 'editor-section' },
-      el('h2', {}, unclaimed ? 'Assessment versions' : 'Theory of change versions'),
+      el('h2', {}, unclaimed ? 'Versions of your reconstruction' : 'Theory of change versions'),
       versions.length ? el('ul', { className: 'plain-links project-versions' }, versions.map((entry) =>
         el('li', {},
           link(projectPath(did, key, entry.key), entry.record.title),
@@ -811,20 +811,20 @@ export async function editProject(main, context, key) {
             el('p', {}, 'Delete this version from your account?'),
             actions(button('Delete this version', () => removeVersion(entry)), button('Keep this version', () => changeRemoval(null), true)))
             : el('button', { className: 'text-button', onClick: () => changeRemoval(entry) }, 'Remove version'))))
-        : el('p', {}, unclaimed ? 'No assessment has been published.' : 'No stated theory of change has been published.'));
+        : el('p', {}, unclaimed ? 'No reconstruction has been published.' : 'No stated theory of change has been published.'));
   }
 
   function removalSection() {
     const checkbox = el('input', { type: 'checkbox' });
-    const kind = loaded.record.unclaimed === true ? 'assessments' : 'stated theories';
+    const kind = loaded.record.unclaimed === true ? 'reconstructions' : 'stated theories';
     const versions = versionsFor();
     return el('section', { className: 'unpublish-section' }, el('h2', {}, 'Remove this project'),
       removal !== 'project' ? el('button', { className: 'text-button', onClick: () => changeRemoval('project') }, 'Remove project') : [
-        el('p', {}, `Delete “${loaded.record.name}” from your account. Assessments in other people’s accounts stay theirs. Funding entries stay in your account until you remove them under Funding.`),
+        el('p', {}, `Delete “${loaded.record.name}” from your account. Reconstructions in other people’s accounts stay theirs. Funding entries stay in your account until you remove them under Funding.`),
         versions.length > 0 ? [
           el('label', { className: 'checkbox-label' }, checkbox, `Also delete the ${kind} for this project`),
           el('ul', { className: 'plain-links' }, versions.map(({ record }) => el('li', {}, record.title))),
-        ] : el('p', {}, loaded.record.unclaimed ? 'There are no assessments to delete.' : 'There are no stated theory versions to delete.'),
+        ] : el('p', {}, loaded.record.unclaimed ? 'There are no reconstructions to delete.' : 'There are no stated theory versions to delete.'),
         actions(button('Delete this project', () => removeProject(checkbox.checked)),
           button('Keep this project', () => changeRemoval(null), true)),
       ]);
@@ -858,9 +858,9 @@ export async function editProject(main, context, key) {
         el('p', { className: 'hint' }, view ? `${holderName} wrote it from outside the project, as their view of how it works. ` : '',
           link(projectPath(offered.did, offered.key, theory.key), 'Read it (opens in a new tab)', NEW_TAB)),
         fields.unclaimed
-          ? theoryOption('adopt', 'Publish it as your assessment', 'A new version in your account. Your page shows it as your assessment, which the project hasn’t confirmed.')
+          ? theoryOption('adopt', 'Publish it as your reconstruction', 'A new version in your account. Your page shows it as your reconstruction, which the project hasn’t confirmed.')
           : theoryOption('adopt', 'Publish it as your project’s theory of change', 'A new version in your account. Your page says the project stands behind it.'),
-        view && !fields.unclaimed && theoryOption('reading', `Keep it as ${holderName}’s view`, 'It stays in their account. Your page lists it under Assessments by others once the move is complete.'),
+        view && !fields.unclaimed && theoryOption('reading', `Keep it as ${holderName}’s reconstruction`, 'It stays in their account. Your page lists it under Reconstructed by others once the move is complete.'),
         theoryOption('leave', 'Leave it out', 'You can add a theory of change later.'),
         !view && !fields.unclaimed && el('p', { className: 'hint' }, 'It was the project’s own theory, so you can publish it as yours or leave it out.')),
       funding.length > 0 && el('p', {}, funding.length === 1
@@ -868,8 +868,8 @@ export async function editProject(main, context, key) {
         : `${funding.length} funding entries are copied as drafts. Once your page is published, they wait under Funding, kept on this device, until you review each one.`),
       readings.length > 0 && el('div', {},
         el('p', {}, readings.length === 1
-          ? 'Also copied: a reading this page lists, another account’s view of how the project works.'
-          : `Also copied: ${readings.length} readings this page lists, other accounts’ views of how the project works.`),
+          ? 'Also copied: a theory of change another account reconstructed, which this page lists.'
+          : `Also copied: ${readings.length} theories of change other accounts reconstructed, which this page lists.`),
         el('ul', {}, readings.map(({ title: readingTitle, author }) => el('li', {}, `${readingTitle}, by ${author}`))),
         el('p', { className: 'hint' }, readings.length === 1 ? 'It shows on your page once the move is complete.' : 'They show on your page once the move is complete.')));
   }
@@ -925,7 +925,7 @@ export async function editProject(main, context, key) {
               [leftBehind.theories.length && `${leftBehind.theories.length} theory ${leftBehind.theories.length === 1 ? 'version' : 'versions'}`,
                 leftBehind.funding.length && `${leftBehind.funding.length} funding ${leftBehind.funding.length === 1 ? 'entry' : 'entries'}`].filter(Boolean).join(' and '),
             ]),
-            leftCount > 0 && el('p', { className: 'hint' }, 'If you keep them, they stay in your account but no longer show anywhere. Theories their page keeps as a reading are never removed.'),
+            leftCount > 0 && el('p', { className: 'hint' }, 'If you keep them, they stay in your account but no longer show anywhere. Reconstructions their page keeps are never removed.'),
             actions(button('Mark this page moved', () => markMoved(remove.checked)), button('Not yet', () => { collect(); confirmMove = false; draw(); main.querySelector('#handover .actions button')?.focus(); }, true)),
           ] : actions(button('Mark this page moved…', prepareMove)),
           !confirmMove && !confirmWithdraw && el('button', { type: 'button', className: 'text-button', onClick: withdrawOffer }, 'Withdraw the offer'));
@@ -970,7 +970,7 @@ export async function editProject(main, context, key) {
       el('button', { type: 'button', className: 'text-button', onClick: onRemove }, 'Remove', el('span', { className: 'sr-only' }, ` ${label}`)));
     return el('section', { className: 'editor-section left-behind', id: 'left-behind' },
       el('h2', { tabindex: '-1' }, 'Left in your account'),
-      el('p', { className: 'hint' }, 'These no longer show anywhere. Theories the new page keeps as a reading aren’t listed.'),
+      el('p', { className: 'hint' }, 'These no longer show anywhere. Reconstructions the new page keeps aren’t listed.'),
       el('ul', { className: 'plain-links' },
         theories.map((entry) => row(`Theory of change: ${entry.record.title}`, () => removeLeftBehind('theories', entry))),
         funding.map((entry) => row(`Funding: ${entry.record.funder.name}${entry.record.year ? `, ${entry.record.year}` : ''}`,

@@ -66,7 +66,7 @@ const sourcesOf = (record) => [...new Map(record.links.flatMap(({ evidence = [] 
   .map((source) => [source.url || source.title, source])).values()];
 
 // The diagram leads. Every link in words stays on the page, folded under it,
-// as the diagram's text alternative. An assessment says who wrote it first,
+// as the diagram's text alternative. A reconstruction says who wrote it first,
 // how it was made last, and what the project can do about it.
 function theoryContent(record, { holder = null, projectName = '', unclaimed = false, pageUrl = '' } = {}) {
   const links = tocLinks(record);
@@ -86,14 +86,14 @@ function theoryContent(record, { holder = null, projectName = '', unclaimed = fa
     links.length > 0 && el('details', { className: 'toc-words' },
       el('summary', {}, `Every link in words (${links.length})`),
       el('ol', { className: 'toc-claims', 'aria-label': 'Theory of change in words' }, links.map((entry) => linkItem(entry, sameSupport)))),
-    holder && el('section', { className: 'toc-about', 'aria-label': 'About this assessment' },
-      el('h3', {}, 'How this assessment was made'),
+    holder && el('section', { className: 'toc-about', 'aria-label': 'About this reconstruction' },
+      el('h3', {}, 'How it was reconstructed'),
       el('p', {}, `${holder.name} wrote it from outside the project.`),
       record.method ? el('p', {}, record.method) : el('p', { className: 'hint' }, 'It doesn’t say how it was made.'),
       sources.length > 0 && el('p', {}, 'Sources it cites: ', sources.map((source, index) => [index > 0 && ', ', sourceLink(source)]), '.')),
     unclaimed && el('section', { className: 'toc-next', 'aria-labelledby': 'toc-next-title' },
       el('h3', { id: 'toc-next-title' }, `Run ${projectName || 'this project'}?`),
-      el('p', {}, 'Email ', link(mailto, CONTACT_EMAIL), ' to have this page handed to your account. You can then publish this assessment as your own, correct it, or add evidence for links not checked yet.'),
+      el('p', {}, 'Email ', link(mailto, CONTACT_EMAIL), ' to have this page handed to your account. You can then publish this reconstruction as your own, correct it, or add evidence for links not checked yet.'),
       el('p', { className: 'hint' }, 'Your account is a Bluesky account. ', link('/#account-creation', 'How accounts work'), '.')),
   ];
 }
@@ -217,7 +217,7 @@ export function unclaimedNotice(project, holder, hasTheory) {
   return el('aside', { className: 'project-disclosure', 'aria-label': 'Unclaimed project' },
     el('p', {}, el('strong', {}, holder.name), ' made this page. ',
       project.name, " hasn't claimed it",
-      el('span', { className: 'project-reading-attribution', hidden: !hasTheory }, " and didn't write the assessment below"), '.'),
+      el('span', { className: 'project-reading-attribution', hidden: !hasTheory }, " and didn't write the theory of change below"), '.'),
     el('p', {}, `If you run ${project.name} and want this page claimed, changed or removed, email `,
       link(CONTACT_MAIL, CONTACT_EMAIL), '.'));
 }
@@ -229,12 +229,12 @@ export function projectTheories(theories, projectUri, project) {
       right.key.localeCompare(left.key));
 }
 
-const theoryTitle = (holder) => holder ? `Assessment by ${holder.name}` : 'Theory of change';
+const theoryTitle = (holder) => holder ? `Theory of change, reconstructed by ${holder.name}` : 'Theory of change';
 
 // A project without a theory of change shows no theory section to visitors:
 // an absence is not news about the project. Its own address still says so.
 export function theorySection(record, holder, { version = false, projectName = '', pageUrl = '' } = {}) {
-  const kind = holder ? 'assessment' : 'stated theory of change';
+  const kind = holder ? 'reconstructed theory of change' : 'stated theory of change';
   if (!record && !version) return null;
   return section(theoryTitle(holder), record ? [
     el('h3', {}, record.title),
@@ -245,11 +245,11 @@ export function theorySection(record, holder, { version = false, projectName = '
 // Only for the signed-in account that holds the project.
 function startTheory(holder, key) {
   return section(theoryTitle(holder),
-    el('p', {}, holder ? 'You haven’t published an assessment of this project yet.'
+    el('p', {}, holder ? 'You haven’t reconstructed this project’s theory of change yet.'
       : 'You haven’t published a theory of change for this project yet.'),
     el('p', { className: 'hint' }, 'Visitors don’t see this section until you publish one.'),
     link(`/projects/edit/${encodeURIComponent(key)}?add=${holder ? 'reading' : 'theory'}`,
-      holder ? 'Add an assessment' : 'Add a theory of change', { className: 'button secondary' }));
+      holder ? 'Add a reconstructed theory of change' : 'Add a theory of change', { className: 'button secondary' }));
 }
 
 async function showTheory(slot, api, did, key, projectUri, project, holder) {
@@ -283,7 +283,7 @@ async function readingView(api, reference, projectUris) {
     api.readTheory(did, ref.key), accountLabel(api, did),
   ]);
   const author = name.value || NO_HANDLE;
-  const label = `Assessment by ${author}`;
+  const label = `Reconstructed by ${author}`;
   if (reading.status === 'rejected') {
     return reading.reason instanceof InvalidProjectRecord ? null : el('p', {}, `${label} (unavailable)`);
   }
@@ -307,7 +307,7 @@ async function readingView(api, reference, projectUris) {
 // replaced, once the handover is complete.
 async function showReadings(slot, api, readings, projectUris) {
   const views = await Promise.all(readings.map(reference => readingView(api, reference, projectUris)));
-  if (slot.isConnected && views.some(Boolean)) slot.replaceChildren(section('Assessments by others', views));
+  if (slot.isConnected && views.some(Boolean)) slot.replaceChildren(section('Reconstructed by others', views));
 }
 
 export function summaryFirstLine(summary) {

@@ -49,7 +49,7 @@ async function projectMetadata(route, api, hidden) {
   const title = clip(theory?.title, 120) || name;
   const context = theory ? `Theory of change for ${name}.` : '';
   const attribution = holder
-    ? `${theory ? 'Outside reading' : 'Unclaimed project page'} by ${holderName}.`
+    ? theory ? `Theory of change reconstructed by ${holderName}.` : `Unclaimed project page by ${holderName}.`
     : '';
   const summary = theory?.uncertainty ? `Uncertainty: ${theory.uncertainty}` : project.summary;
   return {

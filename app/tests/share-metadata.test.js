@@ -52,7 +52,7 @@ test('unclaimed project and theory HTML identify the outside account', async () 
   const theory = await (await get(new Request(`${origin}${theoryUrl}`))).text();
   assert.match(project, /property="og:description" content="Unclaimed project page by Fictional Network\./);
   assert.match(theory, /property="og:title" content="How Maple Desk helps residents · ItFtI"/);
-  assert.match(theory, /property="og:description" content="Outside reading by Fictional Network\./);
+  assert.match(theory, /property="og:description" content="Theory of change reconstructed by Fictional Network\./);
   assert.ok(theory.includes(`<meta property="og:url" content="${origin}${theoryUrl}">`));
 });
 
