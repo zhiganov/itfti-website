@@ -35,6 +35,13 @@ test('items are read only when they fit the record shape and point at this page'
   assert.equal(readItem('org.hypercerts.context.acknowledgement', acknowledgement({ acknowledged: false }), page), null);
   assert.equal(readItem('org.hypercerts.context.attachment', evaluation(), page), null);
   assert.equal(readItem('org.hypercerts.context.attachment', attachment({ content: [{ uri: 'javascript:alert(1)' }] }), page).href, '');
+  // Each attachment is named by its kind; one with no kind gets no label.
+  assert.equal(readItem('org.hypercerts.context.attachment', attachment(), page).label, 'Evidence');
+  assert.equal(readItem('org.hypercerts.context.attachment', attachment({ contentType: 'testimonial' }), page).label, 'Testimonial');
+  assert.equal(readItem('org.hypercerts.context.attachment', attachment({ contentType: undefined }), page).label, '');
+  // The page holder's own records aren't what others say.
+  const holder = page.split('/')[2];
+  assert.equal(readItem('org.hypercerts.context.acknowledgement', { ...acknowledgement(), uri: at(holder, 'org.hypercerts.context.acknowledgement', '3lown') }, page), null);
 });
 
 test('the page asks each list by subject, newest first, and one failed list hides nothing else', async () => {
@@ -47,7 +54,7 @@ test('the page asks each list by subject, newest first, and one failed list hide
     return { ok: true, json: async () => ({ [key]: key === 'evaluations' ? [evaluation()] : [attachment(), attachment()] }) };
   };
   const items = await hypercertsAbout(page, fetcher);
-  assert.deepEqual(items.map(({ kind }) => kind), ['evidence', 'review']);
+  assert.deepEqual(items.map(({ kind }) => kind), ['attachment', 'review']);
   assert.ok(asked.every((url) => url.origin === 'https://api.hypercerts.dev' && url.searchParams.get('subjects') === page));
   await assert.rejects(hypercertsAbout(page, async () => { throw new Error('offline'); }));
 });

@@ -384,30 +384,38 @@ test('a report that is a record keeps its title on the link and says what the re
 test('what others say on Hypercerts follows Funding, each with its source, and is absent when there is nothing', async ({ page }) => {
   const pageUri = `at://${owner}/${projectCollection}/${projectKey}`;
   const ref = { uri: pageUri, cid: 'bafy' };
+  const reader = 'did:web:reader-one.example';
   await mockProjectRequests(page, {
     funding: [fundingEntry('3mwcj3b6uak4a', { year: 2025 })],
     hypercerts: {
       evaluations: [{ uri: `at://${contributor}/org.hypercerts.context.evaluation/3leval`, record: {
-        $type: 'org.hypercerts.context.evaluation', subject: ref, evaluators: [{ did: contributor }],
+        $type: 'org.hypercerts.context.evaluation', subject: ref, evaluators: [{ did: contributor }, { did: reader }],
         summary: 'The drop-ins reached the people they set out to reach.', createdAt: '2026-05-01T09:00:00Z' } }],
-      attachments: [{ uri: `at://${contributor}/org.hypercerts.context.attachment/3latt`, record: {
-        $type: 'org.hypercerts.context.attachment', subjects: [ref], contentType: 'evidence', title: 'Site visit notes',
-        content: [{ uri: 'https://example.org/visit' }], createdAt: '2026-06-01T09:00:00Z' } }],
+      attachments: [
+        { uri: `at://${contributor}/org.hypercerts.context.attachment/3latt`, record: {
+          $type: 'org.hypercerts.context.attachment', subjects: [ref], contentType: 'testimonial', title: 'What a visitor told us',
+          content: [{ uri: 'https://example.org/visit' }], createdAt: '2026-06-01T09:00:00Z' } },
+        // The page holder's own record: not what others say.
+        { uri: `at://${owner}/org.hypercerts.context.attachment/3lown`, record: {
+          $type: 'org.hypercerts.context.attachment', subjects: [ref], contentType: 'evidence', title: 'Our own notes', createdAt: '2026-07-01T09:00:00Z' } },
+      ],
       acknowledgements: [{ uri: `at://${contributor}/org.hypercerts.context.acknowledgement/3lack`, record: {
         $type: 'org.hypercerts.context.acknowledgement', subject: ref, acknowledged: true, createdAt: '2026-04-01T09:00:00Z' } }],
     },
   });
   await page.goto(projectUrl);
   const others = page.locator('section').filter({ has: page.getByRole('heading', { name: 'What others say about this project', exact: true }) });
+  await expect(others.getByText('Published on Hypercerts by the accounts named. ItFtI doesn’t check them.', { exact: true })).toBeVisible();
   const items = others.locator('.hypercerts-list > li');
   await expect(items).toHaveCount(3);
-  await expect(items.nth(0)).toContainText('Evidence added by @mira.example · 1 June 2026: Site visit notes');
-  await expect(items.nth(0).getByRole('link', { name: 'Site visit notes', exact: true })).toHaveAttribute('href', 'https://example.org/visit');
-  await expect(items.nth(1)).toContainText('Review by @mira.example · 1 May 2026');
+  await expect(others).not.toContainText('Our own notes');
+  await expect(items.nth(0).locator('.hypercerts-line')).toHaveText('Testimonial added by @mira.example · 1 June 2026: What a visitor told us');
+  await expect(items.nth(0).getByRole('link', { name: 'What a visitor told us', exact: true })).toHaveAttribute('href', 'https://example.org/visit');
+  await expect(items.nth(1).locator('.hypercerts-line')).toHaveText('Review published by @mira.example · 1 May 2026 · evaluators named: @reader-one.example');
   await expect(items.nth(1).locator('q')).toHaveText('The drop-ins reached the people they set out to reach.');
-  await expect(items.nth(2)).toContainText('Confirmed by @mira.example · 1 April 2026');
-  await expect(items.nth(2)).toContainText('Published by @mira.example via Hypercerts');
-  await expect(items.nth(2).getByRole('link', { name: 'Hypercerts', exact: true }))
+  await expect(items.nth(2).locator('.hypercerts-line')).toHaveText('@mira.example acknowledged this page · 1 April 2026');
+  await expect(items.nth(2).locator('.hypercerts-source')).toContainText('Published by @mira.example via Hypercerts');
+  await expect(items.nth(2).getByRole('link', { name: 'Hypercerts record: acknowledgement by @mira.example, 1 April 2026', exact: true }))
     .toHaveAttribute('href', `https://pdsls.dev/at://${contributor}/org.hypercerts.context.acknowledgement/3lack`);
   // It comes straight after Funding.
   const headings = await page.locator('main h2').allTextContents();
@@ -416,8 +424,24 @@ test('what others say on Hypercerts follows Funding, each with its source, and i
   await mockProjectRequests(page);
   await page.goto(projectUrl);
   await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
-  await expect(page.locator('.funding-list, .hypercerts-list')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'What others say about this project' })).toHaveCount(0);
+});
+
+test('a long list of what others say shows the newest five, then all on request', async ({ page }) => {
+  const ref = { uri: `at://${owner}/${projectCollection}/${projectKey}`, cid: 'bafy' };
+  const attachments = Array.from({ length: 7 }, (_, index) => ({
+    uri: `at://${contributor}/org.hypercerts.context.attachment/3latt${index}`, record: {
+      $type: 'org.hypercerts.context.attachment', subjects: [ref], contentType: 'update', title: `Update ${index + 1}`,
+      createdAt: `2026-0${index + 1}-01T09:00:00Z` } }));
+  await mockProjectRequests(page, { hypercerts: { attachments } });
+  await page.goto(projectUrl);
+  const items = page.locator('.hypercerts-list > li');
+  await expect(items).toHaveCount(5);
+  await expect(items.first()).toContainText('Update 7');
+  await page.getByRole('button', { name: 'Show all 7', exact: true }).click();
+  await expect(items).toHaveCount(7);
+  await expect(page.getByRole('button', { name: 'Show all 7' })).toHaveCount(0);
+  await expect(items.nth(5).locator('p').first()).toBeFocused();
 });
 
 test('an unclaimed page shows only funding with evidence, says who states it, and no funding shows no section', async ({ page }) => {

@@ -21,7 +21,10 @@ const LISTS = [
   ['listAcknowledgements', 'acknowledgements', ACKNOWLEDGEMENT],
 ];
 // Attachments that are evidence or account for the work; comments aren't.
-const ATTACHMENT_KINDS = new Set(['evidence', 'report', 'update', 'audit', 'testimonial', 'methodology']);
+// Each is named by its own kind, never as more than it is.
+const ATTACHMENT_KINDS = new Map([['evidence', 'Evidence'], ['report', 'Report'], ['update', 'Update'],
+  ['audit', 'Audit'], ['testimonial', 'Testimonial'], ['methodology', 'Methodology']]);
+export const SHOWN_FIRST = 5;
 
 const text = (value, max) => {
   if (typeof value !== 'string') return '';
@@ -40,13 +43,15 @@ export function readItem(collection, item, subjectUri) {
   const ref = atRecord(item?.uri);
   const record = item?.record;
   if (!ref || ref.collection !== collection || !record || record.$type !== collection) return null;
-  if (suppressedDids.has(ref.did)) return null;
+  // The page holder's own records aren't what others say.
+  if (suppressedDids.has(ref.did) || ref.did === atRecord(subjectUri)?.did) return null;
   const date = dateOf(record.createdAt);
   if (collection === EVALUATION) {
-    const summary = text(record.summary, 500);
-    const evaluators = (Array.isArray(record.evaluators) ? record.evaluators : [])
+    const summary = text(record.summary, 280);
+    const named = (Array.isArray(record.evaluators) ? record.evaluators : [])
       .map((entry) => (typeof entry === 'string' ? entry : entry?.did)).filter(validDid);
-    if (!pointsAt(record.subject, subjectUri) || !summary || !evaluators.length) return null;
+    const evaluators = named.filter((did) => !suppressedDids.has(did));
+    if (!pointsAt(record.subject, subjectUri) || !summary || !named.length) return null;
     return { kind: 'review', uri: item.uri, publisher: ref.did, people: [...new Set(evaluators)].slice(0, 5), date, summary };
   }
   if (collection === ATTACHMENT) {
@@ -54,9 +59,10 @@ export function readItem(collection, item, subjectUri) {
     const subjects = Array.isArray(record.subjects) ? record.subjects : [];
     if (!subjects.some((subject) => pointsAt(subject, subjectUri)) || !title) return null;
     if (record.contentType && !ATTACHMENT_KINDS.has(record.contentType)) return null;
+    const label = ATTACHMENT_KINDS.get(record.contentType) || '';
     const href = (Array.isArray(record.content) ? record.content : [])
       .map((entry) => { try { return httpsUrl(entry?.uri); } catch { return ''; } }).find(Boolean) || '';
-    return { kind: 'evidence', uri: item.uri, publisher: ref.did, people: [ref.did], date, title, href };
+    return { kind: 'attachment', label, uri: item.uri, publisher: ref.did, people: [ref.did], date, title, href };
   }
   if (collection === ACKNOWLEDGEMENT) {
     // Only a confirmation shows; a declined acknowledgement says nothing here.
@@ -83,22 +89,34 @@ export async function hypercertsAbout(subjectUri, fetcher = boundedFetch) {
     .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 }
 
-const dated = (date) => date && [' · ', el('time', { datetime: date }, longDate(date))];
+// A no-break space before each dot, so a line never starts with one.
+const dated = (date) => date && ['\u00a0· ', el('time', { datetime: date, className: 'record-date' }, longDate(date))];
+const account = (name) => el('span', { className: 'account-name' }, name);
 
 function itemView(item, names) {
   const who = (did) => names.get(did) || NO_HANDLE;
-  const people = item.people.map(who).join(', ');
-  const source = el('p', { className: 'hint' }, `Published by ${who(item.publisher)} via `,
-    link(recordWebUrl(item.uri), 'Hypercerts'));
+  const publisher = who(item.publisher);
+  let line;
+  let label;
   if (item.kind === 'review') {
-    return el('li', {}, el('p', {}, `Review by ${people}`, dated(item.date)),
-      el('q', { className: 'record-preview-detail' }, item.summary), source);
+    // Name the evaluators only when they aren't just the publisher.
+    const others = item.people.filter((did) => did !== item.publisher);
+    line = ['Review published by ', account(publisher), dated(item.date),
+      others.length > 0 && ['\u00a0· evaluators named: ', others.map((did, index) => [index > 0 && ', ', account(who(did))])]];
+    label = `review published by ${publisher}`;
+  } else if (item.kind === 'attachment') {
+    const title = item.href ? link(item.href, item.title) : item.title;
+    line = [item.label ? `${item.label} added by ` : 'Added by ', account(publisher), dated(item.date), ': ', title];
+    label = `${item.label ? item.label.toLowerCase() : 'item'} added by ${publisher}`;
+  } else {
+    line = [account(publisher), ' acknowledged this page', dated(item.date)];
+    label = `acknowledgement by ${publisher}`;
   }
-  if (item.kind === 'evidence') {
-    return el('li', {}, el('p', {}, `Evidence added by ${people}`, dated(item.date), ': ',
-      item.href ? link(item.href, item.title) : item.title), source);
-  }
-  return el('li', {}, el('p', {}, `Confirmed by ${people}`, dated(item.date)), source);
+  const date = item.date ? `, ${longDate(item.date)}` : '';
+  return el('li', {}, el('p', { className: 'hypercerts-line' }, line),
+    item.kind === 'review' && el('q', { className: 'record-preview-detail' }, item.summary),
+    el('p', { className: 'hint hypercerts-source' }, 'Published by ', account(publisher), ' via ',
+      link(recordWebUrl(item.uri), ['Hypercerts', el('span', { className: 'sr-only' }, ` record: ${label}${date}`)])));
 }
 
 // Fills slot with the section, or leaves it empty when there's nothing to
@@ -114,8 +132,19 @@ export async function showHypercerts(slot, api, subjectUri, fetcher = boundedFet
     return [did, handleOf(identity) || identity?.displayName?.trim() || NO_HANDLE];
   })));
   if (!slot.isConnected) return 0;
+  // The newest few first; the rest on request, so the page isn't buried.
+  const list = el('ul', { className: 'plain-links hypercerts-list' }, items.slice(0, SHOWN_FIRST).map((item) => itemView(item, names)));
+  const more = items.length > SHOWN_FIRST && el('button', { type: 'button', className: 'button secondary small', onClick: () => {
+    const rest = items.slice(SHOWN_FIRST).map((item) => itemView(item, names));
+    list.append(...rest);
+    more.remove();
+    const first = rest[0].querySelector('a, p');
+    first.setAttribute('tabindex', '-1');
+    first.focus();
+  } }, `Show all ${items.length}`);
   slot.replaceChildren(el('section', { className: 'work-section hypercerts-section' },
     el('h2', {}, 'What others say about this project'),
-    el('ul', { className: 'plain-links hypercerts-list' }, items.map((item) => itemView(item, names)))));
+    el('p', { className: 'hint' }, 'Published on Hypercerts by the accounts named. ItFtI doesn’t check them.'),
+    list, more && el('div', { className: 'actions' }, more)));
   return items.length;
 }

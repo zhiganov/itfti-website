@@ -399,4 +399,7 @@ nav a[aria-current="page"] { text-decoration-thickness: 4px; }
 /* What others say about a project, from Hypercerts (#140): same quote rule
    as cited posts; each item ends with its source. */
 .hypercerts-list > li + li { margin-top: 18px; }
-.hypercerts-list time { white-space: nowrap; }
+.hypercerts-list .hypercerts-line { margin: 0; }
+.hypercerts-list .record-preview-detail { max-width: 68ch; }
+.hypercerts-list .hypercerts-source { margin: 4px 0 0; }
+.account-name { white-space: nowrap; }
