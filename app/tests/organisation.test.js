@@ -18,7 +18,7 @@ test('the line gives legal name, type, place and founding year, leaving out what
       location: { uri: `at://${did}/app.certified.location/3lloc`, cid: 'bafy' } }),
     [`${did}/app.certified.location/3lloc`]: { $type: 'app.certified.location', name: 'Leeds' },
   };
-  assert.deepEqual(await readOrganisation(api(records), did), ['Maple Desk CIC', 'social enterprise, nonprofit', 'Leeds', 'founded 2019']);
+  assert.deepEqual(await readOrganisation(api(records), did), ['Maple Desk CIC', 'social enterprise, nonprofit', 'Leeds', { founded: '2019' }]);
   // Without a legal name there is no line.
   assert.equal(await readOrganisation(api({ [key]: org({ organizationType: ['cooperative'], foundedDate: '2019-01-01' }) }), did), null);
   // Types keep their author's spelling unless they're the lexicon's own examples.

@@ -1,5 +1,5 @@
 import { el, link } from './dom.js';
-import { atRecord, recordWebUrl } from './profile.js';
+import { atRecord } from './profile.js';
 
 // An account's organisation profile, as Hypercerts defines it
 // (app.certified.actor.organization, one per account), shown on its ItFtI
@@ -49,16 +49,19 @@ export async function readOrganisation(api, did) {
       try { place = countries?.of(location.location.trim().toUpperCase()) || ''; } catch { place = ''; }
     }
   }
-  return [legalName, types.join(', '), place, founded && `founded ${founded}`].filter(Boolean);
+  return [legalName, types.join(', '), place, founded && { founded }].filter(Boolean);
 }
 
 // "Organisation: [legal name] · [type] · [place] · founded [year]", then where
 // it comes from: ItFtI shows it and doesn't check it.
 export function organisationView(parts, did) {
+  // The founding year is a record date: a time element, kept on one line.
+  const shown = parts.map((part) => (typeof part === 'string' ? part
+    : ['founded\u00a0', el('time', { datetime: part.founded }, part.founded)]));
   return el('div', { className: 'organisation' },
-    el('p', { className: 'organisation-line' }, `Organisation: ${parts.join('\u00a0· ')}`),
+    el('p', { className: 'organisation-line' }, 'Organisation: ', shown.map((part, index) => [index > 0 && '\u00a0· ', part])),
     el('p', { className: 'organisation-source' }, 'From its organisation profile on ',
-      link(recordWebUrl(`at://${did}/${ORGANIZATION}/self`), 'Certified'), '. ItFtI doesn’t check it.'));
+      link(`https://certified.app/${did}`, 'Certified'), '. ItFtI doesn’t check it.'));
 }
 
 // Fills slot when the account has a profile. Pass a read already started to

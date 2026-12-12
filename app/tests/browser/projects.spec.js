@@ -391,7 +391,8 @@ test('a project page run by its holder shows the holder’s organisation profile
   await expect(page.locator('.organisation-line')).toHaveText('Organisation: Maple Desk CIC · social enterprise · founded 2019');
   await expect(page.locator('.organisation-source')).toHaveText('From its organisation profile on Certified. ItFtI doesn’t check it.');
   await expect(page.locator('.organisation-source').getByRole('link', { name: 'Certified', exact: true }))
-    .toHaveAttribute('href', `https://pdsls.dev/at://${owner}/app.certified.actor.organization/self`);
+    .toHaveAttribute('href', `https://certified.app/${owner}`);
+  await expect(page.locator('.organisation-line time')).toHaveAttribute('datetime', '2019');
   // Grouped with the byline, apart from the summary below it.
   const gap = await page.evaluate(() => {
     const source = document.querySelector('.organisation-source').getBoundingClientRect();

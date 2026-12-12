@@ -409,3 +409,4 @@ nav a[aria-current="page"] { text-decoration-thickness: 4px; }
 .project-byline:has(+ .organisation-slot:not(:empty)) { margin-bottom: 0; }
 .project-page .organisation-slot:not(:empty) { margin-bottom: 24px; }
 .identity .organisation { margin-top: 8px; }
+.organisation time { white-space: nowrap; }

@@ -245,7 +245,9 @@ A hint line (0.875rem) under a project's h1: "Published by [account link]. Updat
 #### Organisation line
 When the account holding a page runs the project, or on its profile page, and the account has a Hypercerts organisation profile with a legal name, one group follows the byline (on a profile page, the bio in the name column). Both lines are hint size:
 - "Organisation: [legal name] · [type] · [place] · founded [year]". Parts the profile leaves out are left out. The legal name is cut at about 120 characters, at a word. Up to three types show: the lexicon's own examples in plain words ("social enterprise", "NGO"), anything else as its author wrote it. The place is the location's name, or the country for a country code.
-- "From its organisation profile on Certified. ItFtI doesn't check it." "Certified" links to the record.
+- "From its organisation profile on Certified. ItFtI doesn't check it." "Certified" links to the organisation's page on certified.app (`https://certified.app/[did]`).
+
+The founding year is a `time` element, kept on one line with "founded".
 
 The group has no gap to the byline, and the usual 24px before the summary. The page waits up to about a second for it, so it's usually in the first paint; a slower answer fills in later. With no profile, no legal name, or an unlisted profile, there is no line. Unclaimed pages and funder pages never show one.
 
