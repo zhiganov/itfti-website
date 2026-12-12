@@ -70,7 +70,10 @@ export async function makeProjectRecord(fields, previous, resolveDid, now = new 
 
 export function projectForm(fields, { api, suggestions, onInput, onSubmit, changeRows, handover = false, reportError = null }) {
   const options = statuses.includes(fields.status) ? statuses : [...statuses, fields.status];
-  return el('form', { onInput, onSubmit },
+  const showSupportNote = (event) => {
+    if (event.target.name === 'unclaimed') event.currentTarget.querySelector('.support-unclaimed').hidden = !event.target.checked;
+  };
+  return el('form', { onInput: (event) => { showSupportNote(event); onInput?.(event); }, onSubmit },
     el('fieldset', {},
       el('legend', { className: 'sr-only' }, 'Project details'),
       field('Project name', 'name', fields.name, { required: true, maxlength: '1200', help: 'Up to 120 characters.' }),
@@ -82,7 +85,7 @@ export function projectForm(fields, { api, suggestions, onInput, onSubmit, chang
           // A page usually moves to the project's own account, but can also
           // move between two accounts that don't run it.
           ? 'Leave this unticked if your account runs the project. Tick it if you don’t run it either: the page then stays unclaimed.'
-          : 'The public page will say your account made it and the project hasn’t claimed it.')),
+          : 'The public page will say your account made it and the project hasn’t claimed it. Your theory of change shows as your reconstruction. Funding shows only with an evidence link. The project can ask to have the page handed to it.')),
       field('Summary', 'summary', fields.summary, { multiline: true, rows: '4', maxlength: '3000', help: 'Up to 300 characters.' }),
       areasField(fields.areas, suggestions),
       field('Project status', 'status', fields.status, { options, optionLabel: (value) => value || 'No status' }),
@@ -110,6 +113,8 @@ export function projectForm(fields, { api, suggestions, onInput, onSubmit, chang
       el('section', { className: 'editor-section' },
         el('h2', {}, 'Support'),
         supportLinkField('How people can support this project', fields.supportProfile),
+        // Shown or hidden as the ownership box changes.
+        el('p', { className: 'hint support-unclaimed', hidden: !fields.unclaimed }, 'Pages for projects you don’t run don’t show a support link.'),
       ),
       el('button', { type: 'submit', className: 'button' }, 'Review before publishing'),
     ),

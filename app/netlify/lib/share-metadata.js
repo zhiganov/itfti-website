@@ -1,5 +1,6 @@
 import { suppressedDids } from '../../src/moderation.js';
 import { profilePath, validDid } from '../../src/profile.js';
+import { accountName } from '../../src/account-names.js';
 import {
   allowsTheoryView, parseProjectPath, PROJECT, projectPageHolder, projectPath, THEORY, validateProjectRecord,
 } from '../../src/projects.js';
@@ -17,8 +18,8 @@ async function profileMetadata(path, api, hidden) {
   const { record } = await api.readRecord(did);
   if (!record) return null;
   const identity = await api.readIdentity(did).catch(() => null);
-  const handle = identity?.handle === 'handle.invalid' ? '' : identity?.handle;
-  const name = clip(identity?.displayName, 100) || clip(handle, 100) || clip(did, 100);
+  // Named as the app names accounts: never by the DID.
+  const name = clip(accountName(identity), 100);
   return {
     title: `${name} — impact profile · ItFtI`,
     description: record.summary,
@@ -45,15 +46,17 @@ async function projectMetadata(route, api, hidden) {
 
   const name = clip(project.name, 120);
   const holder = project.unclaimed && await projectPageHolder(api, did);
-  const holderName = holder && clip(holder.name, 90);
+  const holderName = holder && clip(holder.label, 90);
   const title = clip(theory?.title, 120) || name;
   const context = theory ? `Theory of change for ${name}.` : '';
+  // Provenance travels with the card, title first: many cards show only the title.
   const attribution = holder
-    ? theory ? `Theory of change reconstructed by ${holderName}.` : `Unclaimed project page by ${holderName}.`
+    ? theory ? `Theory of change reconstructed by ${holderName}.` : `Page made by ${holderName}, not by ${name}.`
     : '';
+  const marker = holder ? theory ? ' (a reconstruction)' : ` (page by ${holder.handle.startsWith('@') ? holder.handle : clip(holder.name, 60)})` : '';
   const summary = theory?.uncertainty ? `Uncertainty: ${theory.uncertainty}` : project.summary;
   return {
-    title: `${title} · ItFtI`,
+    title: `${title}${marker} · ItFtI`,
     description: [attribution, context, summary].filter(Boolean).join(' ') || `Read about ${name} on ItFtI.`,
     path: projectPath(did, key, theoryKey),
   };

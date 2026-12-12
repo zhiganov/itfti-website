@@ -129,6 +129,7 @@ test('an edited reading shows a change notice without its content', async ({ pag
   await mockProjectRequests(page, { editedReading: true });
   await page.goto(projectUrl);
   const readings = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Reconstructed by others', exact: true }) });
+  await expect(readings).toContainText('Maple Desk lists these. Other accounts wrote them; Maple Desk hasn’t confirmed them.');
   await expect(readings.getByText('Reconstructed by @reader.example (changed by its author since the project listed it)', { exact: true })).toBeVisible();
   await expect(readings.getByText('Reconstructed by @reader.example (withdrawn by its author)', { exact: true })).toHaveCount(0);
   await expect(readings.locator('details')).toHaveCount(0);
@@ -296,7 +297,14 @@ test('an unclaimed page keeps its notice instead of a publisher line', async ({ 
   await expect(page.getByRole('complementary', { name: 'Unclaimed project', exact: true })).toBeVisible();
   await expect(page.locator('.project-byline')).toHaveCount(0);
   const about = page.locator('section').filter({ has: page.getByRole('heading', { name: 'About this record', exact: true }) });
-  await expect(about).toContainText('Published by Fictional account, the account that made this page, not by the project.');
+  await expect(about).toContainText('Published by Fictional account (@maple-desk.example), the account that made this page, not by the project.');
+  // The notice names the account by name and a handle that links to its profile.
+  const notice = page.getByRole('complementary', { name: 'Unclaimed project', exact: true });
+  await expect(notice.getByRole('link', { name: '@maple-desk.example', exact: true })).toHaveAttribute('href', `/profile/${encodeURIComponent(owner)}`);
+  // What the outside account linked is said to be theirs, and its support link isn't shown.
+  await expect(page.getByText('Linked by Fictional account (@maple-desk.example), not by Maple Desk.', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'How to support this project' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Support', exact: true })).toHaveCount(0);
   await expect(about.locator('time')).toHaveAttribute('datetime', '2026-12-04T12:00:00Z');
   await expect(about.getByRole('button', { name: 'Refresh from source' })).toBeVisible();
 });
@@ -562,7 +570,7 @@ test('a reconstruction says who wrote it, how it was made, and what the project 
   await mockProjectRequests(page, { project: { unclaimed: true }, theory: { method } });
   await page.goto(projectUrl);
   const section = page.locator('section.work-section').filter({ has: page.getByRole('heading', { name: 'Theory of change, reconstructed by Fictional account', exact: true }) });
-  await expect(section.locator('.toc-byline')).toHaveText('Written by Fictional account. Maple Desk hasn’t confirmed it.');
+  await expect(section.locator('.toc-byline')).toHaveText('Written by Fictional account (@maple-desk.example). Maple Desk hasn’t confirmed it.');
   const about = page.getByRole('region', { name: 'About this reconstruction' });
   await expect(about).toContainText('Fictional account wrote it from outside the project.');
   await expect(about).toContainText(method);

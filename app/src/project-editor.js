@@ -1205,7 +1205,7 @@ export async function editProject(main, context, key) {
         el('button', { className: 'text-button', onClick: backToEditing }, 'Back to editing')),
       el('article', { className: 'project-preview' }, el('h2', { className: 'preview-project-name' }, project.name),
         holder && unclaimedNotice(project, holder, !!theory),
-        projectDetails(project), contributors, theorySection(theory, holder, { projectName: project.name })),
+        projectDetails(project, holder), contributors, theorySection(theory, holder, { projectName: project.name })),
       el('section', { className: 'publication-confirmation' }, el('h2', {}, 'Ready to make this public?'),
         el('p', {}, 'Other services may keep copies of public records.'),
         el('label', { className: 'checkbox-label' }, approve, 'I approve this content for anyone to read.'),

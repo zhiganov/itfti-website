@@ -254,6 +254,12 @@ The group has no gap to the byline, and the usual 24px before the summary. The p
 #### About this record
 The colophon closes every project page, after the same 4px rule as the other sections; its text keeps an 850px measure. It names who published the record ("Published by @handle, the account that runs this project.", or "…, the account that made this page, not by the project.") and says ItFtI does not certify its claims. A claimed page gives the update date once, in its byline; an unclaimed page has no byline, so the colophon gives it. Then a link to the source record, the record URI at 0.8125rem, and a "Refresh from source" text button. On profile pages the project list is placed before it, so provenance still closes the page.
 
+#### Unclaimed page attribution
+- The account that made an unclaimed page is named "Name (@handle)", the handle linking to its ItFtI profile, in the notice, the theory byline ("Written by Name (@handle). [Project] hasn't confirmed it.") and About this record. A display name alone can be set to anything, such as the project's own name.
+- Project links and reports on an unclaimed page say "Linked by Name (@handle), not by [project]." under their heading. The support link isn't shown at all: nobody should give through a route the project didn't set. The editor says so under the field when "I don't run this project" is ticked.
+- "Reconstructed by others" opens with "[Project] lists these. Other accounts wrote them; [project] hasn't confirmed them.", and each byline names the project.
+- Link previews carry provenance in the title, since many cards show only the title: "[Project] (page by @handle) · ItFtI" and "[Theory] (a reconstruction) · ItFtI". A description starts "Page made by Name (@handle), not by [project]." An account is never named by its DID.
+
 #### Viewer-aware prompts
 Public pages show visitors the record and nothing about what's missing. The account that holds a page gets next steps on it, keyed to the device's signed-in hint (`itfti.signedInDid`). The hint isn't a sign-in: owner text is only links and prompts, nothing private, and every change goes through the editor's real sign-in. Without the hint, pages show the visitor view.
 - **Edit links** are bold text links: "Edit this project" at the end of the project byline, "Edit this page" under an unclaimed page's notice, and "Edit your profile" under the profile's name and handle.
