@@ -14,7 +14,8 @@ const month = (value) => {
   return Number.isNaN(time) ? '' : months.format(new Date(time));
 };
 
-export const confirmPath = (projectUri) => `${CONTRIBUTIONS_PATH}/new?project=${encodeURIComponent(projectUri)}`;
+export const confirmPath = (projectUri, { remove = false } = {}) =>
+  `${CONTRIBUTIONS_PATH}/new?project=${encodeURIComponent(projectUri)}${remove ? '&remove=1' : ''}`;
 
 // The project page a part points at, if it points at one.
 export const partProject = (record) => recordRef(record?.project?.uri, PROJECT) ? record.project.uri : '';
@@ -37,6 +38,10 @@ export function partDetails(record) {
   return [record.kind && record.kind[0].toUpperCase() + record.kind.slice(1), STATUSES[record.status] || '', period].filter(Boolean).join(' · ');
 }
 
+// The confirmed part is the row's main line, with what kind, how it stands and when under it.
 export function confirmedLine(record) {
-  return el('p', { className: 'hint contribution-confirmed' }, `Confirmed: ${record.role}`);
+  return [
+    el('p', { className: 'contribution-confirmed' }, `Confirmed: ${record.role}`),
+    partDetails(record) && el('p', { className: 'hint' }, partDetails(record)),
+  ];
 }

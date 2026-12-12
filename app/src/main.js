@@ -623,6 +623,7 @@ async function contributionPage(main, version) {
   await confirmPart(main, {
     api, signedIn, ownsRoute, loginAgain,
     projectUri: new URLSearchParams(location.search).get('project') || '',
+    removing: new URLSearchParams(location.search).get('remove') === '1',
     setWorking: (value) => { writing = value; if (!value) forgetNotificationCount(); },
     signOut: async () => {
       try {

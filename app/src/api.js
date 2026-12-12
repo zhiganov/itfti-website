@@ -432,6 +432,7 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
     deleteFunding: (session, key, cid) => writeProject(session, 'deleteRecord', FUNDING, key, { swapRecord: cid }),
     listContributions: (did) => listProjectRecords(did, CONTRIBUTION),
     createContribution: (session, record, key) => writeProject(session, 'createRecord', CONTRIBUTION, key, { record }),
+    updateContribution: (session, key, record, cid) => writeProject(session, 'putRecord', CONTRIBUTION, key, { record, swapRecord: cid }),
     deleteContribution: (session, key, cid) => writeProject(session, 'deleteRecord', CONTRIBUTION, key, { swapRecord: cid }),
   };
 }

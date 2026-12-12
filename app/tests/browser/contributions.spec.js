@@ -50,7 +50,7 @@ test('a named person confirms their part, and it shows as confirmed on their pro
   expect(account.writes).toEqual([]);
   await page.getByLabel('I approve this for anyone to read.').check();
   await page.getByRole('button', { name: 'Publish your part' }).click();
-  await expect(page.getByText(`${mapleDesk.project.name} names you as a contributor, so your profile and its page now show your part as confirmed.`)).toBeVisible();
+  await expect(page.getByText(`${mapleDesk.project.name} names you, so your part shows as confirmed on your profile and its page.`)).toBeVisible();
   expect(account.writes).toHaveLength(1);
   expect(account.writes[0]).toMatchObject({ action: 'createRecord', body: { repo: reader, collection: contributionCollection, record: {
     $type: contributionCollection, project: { name: mapleDesk.project.name, uri: projectUri },
@@ -60,7 +60,8 @@ test('a named person confirms their part, and it shows as confirmed on their pro
   await page.getByRole('link', { name: 'See it on your profile' }).click();
   await expect(section).toContainText('Confirmed: One editing pass on the meeting guide');
   await expect(section).not.toContainText('not confirmed');
-  await expect(page.getByRole('complementary', { name: 'For you only' }).getByRole('link', { name: `Remove your part in ${mapleDesk.project.name}` })).toHaveAttribute('href', confirmUrl);
+  await expect(page.getByRole('complementary', { name: 'For you only' }).getByRole('link', { name: `Remove your part in ${mapleDesk.project.name}` })).toHaveAttribute('href', `${confirmUrl}&remove=1`);
+  await expect(section).toContainText('Docs · Done · From March 2025');
 
   await page.goto(projectUrl);
   const contributors = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Contributors', exact: true }) });
@@ -75,15 +76,17 @@ test('a published part can be removed, asked in place', async ({ page, mockAccou
     role: 'Fixed the printer', kind: 'maintenance', status: 'historical', createdAt: '2026-12-01T10:00:00Z',
   }, reader);
   await page.goto(confirmUrl);
-  await expect(page.locator('.contribution-preview')).toContainText('Confirmed: Fixed the printer');
+  await expect(page.locator('main')).toContainText('Confirmed: Fixed the printer');
   await expect(page.getByRole('button', { name: 'Publish your part' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Remove your part' }).click();
-  await expect(page.getByText(`Remove your part in ${mapleDesk.project.name}?`)).toBeVisible();
-  await page.getByRole('button', { name: 'Keep it' }).click();
+  const question = page.getByRole('group', { name: `Remove your part in ${mapleDesk.project.name}?` });
+  await expect(question.getByRole('button', { name: 'Remove your part' })).toBeFocused();
+  await question.getByRole('button', { name: 'Keep your part' }).click();
   expect(account.writes).toEqual([]);
   await page.getByRole('button', { name: 'Remove your part' }).click();
-  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await question.getByRole('button', { name: 'Remove your part' }).click();
   await expect(page.getByText(`Removed your part in ${mapleDesk.project.name}.`)).toBeVisible();
+  await expect(page.getByRole('link', { name: `Confirm your part in ${mapleDesk.project.name}` })).toHaveAttribute('href', confirmUrl);
   expect(account.writes).toMatchObject([{ action: 'deleteRecord', body: { repo: reader, collection: contributionCollection, rkey: '3mwcj3b6uak5a' } }]);
 });
 
@@ -121,4 +124,55 @@ test('the project page shows only parts that point at it', async ({ page, mockAc
   const contributors = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Contributors', exact: true }) });
   await expect(contributors).toContainText('@reader.example');
   await expect(contributors).not.toContainText('Confirmed');
+});
+
+test('a part can be changed, keeping its address, and a link can open removal straight away', async ({ page, mockAccount }) => {
+  const account = await named(page, mockAccount);
+  account.store(contributionCollection, '3mwcj3b6uak5a', {
+    $type: contributionCollection, project: { name: mapleDesk.project.name, uri: projectUri },
+    role: 'Fixd the printer', kind: 'maintenance', status: 'historical', createdAt: '2026-12-01T10:00:00Z',
+  }, reader);
+  await page.goto(`${confirmUrl}&remove=1`);
+  await expect(page.getByRole('group', { name: `Remove your part in ${mapleDesk.project.name}?` }).getByRole('button', { name: 'Remove your part' })).toBeFocused();
+  await page.getByRole('button', { name: 'Keep your part' }).click();
+  await page.getByRole('button', { name: 'Change your part' }).click();
+  const role = page.getByLabel('What you did', { exact: true });
+  await expect(role).toHaveValue('Fixd the printer');
+  await role.fill('');
+  await page.getByLabel('I approve this for anyone to read.').check();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(role).toBeFocused();
+  await expect(role).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#role-error')).toHaveText('Say what you did.');
+  await role.fill('Fixed the printer');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Published to your account.')).toBeVisible();
+  expect(account.writes).toHaveLength(1);
+  expect(account.writes[0]).toMatchObject({ action: 'putRecord', body: { rkey: '3mwcj3b6uak5a', record: { role: 'Fixed the printer', createdAt: '2026-12-01T10:00:00Z' } } });
+  expect(account.writes[0].body.record.updatedAt).toBeTruthy();
+});
+
+test('the approval error sits under the box, and Until before From is caught on its field', async ({ page, mockAccount }) => {
+  await named(page, mockAccount);
+  await page.goto(confirmUrl);
+  await page.getByLabel('What you did', { exact: true }).fill('Ran the stall');
+  await page.getByLabel('From').fill('2025-06');
+  await page.getByLabel('Until').fill('2025-01');
+  await page.getByRole('button', { name: 'Publish your part' }).click();
+  await expect(page.getByLabel('Until')).toBeFocused();
+  await expect(page.locator('#until-error')).toHaveText('Until must be after From.');
+  await page.getByLabel('Until').fill('2025-09');
+  await page.getByRole('button', { name: 'Publish your part' }).click();
+  const box = page.getByLabel('I approve this for anyone to read.');
+  await expect(box).toBeFocused();
+  await expect(box).toHaveAccessibleDescription('Tick the approval box to publish your part.');
+});
+
+test('the preview for a project that doesn’t name you shows it as Other contributions would', async ({ page, mockAccount }) => {
+  await mockAccount({ existing: true, signedInAs: reader });
+  await page.goto(confirmUrl);
+  await page.getByLabel('What you did', { exact: true }).fill('Ran a repair evening');
+  const preview = page.locator('.contribution-preview');
+  await expect(preview).toContainText(`Described by them. ${mapleDesk.project.name} doesn’t list them as a contributor.`);
+  await expect(preview).not.toContainText('Confirmed');
 });
