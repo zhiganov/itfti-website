@@ -101,9 +101,9 @@ test('earlier versions and readings belong to the selected project', async ({ pa
   await expect(page.getByRole('heading', { name: 'How Maple Desk helps residents' })).toBeVisible();
   const versions = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Earlier versions' }) });
   await expect(versions.getByRole('link')).toHaveText([/November theory/, /October theory/]);
-  await expect(page.getByText('Assessment by @withdrawn.example (withdrawn by its author)', { exact: true })).toBeVisible();
-  await expect(page.getByText('Assessment by @unrelated.example', { exact: true })).toHaveCount(0);
-  const reading = page.getByText('Assessment by @reader.example', { exact: true });
+  await expect(page.getByText('Reconstructed by @withdrawn.example (withdrawn by its author)', { exact: true })).toBeVisible();
+  await expect(page.getByText('Reconstructed by @unrelated.example', { exact: true })).toHaveCount(0);
+  const reading = page.getByText('Reconstructed by @reader.example', { exact: true });
   await reading.click();
   await expect(page.getByRole('heading', { name: 'A different way to read the work' })).toBeVisible();
   const readings = seen.filter(entry => entry.path.endsWith('.getRecord') && entry.collection === theoryCollection);
@@ -118,9 +118,9 @@ test('earlier versions and readings belong to the selected project', async ({ pa
 test('an edited reading shows a change notice without its content', async ({ page }) => {
   await mockProjectRequests(page, { editedReading: true });
   await page.goto(projectUrl);
-  const readings = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Assessments by others', exact: true }) });
-  await expect(readings.getByText('Assessment by @reader.example (changed by its author since the project listed it)', { exact: true })).toBeVisible();
-  await expect(readings.getByText('Assessment by @reader.example (withdrawn by its author)', { exact: true })).toHaveCount(0);
+  const readings = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Reconstructed by others', exact: true }) });
+  await expect(readings.getByText('Reconstructed by @reader.example (changed by its author since the project listed it)', { exact: true })).toBeVisible();
+  await expect(readings.getByText('Reconstructed by @reader.example (withdrawn by its author)', { exact: true })).toHaveCount(0);
   await expect(readings.locator('details')).toHaveCount(0);
   await expect(readings.getByText('A revised reading', { exact: true })).toHaveCount(0);
 });
@@ -139,11 +139,11 @@ test('the current theory opens at its own address with its date', async ({ page 
 test('unclaimed pages show the holder’s matching theories and keep the notice on earlier versions', async ({ page }) => {
   await mockProjectRequests(page, { project: { unclaimed: true } });
   await page.goto(projectUrl);
-  await expect(page.getByRole('heading', { name: 'Assessment by Fictional account', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Theory of change, reconstructed by Fictional account', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Unlisted reading', exact: true })).toBeVisible();
   const disclosure = page.getByRole('complementary', { name: 'Unclaimed project', exact: true });
-  await expect(disclosure).toContainText("Maple Desk hasn't claimed it and didn't write the assessment below.");
-  await expect(page.getByRole('heading', { name: 'Assessments by others', exact: true })).toHaveCount(0);
+  await expect(disclosure).toContainText("Maple Desk hasn't claimed it and didn't write the theory of change below.");
+  await expect(page.getByRole('heading', { name: 'Reconstructed by others', exact: true })).toHaveCount(0);
   const versions = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Earlier versions', exact: true }) });
   await expect(versions.getByRole('link')).toHaveText([/How Maple Desk helps residents/, /November theory/, /October theory/]);
   await versions.getByRole('link', { name: /November theory/ }).click();
@@ -384,23 +384,23 @@ test('without a theory of change, visitors see no theory section and the signed-
   await expect(section.getByRole('link', { name: 'Add a theory of change', exact: true })).toHaveAttribute('href', `/projects/edit/${projectKey}?add=theory`);
 });
 
-test('an unclaimed page offers its holder an assessment, and a theory address still says when nothing is there', async ({ page }) => {
+test('an unclaimed page offers its holder a reconstruction, and a theory address still says when nothing is there', async ({ page }) => {
   await mockProjectRequests(page, { theories: false, project: { unclaimed: true } });
   await page.goto(projectUrl);
   await page.evaluate((did) => localStorage.setItem('itfti.signedInDid', did), owner);
   await page.reload();
-  await expect(page.getByRole('link', { name: 'Add an assessment', exact: true })).toHaveAttribute('href', `/projects/edit/${projectKey}?add=reading`);
+  await expect(page.getByRole('link', { name: 'Add a reconstructed theory of change', exact: true })).toHaveAttribute('href', `/projects/edit/${projectKey}?add=reading`);
   await page.goto(`${projectUrl}/toc/3mwcj3b6uak3z`);
-  await expect(page.getByText('No assessment at this address.', { exact: true })).toBeVisible();
+  await expect(page.getByText('No reconstructed theory of change at this address.', { exact: true })).toBeVisible();
 });
 
-test('an assessment says who wrote it, how it was made, and what the project can do', async ({ page }) => {
+test('a reconstruction says who wrote it, how it was made, and what the project can do', async ({ page }) => {
   const method = 'Read the project website on 4 December 2026. Drafted by an AI agent with ItF’s reconstruction playbook; checked by a person.';
   await mockProjectRequests(page, { project: { unclaimed: true }, theory: { method } });
   await page.goto(projectUrl);
-  const section = page.locator('section.work-section').filter({ has: page.getByRole('heading', { name: 'Assessment by Fictional account', exact: true }) });
+  const section = page.locator('section.work-section').filter({ has: page.getByRole('heading', { name: 'Theory of change, reconstructed by Fictional account', exact: true }) });
   await expect(section.locator('.toc-byline')).toHaveText('Written by Fictional account. Maple Desk hasn’t confirmed it.');
-  const about = page.getByRole('region', { name: 'About this assessment' });
+  const about = page.getByRole('region', { name: 'About this reconstruction' });
   await expect(about).toContainText('Fictional account wrote it from outside the project.');
   await expect(about).toContainText(method);
   await expect(about).not.toContainText('public sources');
@@ -426,6 +426,6 @@ test('an assessment says who wrote it, how it was made, and what the project can
 test('without a method, an assessment says it doesn’t say how it was made', async ({ page }) => {
   await mockProjectRequests(page, { project: { unclaimed: true } });
   await page.goto(projectUrl);
-  await expect(page.getByRole('region', { name: 'About this assessment' })).toContainText('It doesn’t say how it was made.');
+  await expect(page.getByRole('region', { name: 'About this reconstruction' })).toContainText('It doesn’t say how it was made.');
 });
 

@@ -226,13 +226,13 @@ The app shares the site's ink, paper, slab heads and square controls. Its own st
 - **List items** wrap like paragraphs (`text-wrap: pretty`), so a single word isn't left on a last line. Theory claims keep a 62ch measure.
 
 #### Theory section
-A theory of change reads like a short report. On an unclaimed page it is headed "Assessment by [holder]". In order:
-1. The title (h3), then on an assessment a bold line: "Written by [holder]. [Project] hasn't confirmed it."
+A theory of change reads like a short report. On an unclaimed page it is headed "Theory of change, reconstructed by [holder]". The app calls a theory of change written by someone other than the project "reconstructed by [name]" in headings and bylines, and "a reconstruction" where a short noun is needed (Artem, 2026-12-12). In order:
+1. The title (h3), then on a reconstruction a bold line: "Written by [holder]. [Project] hasn't confirmed it."
 2. A hint line: "Published [date] · [period]".
 3. "Main uncertainty:" in bold, then the count by support in words ("14 links, none checked against evidence yet."), with a hint saying support labels are the author's judgement when any link is labelled.
 4. The diagram: a key of only the kinds and lines it uses, one line on how to read it, "Where it ends:" naming the impact with a "Show the end" text button when the diagram scrolls. It opens at the start.
 5. "Every link in words (N)" folded: one short line per link in the diagram's words; each unfolds to its full wording, how, assumptions and evidence. It is the diagram's text alternative and opens by itself if the diagram can't be drawn.
-6. On an assessment, "How this assessment was made" (who, the record's method, the sources it cites) and on an unclaimed page "Run [project]?" with the contact email, each after a 2px rule.
+6. On a reconstruction, "How it was reconstructed" (who, the record's method, the sources it cites) and on an unclaimed page "Run [project]?" with the contact email, each after a 2px rule.
 
 Visible support words are supported, partly supported, not enough evidence, evidence conflicts and not checked yet. Prose here keeps a 60ch measure.
 
@@ -254,7 +254,7 @@ The colophon closes every project page, after the same 4px rule as the other sec
 - **The holder's section** sits at the end of the project editor, before Remove this project, with a link in the editor's side panel that also says the offer's state ("Handover: offered to @x"). Idle, it shows the three steps as a short numbered list, then the account lookup. Once offered, it says so in one line, says we don't notify them, and gives the start link in a read-only field with a Copy button.
 - **A step that can't be undone** opens below a 2px rule, starts with "You can't undo this." in bold, and receives focus before its button can be pressed. Cancel paths return focus to the control that reopens the step. Errors from these steps show inside the section, not at the top of the page.
 - **Offer and start-from panels** (the public prompt to the offered account, the new owner's "Starting from" panel, and the new owner's status note) are context panels: an 8px top rule, 68ch measure, no bottom rule. Choices inside them are radio rows with a bold label and a hint line under it.
-- **Starting from an offered page** keeps the old page's "I don't run this project" setting, with a hint: unticked if your account runs the project, ticked if you don't run it either. Ticked, the theory can only come across as the new holder's assessment or be left out.
+- **Starting from an offered page** keeps the old page's "I don't run this project" setting, with a hint: unticked if your account runs the project, ticked if you don't run it either. Ticked, the theory can only come across as the new holder's reconstruction or be left out.
 - **Your projects** lists "Waiting for you" (pages you offered that the other account has started from, each with a "Mark [page] moved" button to the editor's handover step) and "Offered to you" (pages offered to your account, each with "Start your page from this one"), above Published projects. Both come from the public index, so the editor checks each step again.
 - **A moved page** says "This page moved" and links to the new page with its holder. In the holder's editor, records the move left behind are listed under "Left in your account", each with a Remove text button. Your projects lists moved pages under their own "Moved" heading.
 - **About this record** on a page started from another names it in the second paragraph: "This page started from [page], a page [holder] made. That page now links here." It appears only once the holder has marked the old page moved.

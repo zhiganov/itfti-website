@@ -120,7 +120,7 @@ test('the offered account starts its own page, adopting the theory and bringing 
   await expect(panel.getByRole('radio', { name: /Publish it as your project’s theory of change/ })).toBeChecked();
   // A stated theory can't become someone else's outside reading.
   await expect(panel.getByRole('radio', { name: /Keep it as/ })).toHaveCount(0);
-  await expect(panel).toContainText('Also copied: a reading this page lists, another account’s view of how the project works.');
+  await expect(panel).toContainText('Also copied: a theory of change another account reconstructed, which this page lists.');
   await expect(panel).toContainText(`${holderName} (@maple-desk.example) offered you this page.`);
   await expect(panel).toContainText('External Maple reading, by @reader.example');
 
@@ -152,7 +152,7 @@ test('an outside reading can stay a reading by the holder when the project takes
   // The project's own account runs it, so it unticks the box.
   await page.getByRole('checkbox', { name: "I don't run this project" }).uncheck();
   await expect(page.getByRole('checkbox', { name: "I don't run this project" })).toBeFocused();
-  await expect(panel.getByRole('radio', { name: `Keep it as ${holderName}’s view` })).toBeChecked();
+  await expect(panel.getByRole('radio', { name: `Keep it as ${holderName}’s reconstruction` })).toBeChecked();
   await namedButton(page, 'Review before publishing').click();
   await approveAndPublish(page, 'Publish project');
   await expect(page.locator('.origin-note')).toBeVisible();
@@ -169,10 +169,10 @@ test('a page can move between two accounts that don’t run the project, and sta
   await page.goto(startUrl);
   const panel = page.locator('#offered');
   await expect(page.getByRole('checkbox', { name: "I don't run this project" })).toBeChecked();
-  await expect(panel.getByRole('radio', { name: /Publish it as your assessment/ })).toBeChecked();
+  await expect(panel.getByRole('radio', { name: /Publish it as your reconstruction/ })).toBeChecked();
   await expect(panel.getByRole('radio', { name: /Keep it as/ })).toHaveCount(0);
   await namedButton(page, 'Review before publishing').click();
-  await expect(page.getByRole('heading', { name: /^Assessment by / })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Theory of change, reconstructed by / })).toBeVisible();
   await approveAndPublish(page, 'Publish project');
   await expect(page.locator('.origin-note')).toBeVisible();
   const [projectWrite, theoryWrite] = account.writes;
@@ -224,7 +224,7 @@ test('the holder marks the page moved, and the new page then says where it start
   await page.goto(newPublic);
   await expect(page.getByRole('heading', { name: 'About this record' })).toBeVisible();
   await expect(page.locator('.record-origin')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Assessments by others' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Reconstructed by others' })).toHaveCount(0);
 
   await page.goto(editorProjectUrl);
   await expect(handover(page)).toContainText('Offered to @reader.example. They started their page: Maple Desk (own account).');
@@ -255,8 +255,8 @@ test('the holder marks the page moved, and the new page then says where it start
   await page.goto(newPublic);
   await expect(page.locator('.record-origin')).toHaveText(`This page started from ${mapleDesk.project.name}, a page ${holderName} made. That page now links here.`);
   await expect(page.locator('.record-source > h2 + p + .record-origin')).toHaveCount(1);
-  await expect(page.getByRole('heading', { name: 'Assessments by others' })).toBeVisible();
-  await expect(page.getByText('Assessment by @maple-desk.example')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Reconstructed by others' })).toBeVisible();
+  await expect(page.getByText('Reconstructed by @maple-desk.example')).toBeVisible();
 });
 
 test('the holder isn’t offered a page that doesn’t start from theirs', async ({ page, mockAccount }) => {

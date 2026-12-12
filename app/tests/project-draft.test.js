@@ -165,6 +165,6 @@ test('movedFrom names one project and starts a new page, claimed or not', () => 
 test('readings are exact versions of theory records', () => {
   assert.throws(() => parse({ format, project: { ...project, readings: [{ uri: readingRef.uri }] } }), /project:/);
   assert.throws(() => parse({ format, project: { ...project, readings: [{ ...readingRef, uri: offeredUri }] } }),
-    /reading 1 must point to one org.itfti.theoryOfChange record/);
+    /reconstruction 1 in readings must point to one org.itfti.theoryOfChange record/);
 });
 
