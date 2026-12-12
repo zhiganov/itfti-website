@@ -1,5 +1,6 @@
 import { el } from './dom.js';
 import { PROJECT, recordRef } from './projects.js';
+import { contributorHidden, suppressedDids } from './moderation.js';
 
 // A person's own account of their part in a project (org.itfti.contribution).
 // A project page that names them, plus their part pointing at that page, is
@@ -21,6 +22,16 @@ export const confirmPath = (projectUri, { remove = false } = {}) =>
 export const partProject = (record) => recordRef(record?.project?.uri, PROJECT) ? record.project.uri : '';
 
 // Parts by project address, from a list of a person's contribution records.
+// Where a part for this project page shows, for the account that wrote it:
+// 'hidden' (ItFtI doesn't show them there), 'moved', 'confirmed' (the page
+// names them) or 'other' (on their profile only). Profile and editor agree.
+export function partPlacement(project, did) {
+  if (suppressedDids.has(project.did) || contributorHidden(project.uri, did)) return 'hidden';
+  if (project.record?.movedTo) return 'moved';
+  if (project.did !== did && Array.isArray(project.record?.contributors) && project.record.contributors.includes(did)) return 'confirmed';
+  return 'other';
+}
+
 export function partsByProject(parts) {
   const found = new Map();
   for (const part of parts) {

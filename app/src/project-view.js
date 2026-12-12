@@ -12,7 +12,7 @@ import { theoryDiagram } from './theory-diagram.js';
 import { areaTags } from './area-view.js';
 import { signedInHint } from './signed-in.js';
 import { handleOf, NO_HANDLE } from './account-names.js';
-import { confirmedLine, confirmPath, partDetails, partProject, partsByProject } from './contributions.js';
+import { confirmedLine, confirmPath, partDetails, partPlacement, partProject, partsByProject } from './contributions.js';
 
 const dates = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
 
@@ -429,17 +429,25 @@ async function showContributions(slot, api, did, { hasProfile = true } = {}) {
     const namedUris = new Set(named.map(({ uri }) => uri));
     // Check each other part's project page before saying it doesn't name them:
     // hidden or taken-down pages are left out, and moved or missing ones can't be checked.
-    const others = (await Promise.all(ownParts.filter(({ record }) => !namedUris.has(partProject(record))).map(async (part) => {
-      const ref = recordRef(partProject(part.record), PROJECT);
+    const checkedParts = (await Promise.all(ownParts.filter(({ record }) => !namedUris.has(partProject(record))).map(async (part) => {
+      const uri = partProject(part.record);
+      const ref = recordRef(uri, PROJECT);
       if (!ref) return { part, checked: false };
-      if (suppressedDids.has(ref.actor) || contributorHidden(partProject(part.record), did)) return null;
       const page = await api.readProject(ref.actor, ref.key).catch(() => null);
-      if (!page || page.record?.movedTo) return { part, checked: false };
-      // The index may not have caught up with a page that does name them.
-      if (Array.isArray(page.record?.contributors) && page.record.contributors.includes(did)) return null;
+      if (!page) return suppressedDids.has(ref.actor) || contributorHidden(uri, did) ? null : { part, checked: false };
+      const placement = partPlacement({ did: ref.actor, uri, record: page.record }, did);
+      if (placement === 'hidden') return null;
+      if (placement === 'moved') return { part, checked: false };
+      // A page that names them but isn't in the index yet still shows as confirmed.
+      if (placement === 'confirmed') return { late: { did: ref.actor, key: ref.key, uri, record: page.record, handle: '' }, part };
       return { part, checked: true };
     }))).filter(Boolean);
     if (!slot.isConnected) return;
+    for (const { late, part } of checkedParts.filter(({ late }) => late)) {
+      named.push(late);
+      parts.set(late.uri, part);
+    }
+    const others = checkedParts.filter(({ late }) => !late);
     if (named.length) slot.append(section('Named as a contributor',
       el('p', {}, 'These projects name this person as a contributor. Where they’ve confirmed it, their part is shown.'),
       !hasProfile && el('p', {}, 'This account hasn’t published an ItFtI profile. The list comes from other people’s project pages.'),

@@ -2,7 +2,7 @@ import { el, field, link, notice } from './dom.js';
 import { CONTRIBUTION, PROJECT, projectPageHolder, recordRef, validateProjectRecord } from './projects.js';
 import { profilePath } from './profile.js';
 import { newProjectKey } from './api.js';
-import { confirmPath, KINDS, partProject, STATUSES } from './contributions.js';
+import { confirmPath, KINDS, partPlacement, partProject, STATUSES } from './contributions.js';
 import { contributionItem, otherPartItem } from './project-view.js';
 
 // Where the signed-in account confirms its part in a project, changes it, or
@@ -27,8 +27,9 @@ function heading(title, signOut) {
 }
 
 // Announce after the region is in the page, so screen readers hear it.
-function announce(region, message) {
-  requestAnimationFrame(() => region.replaceChildren(message));
+const liveRegion = () => el('div', { role: 'status' });
+function announce(region, text) {
+  requestAnimationFrame(() => region.replaceChildren(el('p', { className: 'notice' }, text)));
 }
 
 export function makePart(values, project, previous = null, now = new Date().toISOString()) {
@@ -36,19 +37,23 @@ export function makePart(values, project, previous = null, now = new Date().toIS
   if (!role) throw new FieldError('role', 'Say what you did.');
   if (graphemes(role) > ROLE_LIMIT) throw new FieldError('role', 'Keep what you did to 120 characters.');
   if (values.from && values.until && values.until < values.from) throw new FieldError('until', 'Until must be after From.');
+  const summary = values.summary.trim();
+  if (graphemes(summary) > SUMMARY_LIMIT) throw new FieldError('summary', 'Keep more detail to 500 characters.');
+  // A change keeps every field the form doesn't show, such as links or sharedWith.
   const record = {
+    ...previous,
     $type: CONTRIBUTION,
-    project: { name: project.name.slice(0, 120), uri: project.uri },
+    project: { ...previous?.project, name: project.name.slice(0, 120), uri: project.uri },
     role,
     kind: values.kind,
     status: values.status,
     createdAt: previous?.createdAt || now,
   };
   if (previous) record.updatedAt = now;
-  const summary = values.summary.trim();
-  if (summary) record.summary = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(summary)].slice(0, SUMMARY_LIMIT).map(({ segment }) => segment).join('');
-  if (values.from) record.periodStart = monthStart(values.from);
-  if (values.until) record.periodEnd = monthStart(values.until);
+  for (const [name, value] of [['summary', summary], ['periodStart', monthStart(values.from)], ['periodEnd', monthStart(values.until)]]) {
+    if (value) record[name] = value;
+    else delete record[name];
+  }
   return validateProjectRecord(CONTRIBUTION, record);
 }
 
@@ -80,7 +85,8 @@ export async function confirmPart(main, { api, signedIn, ownsRoute, loginAgain, 
   if (!ownsRoute()) return;
   const title = `Your part in ${project.name}`;
   document.title = `${title} · ItFtI`;
-  const named = Array.isArray(project.contributors) && project.contributors.includes(did);
+  const placement = partPlacement({ did: project.did, uri: project.uri, record: project }, did);
+  const named = placement === 'confirmed';
   const projectLink = link(`/project/${encodeURIComponent(project.did)}/${encodeURIComponent(project.key)}`, project.name);
   const entry = { did: project.did, key: project.key, uri: project.uri, record: project, handle: holder?.handle?.replace(/^@/, '') || '' };
 
@@ -105,10 +111,10 @@ export async function confirmPart(main, { api, signedIn, ownsRoute, loginAgain, 
       try {
         await api.deleteContribution(signedIn, part.key, part.cid);
         if (!ownsRoute()) return;
-        const done = el('div');
+        const done = liveRegion();
         main.replaceChildren(heading(title, signOut), done, link(confirmPath(project.uri), `Confirm your part in ${project.name}`, { className: 'button secondary' }));
         main.querySelector('h1').focus();
-        announce(done, notice(`Removed your part in ${project.name}.`));
+        announce(done, `Removed your part in ${project.name}.`);
       } catch (error) {
         if (ownsRoute()) failed(status, error, 'Your part could not be removed.');
       } finally {
@@ -142,11 +148,12 @@ export async function confirmPart(main, { api, signedIn, ownsRoute, loginAgain, 
     const approve = el('input', { type: 'checkbox', id: 'approve-part', name: 'approve' });
     const approveError = el('p', { id: 'approve-part-error', className: 'field-error', hidden: true });
     const previewSlot = el('div', { className: 'funding-preview contribution-preview' });
-    const form = el('form', { className: 'contribution-form', noValidate: true, onInput: (event) => { clearError(event.target.name); read(); draw(); }, onSubmit: (event) => { event.preventDefault(); save(); } },
-      field('What you did', 'role', values.role, { required: true, maxlength: String(ROLE_LIMIT), help: 'One line, up to 120 characters, such as “one editing pass on the meeting guide”.' }),
-      field('Kind of work', 'kind', values.kind, { options: KINDS, optionLabel: (kind) => kind[0].toUpperCase() + kind.slice(1) }),
-      field('Status', 'status', values.status, { options: Object.keys(STATUSES), optionLabel: (key) => STATUSES[key] }),
-      field('More detail', 'summary', values.summary, { multiline: true, rows: '3', maxlength: String(SUMMARY_LIMIT), help: 'Optional. Up to 500 characters.' }),
+    const form = el('form', { className: 'contribution-form', noValidate: true, onInput: (event) => { clearError(event.target.name); if (event.target.name === 'from') clearError('until'); read(); draw(); }, onSubmit: (event) => { event.preventDefault(); save(); } },
+      field('What you did', 'role', values.role, { required: true, help: 'One line, up to 120 characters, such as “one editing pass on the meeting guide”.' }),
+      // A value written elsewhere that isn't listed stays selected, as written.
+      field('Kind of work', 'kind', values.kind, { options: KINDS.includes(values.kind) ? KINDS : [...KINDS, values.kind], optionLabel: (kind) => kind[0].toUpperCase() + kind.slice(1) }),
+      field('Status', 'status', values.status, { options: STATUSES[values.status] ? Object.keys(STATUSES) : [...Object.keys(STATUSES), values.status], optionLabel: (key) => STATUSES[key] || key }),
+      field('More detail', 'summary', values.summary, { multiline: true, rows: '3', help: 'Optional. Up to 500 characters.' }),
       el('div', { className: 'field-pair' },
         field('From', 'from', values.from, { type: 'month' }),
         field('Until', 'until', values.until, { type: 'month' })),
@@ -191,6 +198,9 @@ export async function confirmPart(main, { api, signedIn, ownsRoute, loginAgain, 
       if (!control || !line || line.hidden) return;
       line.hidden = true;
       control.removeAttribute('aria-invalid');
+      const rest = (control.getAttribute('aria-describedby') || '').split(' ').filter((id) => id && id !== line.id);
+      if (rest.length) control.setAttribute('aria-describedby', rest.join(' '));
+      else control.removeAttribute('aria-describedby');
     }
 
     async function save() {
@@ -216,16 +226,17 @@ export async function confirmPart(main, { api, signedIn, ownsRoute, loginAgain, 
           : await api.createContribution(signedIn, record, key);
         if (!ownsRoute()) return;
         const part = { key, cid: saved.cid, record };
-        const done = el('div');
+        const done = liveRegion();
         main.replaceChildren(heading(title, signOut), done,
           asPublished(record),
           el('p', {}, named ? `${project.name} names you, so your part shows as confirmed on your profile and its page.`
             : `${project.name} doesn’t list you as a contributor, so your part shows under Other contributions on your profile.`),
           el('div', { className: 'actions' },
             link(profilePath(did), 'See it on your profile', { className: 'button secondary' }),
-            el('button', { type: 'button', className: 'text-button', onClick: () => showForm(part) }, 'Change your part')));
+            el('button', { type: 'button', className: 'text-button', onClick: () => showForm(part) }, 'Change your part'),
+            el('button', { type: 'button', className: 'text-button', onClick: () => showExisting(part, { asking: true }) }, 'Remove your part')));
         main.querySelector('h1').focus();
-        announce(done, notice('Published to your account.'));
+        announce(done, 'Published to your account.');
       } catch (error) {
         if (ownsRoute()) failed(status, error, 'Your part could not be published.');
       } finally {
@@ -244,6 +255,20 @@ export async function confirmPart(main, { api, signedIn, ownsRoute, loginAgain, 
   }
 
   const existing = parts.find(({ record }) => partProject(record) === project.uri);
+  // A page ItFtI doesn't show you on, or one that moved, takes no new part.
+  if (!existing && placement === 'hidden') {
+    main.replaceChildren(heading(title, signOut), notice(`ItFtI doesn’t show you on ${project.name}, so there’s nothing to confirm here.`));
+    return;
+  }
+  if (!existing && placement === 'moved') {
+    const next = recordRef(project.movedTo, PROJECT);
+    main.replaceChildren(heading(title, signOut), el('p', {}, `${project.name} moved to a new page. `,
+      next ? link(confirmPath(project.movedTo), 'Confirm your part on its new page') : null));
+    return;
+  }
   if (existing) showExisting(existing, { asking: removing });
-  else showForm();
+  else {
+    showForm();
+    if (removing) main.querySelector('.heading-row').after(notice(`You have no part published in ${project.name}.`));
+  }
 }

@@ -176,3 +176,47 @@ test('the preview for a project that doesn’t name you shows it as Other contri
   await expect(preview).toContainText(`Described by them. ${mapleDesk.project.name} doesn’t list them as a contributor.`);
   await expect(preview).not.toContainText('Confirmed');
 });
+
+test('changing a part keeps fields the form doesn’t show, and a stale removal link says so', async ({ page, mockAccount }) => {
+  const account = await named(page, mockAccount);
+  account.store(contributionCollection, '3mwcj3b6uak5f', {
+    $type: contributionCollection, project: { name: mapleDesk.project.name, uri: projectUri },
+    role: 'Ran the stall', kind: 'stewardship', status: 'paused', links: ['https://example.org/stall'], sharedWith: [owner],
+    createdAt: '2026-12-01T10:00:00Z',
+  }, reader);
+  await page.goto(confirmUrl);
+  await page.getByRole('button', { name: 'Change your part' }).click();
+  // Values written elsewhere stay selected.
+  await expect(page.getByLabel('Kind of work')).toHaveValue('stewardship');
+  await expect(page.getByLabel('Status')).toHaveValue('paused');
+  await page.getByLabel('More detail').fill('x'.repeat(501));
+  await page.getByLabel('I approve this for anyone to read.').check();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.locator('#summary-error')).toHaveText('Keep more detail to 500 characters.');
+  await page.getByLabel('More detail').fill('Every Saturday.');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Published to your account.')).toBeVisible();
+  expect(account.writes[0].body.record).toMatchObject({
+    role: 'Ran the stall', kind: 'stewardship', status: 'paused', summary: 'Every Saturday.',
+    links: ['https://example.org/stall'], sharedWith: [owner],
+  });
+  // The published view offers both steps.
+  await expect(page.getByRole('button', { name: 'Remove your part' })).toBeVisible();
+});
+
+test('a removal link for a part already removed says there is none', async ({ page, mockAccount }) => {
+  await named(page, mockAccount);
+  await page.goto(`${confirmUrl}&remove=1`);
+  await expect(page.getByText(`You have no part published in ${mapleDesk.project.name}.`)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Publish your part' })).toBeVisible();
+});
+
+test('a moved page sends you to its new page instead of taking a part', async ({ page, mockAccount }) => {
+  const account = await named(page, mockAccount);
+  const old = account.getRecord(projectCollection, projectKey);
+  account.store(projectCollection, projectKey, { ...old.value, contributors: [reader], movedTo: `at://${contributor}/${projectCollection}/3mwcj3b6uak5g` });
+  await page.goto(confirmUrl);
+  await expect(page.getByText(`${mapleDesk.project.name} moved to a new page.`)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Confirm your part on its new page' })).toHaveAttribute('href', `/contributions/new?project=${encodeURIComponent(`at://${contributor}/${projectCollection}/3mwcj3b6uak5g`)}`);
+  await expect(page.getByRole('button', { name: 'Publish your part' })).toHaveCount(0);
+});
