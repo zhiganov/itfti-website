@@ -111,6 +111,12 @@ function shell() {
         link('https://www.netlify.com/', 'This site is powered by Netlify')),
     ),
   );
+  // Say which page you're on: the link whose section holds this address.
+  const here = location.pathname;
+  for (const anchor of root.querySelectorAll('nav a[href^="/"]')) {
+    const path = anchor.getAttribute('href');
+    if (here === path || (path !== '/' && here.startsWith(`${path}/`))) anchor.setAttribute('aria-current', 'page');
+  }
   return currentMain;
 }
 
@@ -602,7 +608,7 @@ async function notificationsPage(main, version) {
   }
   const ownsRoute = () => version === routeVersion;
   await showNotifications(main, {
-    api, did: signedIn.sub, ownsRoute,
+    api, did: signedIn.sub, ownsRoute, focusVisible: lastInputWasKeyboard,
     signOut: async () => {
       try {
         await auth.signOut(signedIn);
@@ -618,7 +624,7 @@ async function notificationsPage(main, version) {
     onSeen: () => {
       const anchor = document.querySelector(`nav a[href="${NOTIFICATIONS_PATH}"]`);
       if (anchor) anchor.textContent = 'Notifications';
-      else document.querySelector(`nav a[href="${PROJECTS_PATH}"]`)?.after(link(NOTIFICATIONS_PATH, 'Notifications'));
+      else document.querySelector(`nav a[href="${PROJECTS_PATH}"]`)?.after(link(NOTIFICATIONS_PATH, 'Notifications', { 'aria-current': 'page' }));
     },
   });
 }

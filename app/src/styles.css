@@ -326,3 +326,5 @@ main > .record, .record-source > * { max-width: 850px; }
 .notification-list .button { margin-top: 12px; }
 .work-section > .hint + .notification-list { margin-top: 16px; }
 .notifications-note { margin-top: 32px; }
+/* The navigation marks the current page with a heavier rule, not a colour. */
+nav a[aria-current="page"] { text-decoration-thickness: 4px; }
