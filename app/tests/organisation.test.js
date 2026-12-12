@@ -19,7 +19,14 @@ test('the line gives legal name, type, place and founding year, leaving out what
     [`${did}/app.certified.location/3lloc`]: { $type: 'app.certified.location', name: 'Leeds' },
   };
   assert.deepEqual(await readOrganisation(api(records), did), ['Maple Desk CIC', 'social enterprise, nonprofit', 'Leeds', 'founded 2019']);
-  assert.deepEqual(await readOrganisation(api({ [key]: org({ organizationType: ['cooperative'] }) }), did), ['cooperative']);
+  // Without a legal name there is no line.
+  assert.equal(await readOrganisation(api({ [key]: org({ organizationType: ['cooperative'], foundedDate: '2019-01-01' }) }), did), null);
+  // Types keep their author's spelling unless they're the lexicon's own examples.
+  assert.deepEqual(await readOrganisation(api({ [key]: org({ legalName: 'Riverside Ltd', organizationType: ['non-profit', 'LLC', 'ngo', 'charity'] }) }), did),
+    ['Riverside Ltd', 'non-profit, LLC, NGO']);
+  // A very long legal name is cut at a word.
+  const [name] = await readOrganisation(api({ [key]: org({ legalName: `${'Community repair network '.repeat(10)}Ltd` }) }), did);
+  assert.ok(name.length <= 120 && name.endsWith('…'), name);
 });
 
 test('a country code location reads as the country name', async () => {

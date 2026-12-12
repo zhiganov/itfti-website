@@ -5,7 +5,8 @@ import { areaTags } from './area-view.js';
 import { accountName, handleOf } from './account-names.js';
 import { evidenceLink } from './evidence.js';
 
-export function identityView(did, identity, warning = '') {
+// extra goes in the name column, after the bio: an organisation line (#136).
+export function identityView(did, identity, warning = '', extra = null) {
   return el('section', { className: 'identity', 'aria-label': 'Bluesky identity' },
     identity?.avatar && el('img', {
       className: 'avatar', src: identity.avatar, alt: '', width: 88, height: 88,
@@ -16,6 +17,7 @@ export function identityView(did, identity, warning = '') {
       el('h2', { className: 'person-name' }, accountName(identity)),
       link(`https://bsky.app/profile/${encodeURIComponent(did)}`, handleOf(identity) || 'View on Bluesky'),
       identity?.description && el('p', { className: 'bio' }, linkedText(identity.description)),
+      extra,
       warning && el('p', { className: 'hint' }, warning),
     ),
   );

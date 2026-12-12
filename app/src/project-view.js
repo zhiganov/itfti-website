@@ -4,7 +4,7 @@ import { httpsUrl, profilePath, validDid } from './profile.js';
 import { linkedText, reportView } from './views.js';
 import { evidenceLink, previewRecords } from './evidence.js';
 import { showHypercerts } from './hypercerts.js';
-import { showOrganisation } from './organisation.js';
+import { organisationView, quickly, readOrganisation, showOrganisation } from './organisation.js';
 import { contributorHidden, suppressedDids } from './moderation.js';
 import {
   allowsTheoryView, funderHost, funderPath, fundingForProject, handoverAgrees, InvalidProjectRecord, parseProjectPath, PROJECT, THEORY, projectPageHolder,
@@ -588,6 +588,9 @@ export async function publicProject(main, api, path) {
     }
     const projectUri = `at://${did}/${PROJECT}/${key}`;
     document.title = `${project.name} · ItFtI`;
+    // The holder's organisation profile, only when the holder runs the project
+    // (#136). Started now so a quick answer is in the first paint.
+    const organisationRead = !project.unclaimed && !theoryKey ? readOrganisation(api, did).catch(() => null) : null;
     const [holder, publisher] = await Promise.all([
       project.unclaimed && projectPageHolder(api, did),
       !project.unclaimed && !theoryKey && accountLabel(api, did),
@@ -607,8 +610,9 @@ export async function publicProject(main, api, path) {
     const funding = el('div', {}, el('p', { className: 'hint' }, 'Reading funding…'));
     // What people using Hypercerts apps say about the page, after Funding (#140).
     const othersSay = el('div');
-    // The holder's organisation profile, only when the holder runs the project (#136).
-    const organisation = el('div');
+    const organisation = el('div', { className: 'organisation-slot' });
+    const organisationEarly = organisationRead && await quickly(organisationRead);
+    if (organisationEarly) organisation.replaceChildren(organisationView(organisationEarly, did));
     const theory = el('div', {}, notice('Reading the theory of change…'));
     const readings = el('div');
     const disclosure = holder && unclaimedNotice(project, holder, false);
@@ -647,7 +651,7 @@ export async function publicProject(main, api, path) {
       project.contributors?.length && showContributors(contributors, api, project, projectUri),
       fundingShown,
       showHypercerts(othersSay, api, projectUri),
-      !project.unclaimed && showOrganisation(organisation, api, did),
+      organisationRead && organisationEarly === undefined && showOrganisation(organisation, api, did, organisationRead),
       (project.movedFrom ? verifiedOrigin(api, project, projectUri) : Promise.resolve(null)).then(origin => {
         if (main.isConnected) showOrigin(main, origin);
         if (!project.unclaimed && project.readings?.length) {
