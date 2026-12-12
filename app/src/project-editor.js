@@ -683,6 +683,8 @@ export async function editProject(main, context, key) {
         await checkStillOffered();
         if (!ownsRoute()) return;
       }
+      // A waiting theory must still fit the page once these details are published.
+      checkTheoryForProject(stagedTheory, project);
       const writeProject = projectChanged(loaded?.record, project);
       if (!writeProject) throw new Error('Make a change before publishing.');
       const [contributors, holder] = await Promise.all([
@@ -1196,7 +1198,15 @@ export async function editProject(main, context, key) {
       el('h2', {}, 'Funding'),
       stagedFunding.length && !offered ? [
         el('h3', {}, `Waiting from your draft (${stagedFunding.length})`),
-        el('ul', { className: 'plain-links funding-list funding-drafts' }, stagedFunding.map((draft) => draftRow(draft))),
+        el('ul', { className: 'plain-links funding-list funding-drafts' }, stagedFunding.map((draft, index) => draftRow(draft,
+          el('div', { className: 'funding-entry-actions' }, el('button', { type: 'button', className: 'text-button', onClick: () => {
+            collect();
+            stagedFunding = stagedFunding.filter((_, i) => i !== index);
+            keepDraft();
+            setStatus('Draft entry discarded.');
+            draw();
+            main.querySelector('.project-editor-status .notice')?.focus();
+          } }, 'Discard', el('span', { className: 'sr-only' }, ` ${draft.funder?.name || 'funding entry'}`)))))),
         el('p', { className: 'hint' }, 'Publish the project details first. Your funding entries wait here until then.'),
       ] : el('p', {}, 'No funding published for this project yet.'));
   }

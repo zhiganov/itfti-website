@@ -417,6 +417,7 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
             editing?.draftIndex === index ? el('p', { className: 'hint' }, 'Reviewing below.') : el('div', { className: 'funding-entry-actions' },
               button('Review and publish', () => open({ draftIndex: index, values: fieldsFrom(draft) }), { text: true }),
               button('Discard', () => {
+                keepTyped();
                 // Keep an open review pointing at the same draft.
                 if (editing?.draftIndex > index) editing.draftIndex -= 1;
                 setStaged(staged.filter((_, i) => i !== index));
@@ -443,7 +444,18 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
     }
   }
 
+  // draw() rebuilds an open form from editing.values, so take in what was
+  // typed first when something else changes the section. Read the controls
+  // themselves: FormData skips them while the page has them disabled.
+  function keepTyped() {
+    const open = editing && element.querySelector('form.funding-form');
+    if (!open) return;
+    editing.values = Object.fromEntries(Object.keys(fieldsFrom()).map((name) =>
+      [name, String(open.elements.namedItem(name)?.value ?? editing.values[name] ?? '')]));
+  }
+
   function stage(drafts) {
+    keepTyped();
     // Importing the same draft twice doesn't double its entries.
     const seen = new Set(staged.map((entry) => JSON.stringify(entry)));
     setStaged([...staged, ...drafts.filter((entry) => !seen.has(JSON.stringify(entry)))]);
