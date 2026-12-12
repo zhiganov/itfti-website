@@ -3,6 +3,7 @@ import { linkSegments } from './linkify.js';
 import { httpsUrl, provenanceLabel, stateLabel, flaggedState } from './profile.js';
 import { areaTags } from './area-view.js';
 import { accountName, handleOf } from './account-names.js';
+import { evidenceLink } from './evidence.js';
 
 export function identityView(did, identity, warning = '') {
   return el('section', { className: 'identity', 'aria-label': 'Bluesky identity' },
@@ -58,7 +59,7 @@ export function reportView(report) {
   return el('li', { className: flagged ? `report-flagged report-${report.state}` : undefined },
     flagged && el('p', { className: 'report-flag' }, report.state === 'withdrawn' ? 'Withdrawn' : 'Corrected'),
     flagged && status,
-    link(httpsUrl(report.url), report.title || report.id, { className: 'report-title' }),
+    evidenceLink(report.url, report.title || report.id, { className: 'report-title' }),
     el('p', { className: 'report-context' },
       `${provenanceLabel(report.provenance)} · ${stateLabel(report.state)} · revision ${report.revision}`,
     ),

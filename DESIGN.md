@@ -283,9 +283,19 @@ A Funding section with up to two h3 sub-heads: Awarded, then Other applications.
 - The funder name in bold. An awarded entry links to the funder page (`/funder/<host>`); other outcomes link to the funder's website, because a funder page lists awarded entries only.
 - A hint-size details line, each part after a middle dot: programme · year · kind · amount. Amounts are whole currency units.
 - An entry not awarded says its outcome in words on its own hint line: Waiting for a decision, Not funded or Withdrawn.
-- An Evidence link on its own line. A screen-reader-only span adds the entry's name, such as "for Riverside Trust, 2025".
+- An Evidence link on its own line. A screen-reader-only span adds the entry's name, such as "for Riverside Trust, 2025". A cited record is described under it (see Cited records).
 
 On a claimed page a hint under the heading says "Stated by the project." Outcome is grouping and words, never colour or a badge (The Line Form Rule).
+
+#### Cited records
+Funding evidence and report links can cite a public ATProto record (#130). The link keeps its own text ("Evidence", the report title) and its own style. Once the page has loaded, the record is described under it:
+- **One hint-size line, weight 400**, on its own line: "Bluesky post by @handle", "Pull request on Tangled by @handle: [title]", "Post on [publication]: [title]" or "Event: [name]". Then " · " and the date, as in Record dates, kept on one line. An event adds " · [place, or Online]". A no-break space goes before each dot, so a line never starts with one.
+- **A Bluesky post's first line** follows as a quotation (`q`): the 2px ink rule on its left, 14px in, hint size, cut at a word boundary. Nothing else frames it.
+- **The account** is its @handle, then its display name, then "Unnamed account". A DID is never shown in its place.
+- **A record that can't be read** keeps its link and says on the same hint line: "This record couldn't be loaded. It may have been deleted."
+- The line says what the record is, never what it proves.
+
+In the funding editor, the evidence field takes a web link, a Bluesky post or Smoke Signal event link, or an at:// address. Its hint says so in one sentence. When the field is left it is checked, and the same line, or "We couldn't find that record. Check the link and try again.", shows under it. The editor's preview leaves out a link the check refused.
 
 #### Unclaimed attribution
 On an unclaimed page the funding hint is replaced by a full sentence at body size: "[Holder] says [project] received or applied for this funding. [Project] hasn't confirmed it. Each entry links to its evidence." Provenance is said in full, never shortened into a hint. Only entries with an evidence link show. The editor's preview uses the same sentence.

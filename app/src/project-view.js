@@ -2,6 +2,7 @@ import { el, link, notice } from './dom.js';
 import { CONTACT_EMAIL, CONTACT_MAIL } from './config.js';
 import { httpsUrl, profilePath, validDid } from './profile.js';
 import { linkedText, reportView } from './views.js';
+import { evidenceLink, previewRecords } from './evidence.js';
 import { contributorHidden, suppressedDids } from './moderation.js';
 import {
   allowsTheoryView, funderHost, funderPath, fundingForProject, handoverAgrees, InvalidProjectRecord, parseProjectPath, PROJECT, THEORY, projectPageHolder,
@@ -160,7 +161,7 @@ export function fundingItem({ record }) {
   return el('li', {}, el('strong', {}, funder),
     details.length > 0 && el('span', { className: 'hint' }, ` · ${details.join(' · ')}`),
     record.outcome !== 'awarded' && el('p', { className: 'hint' }, outcomeLabels[record.outcome] || record.outcome),
-    record.evidence && el('p', {}, link(record.evidence, ['Evidence', el('span', { className: 'sr-only' }, ` for ${fundingLabel(record)}`)])));
+    record.evidence && el('p', {}, evidenceLink(record.evidence, ['Evidence', el('span', { className: 'sr-only' }, ` for ${fundingLabel(record)}`)])));
 }
 
 // Said in full on unclaimed pages, and in the editor's preview of them.
@@ -646,6 +647,8 @@ export async function publicProject(main, api, path) {
         }
       }),
     ]);
+    // Say what each cited record is, once the sections that cite them are in.
+    if (main.isConnected) await previewRecords(main, api);
   } catch (error) {
     if (main.isConnected) main.replaceChildren(el('h1', {}, error instanceof InvalidProjectRecord
       ? "This project record can't be shown" : 'The project could not be loaded'));
