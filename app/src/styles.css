@@ -410,3 +410,11 @@ nav a[aria-current="page"] { text-decoration-thickness: 4px; }
 .project-page .organisation-slot:not(:empty) { margin-bottom: 24px; }
 .identity .organisation { margin-top: 8px; }
 .organisation time { white-space: nowrap; }
+
+/* The organisation section in Edit your profile (#136): set apart from the
+   profile's own review by the 4px rule; its preview in the dashed rule. */
+.organisation-editor { margin-top: 44px; padding-top: 24px; border-top: 4px solid var(--ink); }
+.organisation-preview-label { margin: 20px 0 8px; font-size: 1rem; }
+.organisation-preview { padding: 12px 16px; border: 2px dashed var(--ink); margin-bottom: 16px; }
+.organisation-approval { margin-bottom: 20px; }
+.organisation-remove-start { margin-top: 16px; }

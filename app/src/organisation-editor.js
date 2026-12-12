@@ -1,6 +1,7 @@
 import { el, field, notice } from './dom.js';
+import { NO_HANDLE } from './account-names.js';
 import { newProjectKey } from './api.js';
-import { ORGANIZATION, TYPE_WORDS } from './organisation.js';
+import { ORGANIZATION, TYPE_WORDS, organisationView } from './organisation.js';
 import { graphemes } from './profile.js';
 
 // The account's organisation profile in the profile editor (#136). It writes
@@ -41,6 +42,12 @@ export function countryOf(location) {
   return typeof value === 'string' && /^[A-Za-z]{2}$/.test(value.trim()) ? value.trim().toUpperCase() : '';
 }
 
+// The select's own labels; the public line keeps TYPE_WORDS' lowercase.
+const TYPE_LABELS = { nonprofit: 'Nonprofit', ngo: 'NGO', government: 'Government', 'social-enterprise': 'Social enterprise', cooperative: 'Cooperative' };
+// A stored type that is one of the known ones, in any case, as its key.
+const knownType = (value) => Object.keys(TYPE_LABELS).find((key) => key === String(value).trim().toLowerCase()) || value;
+const DRAFT_KEY = 'itfti.organisationDraft';
+
 export class OrganisationFieldError extends Error {
   constructor(field, message) {
     super(message);
@@ -52,7 +59,7 @@ export class OrganisationFieldError extends Error {
 export function organisationFields(record, country = '') {
   const year = /^\d{4}/.exec(typeof record?.foundedDate === 'string' ? record.foundedDate : '')?.[0] || '';
   const types = Array.isArray(record?.organizationType) ? record.organizationType : [];
-  return { legalName: typeof record?.legalName === 'string' ? record.legalName : '', type: typeof types[0] === 'string' ? types[0] : '', founded: year, country };
+  return { legalName: typeof record?.legalName === 'string' ? record.legalName : '', type: typeof types[0] === 'string' ? knownType(types[0]) : '', founded: year, country };
 }
 
 // The organisation record to save: the four fields from the form, every other
@@ -62,7 +69,9 @@ export function makeOrganisationRecord(values, previous, { location, now = new D
   if (!legalName) throw new OrganisationFieldError('legalName', 'Give the legal name to save an organisation profile.');
   if (graphemes(legalName) > 256) throw new OrganisationFieldError('legalName', 'Keep the legal name to 256 characters.');
   const founded = values.founded.trim();
+  const thisYear = new Date(now).getUTCFullYear();
   if (founded && !/^\d{4}$/.test(founded)) throw new OrganisationFieldError('founded', 'Give the year with four digits, such as 2019.');
+  if (founded && (Number(founded) < 1000 || Number(founded) > thisYear)) throw new OrganisationFieldError('founded', `Give a year between 1000 and ${thisYear}.`);
   const record = { ...previous, $type: ORGANIZATION, legalName, createdAt: previous?.createdAt || now };
   const rest = (Array.isArray(previous?.organizationType) ? previous.organizationType : []).slice(1);
   const types = [values.type, ...rest].filter((type) => typeof type === 'string' && type.trim()).slice(0, 10);
@@ -86,12 +95,25 @@ export function createOrganisationEditor({ api, signedIn, identity, loginAgain }
   const element = el('section', { className: 'editor-section organisation-editor', id: 'organisation', tabindex: '-1' });
   let state = null; // { org, profile, country }
   let values = null;
+  let approved = false;
   let status = '';
   let statusError = false;
   let fieldError = null;
   let needsApproval = false;
   let working = false;
   let loadFailed = false;
+  let removing = false;
+  let focusAfterDraw = '';
+
+  // Values typed before signing in again come back once (#136).
+  function restoreDraft() {
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
+      sessionStorage.removeItem(DRAFT_KEY);
+      if (draft?.did === did && draft.values && typeof draft.values.legalName === 'string') return draft.values;
+    } catch { /* No draft on this device. */ }
+    return null;
+  }
 
   async function load() {
     loadFailed = false;
@@ -102,26 +124,56 @@ export function createOrganisationEditor({ api, signedIn, identity, loginAgain }
       const ref = /^at:\/\/([^/]+)\/([^/]+)\/([^/]+)$/.exec(org?.record?.location?.uri || '');
       const location = ref && ref[2] === LOCATION ? await api.readRecordAt(ref[1], ref[2], ref[3]).catch(() => null) : null;
       state = { org, profile, country: countryOf(location?.record) };
-      values = organisationFields(org?.record, state.country);
+      const draft = restoreDraft();
+      values = draft || organisationFields(org?.record, state.country);
+      if (draft) focusAfterDraw = '#organisation';
     } catch {
       loadFailed = true;
     }
     draw();
   }
 
+  const formValues = (form) => {
+    const data = new FormData(form);
+    return { legalName: String(data.get('legalName') ?? ''), type: String(data.get('type') ?? ''), founded: String(data.get('founded') ?? ''), country: String(data.get('country') ?? '') };
+  };
+
+  function signInAgain() {
+    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ did, values })); } catch { /* The values are lost; the records aren't. */ }
+    if (loginAgain() === false) {
+      try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* Nothing kept. */ }
+    }
+  }
+
+  function fail(error) {
+    needsApproval = error.code === 'CertifiedPermissionRequired';
+    fieldError = error instanceof OrganisationFieldError ? { field: error.field, message: error.message } : null;
+    // A field's error shows once, under the field.
+    status = fieldError ? '' : (error.message || 'The organisation profile could not be saved.');
+    statusError = !fieldError;
+    focusAfterDraw = fieldError ? `#organisation-${fieldError.field}` : '.organisation-status .notice';
+  }
+
   async function save(event) {
     event.preventDefault();
     if (working) return;
-    const form = new FormData(event.target);
-    values = { legalName: String(form.get('legalName') ?? ''), type: String(form.get('type') ?? ''), founded: String(form.get('founded') ?? ''), country: String(form.get('country') ?? '') };
-    working = true;
+    values = formValues(event.target);
+    approved = event.target.querySelector('[name="approve"]').checked;
     fieldError = null;
-    status = 'Saving your organisation profile…';
+    try {
+      makeOrganisationRecord(values, state.org?.record); // Checks the form before anything is written.
+      if (!approved) throw new OrganisationFieldError('approve', 'Tick the box to approve this organisation profile before publishing.');
+    } catch (error) {
+      fail(error);
+      draw();
+      return;
+    }
+    working = true;
+    status = 'Publishing your organisation profile…';
     statusError = false;
     draw();
     try {
       const now = new Date().toISOString();
-      makeOrganisationRecord(values, state.org?.record, { now }); // Checks the form before anything is written.
       let location;
       if (!values.country) location = null;
       else if (values.country !== state.country) {
@@ -133,19 +185,17 @@ export function createOrganisationEditor({ api, signedIn, identity, loginAgain }
       state.org = { record, cid: saved.cid };
       state.country = values.country;
       // Certified keeps the public name in a separate record; make one only if
-      // the account has none, and never change one made elsewhere.
+      // the account has none (the preview said so), never change one made elsewhere.
       if (!state.profile) {
-        const displayName = [...(identity?.displayName?.trim() || record.legalName)].slice(0, 64).join('');
-        const profile = { $type: PROFILE, displayName, createdAt: now };
+        const profile = { $type: PROFILE, displayName: publicName(record.legalName), createdAt: now };
         const made = await api.putCertified(signedIn, PROFILE, profile, null);
         state.profile = { record: profile, cid: made.cid };
       }
+      approved = false;
       status = 'Organisation profile saved.';
+      focusAfterDraw = '.organisation-status .notice';
     } catch (error) {
-      needsApproval = error.code === 'CertifiedPermissionRequired';
-      fieldError = error instanceof OrganisationFieldError ? { field: error.field, message: error.message } : null;
-      status = error.message || 'The organisation profile could not be saved.';
-      statusError = true;
+      fail(error);
       if (error.mustReload) {
         working = false;
         await load();
@@ -155,9 +205,36 @@ export function createOrganisationEditor({ api, signedIn, identity, loginAgain }
       working = false;
     }
     draw();
-    const target = fieldError ? element.querySelector(`#organisation-${fieldError.field}`) : element.querySelector('.organisation-status .notice');
-    target?.focus();
   }
+
+  async function remove() {
+    working = true;
+    status = 'Removing your organisation profile…';
+    statusError = false;
+    draw();
+    try {
+      await api.deleteCertified(signedIn, ORGANIZATION, state.org.cid);
+      state.org = null;
+      values = organisationFields(null, '');
+      state.country = '';
+      removing = false;
+      status = 'Organisation profile removed.';
+      focusAfterDraw = '.organisation-status .notice';
+    } catch (error) {
+      fail(error);
+      if (error.mustReload) {
+        working = false;
+        removing = false;
+        await load();
+        return;
+      }
+    } finally {
+      working = false;
+    }
+    draw();
+  }
+
+  const publicName = (legalName) => [...(identity?.displayName?.trim() || legalName)].slice(0, 64).join('');
 
   function control(label, name, props = {}) {
     const wrapper = field(label, `organisation-${name}`, values[name], props);
@@ -172,31 +249,75 @@ export function createOrganisationEditor({ api, signedIn, identity, loginAgain }
     return wrapper;
   }
 
+  // The line as it will read on this account's pages, and what else saving does.
+  function preview(current) {
+    const legalName = current.legalName.trim();
+    if (!legalName) return el('p', { className: 'hint' }, 'Give the legal name to see the line.');
+    const country = countries().find((entry) => entry.code === current.country)?.name || '';
+    const types = current.type ? [TYPE_WORDS[current.type] || current.type] : [];
+    const parts = [legalName, types.join(', '), country, /^\d{4}$/.test(current.founded.trim()) && { founded: current.founded.trim() }].filter(Boolean);
+    return el('div', {}, organisationView(parts, did),
+      !state.profile && el('p', { className: 'hint' }, `Also creates your public name on Certified: ${publicName(legalName) || NO_HANDLE}.`));
+  }
+
   function draw() {
-    const heading = [el('h2', {}, 'Organisation'), el('p', { className: 'hint' }, 'Optional. Funders use these to check eligibility.')];
+    const heading = [el('h2', {}, 'Organisation'),
+      el('p', { className: 'hint' }, 'Optional. Funders use these to check eligibility.'),
+      el('p', { className: 'hint' }, 'Published on its own, not with your impact profile.')];
     if (loadFailed) {
-      element.replaceChildren(...heading, el('p', { className: 'hint', role: 'status' }, 'Your organisation profile could not be loaded.'),
-        el('button', { type: 'button', className: 'button secondary small', onClick: () => { void load(); } }, 'Try again'));
+      element.replaceChildren(...heading, el('p', { className: 'hint', role: 'status' }, 'Your organisation profile could not be loaded. ',
+        el('button', { type: 'button', className: 'text-button', onClick: () => { void load(); } }, 'Try again')));
       return;
     }
     if (!state) {
       element.replaceChildren(...heading, el('p', { className: 'hint' }, 'Loading your organisation profile…'));
       return;
     }
-    const known = Object.keys(TYPE_WORDS);
+    const known = Object.keys(TYPE_LABELS);
     const types = ['', ...known, ...(values.type && !known.includes(values.type) ? [values.type] : [])];
-    const statusSlot = el('div', { className: 'organisation-status', 'aria-live': 'polite' }, status && notice(status, statusError));
-    element.replaceChildren(...heading, statusSlot,
-      needsApproval && el('div', { className: 'actions' }, el('button', { type: 'button', className: 'button', onClick: loginAgain }, 'Sign in again')),
-      el('form', { onSubmit: save },
-        el('fieldset', { disabled: working },
-          el('legend', { className: 'sr-only' }, 'Organisation profile'),
-          control('Legal name', 'legalName', { maxlength: '2560' }),
-          control('Type of organisation', 'type', { options: types, optionLabel: (value) => (value ? TYPE_WORDS[value] || value : 'Not given') }),
-          control('Founded', 'founded', { inputmode: 'numeric', maxlength: '4', placeholder: '2019' }),
-          control('Where it’s based', 'country', { options: ['', ...countries().map(({ code }) => code)],
-            optionLabel: (code) => (code ? countries().find((entry) => entry.code === code)?.name || code : 'Not given') }),
-          el('button', { type: 'submit', className: 'button secondary' }, 'Save organisation profile'))));
+    const statusSlot = el('div', { className: 'organisation-status', 'aria-live': 'polite' }, status ? notice(status, statusError) : '');
+    const previewSlot = el('div', { className: 'organisation-preview' }, preview(values));
+    const approve = el('input', { type: 'checkbox', name: 'approve', id: 'organisation-approve', checked: approved });
+    if (fieldError?.field === 'approve') {
+      approve.setAttribute('aria-invalid', 'true');
+      approve.setAttribute('aria-describedby', 'organisation-approve-error');
+    }
+    const form = el('form', { onSubmit: save, onInput: () => {
+      values = formValues(form);
+      previewSlot.replaceChildren(preview(values));
+    } },
+    // Without the approval nothing can be saved, so only Sign in again is live.
+    el('fieldset', { disabled: working || needsApproval },
+      el('legend', { className: 'sr-only' }, 'Organisation profile'),
+      control('Legal name', 'legalName', { maxlength: '256', help: 'Needed to save the others.' }),
+      control('Type of organisation', 'type', { options: types, optionLabel: (value) => (value ? TYPE_LABELS[value] || value : 'Not given') }),
+      control('Founded', 'founded', { inputmode: 'numeric', maxlength: '4' }),
+      control('Where it’s based', 'country', { options: ['', ...countries().map(({ code }) => code)],
+        optionLabel: (code) => (code ? countries().find((entry) => entry.code === code)?.name || code : 'Not given') }),
+      el('h3', { className: 'organisation-preview-label' }, 'This is how it will read on your pages'),
+      previewSlot,
+      el('label', { className: 'checkbox-label' }, approve, 'I approve this organisation profile for anyone to read.'),
+      fieldError?.field === 'approve' && el('p', { className: 'field-error', id: 'organisation-approve-error' }, fieldError.message),
+      el('div', { className: 'actions' }, el('button', { type: 'submit', className: 'button secondary' }, 'Save organisation profile'))));
+    const removal = state.org && !needsApproval && (removing
+      ? el('div', { className: 'organisation-remove' },
+        el('p', {}, 'Remove your organisation profile from your account? It stops showing on ItFtI and on Certified.'),
+        el('div', { className: 'actions' },
+          el('button', { type: 'button', className: 'button', disabled: working, onClick: () => { void remove(); } }, 'Remove organisation profile'),
+          el('button', { type: 'button', className: 'button secondary', disabled: working, onClick: () => {
+            removing = false; focusAfterDraw = '.organisation-remove-start'; draw();
+          } }, 'Keep it')))
+      : el('button', { type: 'button', className: 'text-button organisation-remove-start', disabled: working, onClick: () => {
+        removing = true; focusAfterDraw = '.organisation-remove .button'; draw();
+      } }, 'Remove organisation profile'));
+    element.replaceChildren(...[...heading, statusSlot,
+      needsApproval && el('div', { className: 'actions organisation-approval' }, el('button', { type: 'button', className: 'button', onClick: signInAgain }, 'Sign in again')),
+      form, removal].filter(Boolean));
+    if (focusAfterDraw) {
+      const target = focusAfterDraw === '#organisation' ? element : element.querySelector(focusAfterDraw);
+      focusAfterDraw = '';
+      target?.focus();
+    }
   }
 
   draw();

@@ -361,8 +361,11 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
     if (collection === 'app.certified.location' ? !(creating && isValidTid(rkey)) : rkey !== 'self') {
       throw new InvalidProjectRecord('This record key is invalid.');
     }
+    const deleting = action === 'deleteRecord';
     const record = fields.record;
-    if (!record || record.$type !== collection || typeof record.createdAt !== 'string') throw new InvalidProjectRecord('This record is incomplete.');
+    if (deleting ? !validCid(fields.swapRecord) : (!record || record.$type !== collection || typeof record.createdAt !== 'string')) {
+      throw new InvalidProjectRecord('This record is incomplete.');
+    }
     if (!await hasCertifiedScope(session)) throw new CertifiedPermissionError();
     const uncertain = () => new ProjectWriteError('The account server did not confirm the change. Reload the record before trying again.',
       { code: 'WriteUncertain', mustReload: true, uncertain: true });
@@ -373,6 +376,7 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
       throw uncertain();
     }
     if (!response.ok && (response.status < 400 || response.status >= 500 || response.status === 408)) throw uncertain();
+    if (deleting && response.status === 204) return {};
     const data = await response.json().catch(() => null);
     if (!response.ok) {
       if (data?.error === 'InvalidSwap') {
@@ -381,6 +385,7 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
       if (response.status === 403 && /\berror="insufficient_scope"/.test(response.headers.get('www-authenticate') || '')) throw new CertifiedPermissionError();
       throw new ProjectWriteError('The account server refused the change.');
     }
+    if (deleting) return data && typeof data === 'object' ? data : {};
     if (data?.uri !== `at://${repo}/${collection}/${rkey}` || !validCid(data.cid)) throw uncertain();
     return { uri: data.uri, cid: data.cid };
   }
@@ -485,5 +490,6 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
     deleteContribution: (session, key, cid) => writeProject(session, 'deleteRecord', CONTRIBUTION, key, { swapRecord: cid }),
     putCertified: (session, collection, record, cid) => writeCertified(session, 'putRecord', collection, 'self', { record, swapRecord: cid ?? null }),
     createLocation: (session, record, key) => writeCertified(session, 'createRecord', 'app.certified.location', key, { record }),
+    deleteCertified: (session, collection, cid) => writeCertified(session, 'deleteRecord', collection, 'self', { swapRecord: cid }),
   };
 }

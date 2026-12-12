@@ -251,6 +251,18 @@ The founding year is a `time` element, kept on one line with "founded".
 
 The group has no gap to the byline, and the usual 24px before the summary. The page waits up to about a second for it, so it's usually in the first paint; a slower answer fills in later. With no profile, no legal name, or an unlisted profile, there is no line. Unclaimed pages and funder pages never show one.
 
+#### Organisation section in the profile editor
+"Organisation", the last section of Edit your profile (#136). It's once per account, because an organisation profile belongs to the account. It sits after a 4px rule, apart from the profile's own review, and is published on its own:
+- **Two hints under the heading:** "Optional. Funders use these to check eligibility." and "Published on its own, not with your impact profile."
+- **Fields:** "Legal name" (help: "Needed to save the others."), "Type of organisation" (a select with sentence-case labels; "Not given" when empty), "Founded" (a year, 1000 to this year, no placeholder), and "Where it's based" (a country select).
+- **Preview and approval,** as in Per-record publishing:
+  - an h3 "This is how it will read on your pages", then the Organisation line in a dashed rule
+  - when the account has no Certified public profile: "Also creates your public name on Certified: [name]."
+  - "I approve this organisation profile for anyone to read." before "Save organisation profile"
+- **Errors show once, under their field.** The status notice carries only saves and failures.
+- **Without the permission,** the notice asks to sign in again. "Sign in again" is the only live control. The values typed come back on return, with focus on the section. Unsaved profile edits are confirmed before leaving.
+- **When a profile exists,** a "Remove organisation profile" text button asks in place, with a filled "Remove organisation profile" button and a ghost "Keep it".
+
 #### About this record
 The colophon closes every project page, after the same 4px rule as the other sections; its text keeps an 850px measure. It names who published the record ("Published by @handle, the account that runs this project.", or "…, the account that made this page, not by the project.") and says ItFtI does not certify its claims. A claimed page gives the update date once, in its byline; an unclaimed page has no byline, so the colophon gives it. Then a link to the source record, the record URI at 0.8125rem, and a "Refresh from source" text button. On profile pages the project list is placed before it, so provenance still closes the page.
 

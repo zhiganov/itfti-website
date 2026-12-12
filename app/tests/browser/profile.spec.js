@@ -790,17 +790,27 @@ test('a stale account lookup cannot replace a newer page', async ({ page }) => {
   await expect(page).toHaveURL(/\/privacy$/);
 });
 
-test('an organisation profile saves to Certified’s records, with its country and a public name', async ({ page }) => {
+test('an organisation profile saves to Certified’s records after its preview and approval', async ({ page }) => {
   const state = await fixture(page);
   await page.goto('/edit');
   const section = page.locator('#organisation');
   await expect(section.getByText('Optional. Funders use these to check eligibility.', { exact: true })).toBeVisible();
+  await expect(section.getByText('Published on its own, not with your impact profile.', { exact: true })).toBeVisible();
+  expect(await section.innerText()).not.toMatch(/\bfalse\b/);
   await section.getByLabel('Legal name', { exact: true }).fill('Alex Example Repairs CIC');
-  await section.getByLabel('Type of organisation', { exact: true }).selectOption({ label: 'social enterprise' });
+  await section.getByLabel('Type of organisation', { exact: true }).selectOption({ label: 'Social enterprise' });
   await section.getByLabel('Founded', { exact: true }).fill('2019');
   await section.getByLabel('Where it’s based', { exact: true }).selectOption({ label: 'United Kingdom' });
+  const preview = section.locator('.organisation-preview');
+  await expect(preview.locator('.organisation-line')).toHaveText('Organisation: Alex Example Repairs CIC · social enterprise · United Kingdom · founded 2019');
+  await expect(preview).toContainText('Also creates your public name on Certified: Alex Example.');
   await section.getByRole('button', { name: 'Save organisation profile', exact: true }).click();
-  await expect(section.getByText('Organisation profile saved.', { exact: true })).toBeVisible();
+  await expect(section.locator('#organisation-approve-error')).toHaveText('Tick the box to approve this organisation profile before publishing.');
+  await expect(section.locator('.organisation-status')).toHaveText('');
+  expect(state.certifiedWrites).toEqual([]);
+  await section.getByRole('checkbox', { name: 'I approve this organisation profile for anyone to read.', exact: true }).check();
+  await section.getByRole('button', { name: 'Save organisation profile', exact: true }).click();
+  await expect(section.getByText('Organisation profile saved.', { exact: true })).toBeFocused();
   const [location, organisation, profile] = state.certifiedWrites;
   expect(location).toMatchObject({ method: 'createRecord', collection: 'app.certified.location',
     record: { locationType: 'country-code', location: { string: 'GB' }, name: 'United Kingdom' } });
@@ -809,40 +819,67 @@ test('an organisation profile saves to Certified’s records, with its country a
       location: { uri: `at://${DID}/app.certified.location/${location.rkey}` } } });
   expect(profile).toMatchObject({ method: 'putRecord', collection: 'app.certified.actor.profile', rkey: 'self', swapRecord: null,
     record: { displayName: 'Alex Example' } });
+  // Saved once, the public name exists, so the preview no longer says it creates one.
+  await expect(preview).not.toContainText('Also creates');
   expect(state.writes()).toBe(0);
   expect(state.errors).toEqual([]);
 });
 
-test('saving keeps the organisation fields the form doesn’t show, and never rewrites an existing public profile', async ({ page }) => {
+test('saving keeps the organisation fields the form doesn’t show, never rewrites an existing public profile, and can remove the profile', async ({ page }) => {
   const state = await fixture(page, { certified: {
-    'app.certified.actor.organization/self': { $type: 'app.certified.actor.organization', legalName: 'Old Name Ltd', organizationType: ['charity', 'trust'],
+    'app.certified.actor.organization/self': { $type: 'app.certified.actor.organization', legalName: 'Old Name Ltd', organizationType: ['NGO', 'trust'],
       logo: { $type: 'org.hypercerts.defs#uri', uri: 'https://example.org/logo.png' }, foundedDate: '2015-06-01T00:00:00.000Z', createdAt: '2026-01-01T00:00:00.000Z' },
     'app.certified.actor.profile/self': { $type: 'app.certified.actor.profile', displayName: 'Made elsewhere', createdAt: '2026-01-01T00:00:00.000Z' },
   } });
   await page.goto('/edit');
   const section = page.locator('#organisation');
   await expect(section.getByLabel('Legal name', { exact: true })).toHaveValue('Old Name Ltd');
-  await expect(section.getByLabel('Type of organisation', { exact: true })).toHaveValue('charity');
+  // A stored "NGO" is the known type, listed once.
+  await expect(section.getByLabel('Type of organisation', { exact: true })).toHaveValue('ngo');
+  await expect(section.getByLabel('Type of organisation', { exact: true }).locator('option', { hasText: 'NGO' })).toHaveCount(1);
   await expect(section.getByLabel('Founded', { exact: true })).toHaveValue('2015');
+  await expect(section.locator('.organisation-preview')).not.toContainText('Also creates');
   await section.getByLabel('Legal name', { exact: true }).fill('New Name Ltd');
+  await section.getByRole('checkbox', { name: 'I approve this organisation profile for anyone to read.', exact: true }).check();
   await section.getByRole('button', { name: 'Save organisation profile', exact: true }).click();
   await expect(section.getByText('Organisation profile saved.', { exact: true })).toBeVisible();
   expect(state.certifiedWrites).toHaveLength(1);
   expect(state.certifiedWrites[0].swapRecord).toBe(CERTIFIED_CID);
-  expect(state.certifiedWrites[0].record).toEqual({ $type: 'app.certified.actor.organization', legalName: 'New Name Ltd', organizationType: ['charity', 'trust'],
+  expect(state.certifiedWrites[0].record).toEqual({ $type: 'app.certified.actor.organization', legalName: 'New Name Ltd', organizationType: ['ngo', 'trust'],
     logo: { $type: 'org.hypercerts.defs#uri', uri: 'https://example.org/logo.png' }, foundedDate: '2015-06-01T00:00:00.000Z', createdAt: '2026-01-01T00:00:00.000Z' });
+  await section.getByRole('button', { name: 'Remove organisation profile', exact: true }).click();
+  await expect(section.getByText('Remove your organisation profile from your account? It stops showing on ItFtI and on Certified.', { exact: true })).toBeVisible();
+  await section.locator('.organisation-remove').getByRole('button', { name: 'Remove organisation profile', exact: true }).click();
+  await expect(section.getByText('Organisation profile removed.', { exact: true })).toBeFocused();
+  expect(state.certifiedWrites[1]).toMatchObject({ method: 'deleteRecord', collection: 'app.certified.actor.organization', rkey: 'self', swapRecord: CERTIFIED_CID });
+  await expect(section.getByLabel('Legal name', { exact: true })).toHaveValue('');
 });
 
-test('an organisation profile needs a legal name, and asks to sign in again without the approval', async ({ page }) => {
+test('an organisation profile needs a legal name and a real year, and without the approval only Sign in again is live, keeping what was typed', async ({ page }) => {
   const state = await fixture(page, { certifiedScope: false });
   await page.goto('/edit');
   const section = page.locator('#organisation');
+  await section.getByRole('checkbox', { name: 'I approve this organisation profile for anyone to read.', exact: true }).check();
   await section.getByRole('button', { name: 'Save organisation profile', exact: true }).click();
   await expect(section.locator('#organisation-legalName')).toBeFocused();
   await expect(section.locator('#organisation-legalName-error')).toHaveText('Give the legal name to save an organisation profile.');
+  await expect(section.locator('.organisation-status')).toHaveText('');
   await section.getByLabel('Legal name', { exact: true }).fill('Alex Example Repairs CIC');
+  await section.getByLabel('Founded', { exact: true }).fill('2999');
+  await section.getByRole('button', { name: 'Save organisation profile', exact: true }).click();
+  await expect(section.locator('#organisation-founded-error')).toContainText('Give a year between 1000 and');
+  await section.getByLabel('Founded', { exact: true }).fill('2019');
+  await section.getByRole('checkbox', { name: 'I approve this organisation profile for anyone to read.', exact: true }).check();
   await section.getByRole('button', { name: 'Save organisation profile', exact: true }).click();
   await expect(section.getByText('Your organisation profile needs a new approval. Sign in again to save it.', { exact: true })).toBeVisible();
-  await expect(section.getByRole('button', { name: 'Sign in again', exact: true })).toBeVisible();
+  await expect(section.getByRole('button', { name: 'Save organisation profile', exact: true })).toBeDisabled();
   expect(state.certifiedWrites).toEqual([]);
+  await section.getByRole('button', { name: 'Sign in again', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Your impact profile', exact: true })).toBeVisible();
+  await expect(page.getByText('save an organisation profile', { exact: false })).toBeVisible();
+  // Coming back to the editor, the typed values return and the section has focus.
+  await page.goto('/edit');
+  await expect(page.locator('#organisation')).toBeFocused();
+  await expect(page.locator('#organisation').getByLabel('Legal name', { exact: true })).toHaveValue('Alex Example Repairs CIC');
+  await expect(page.locator('#organisation').getByLabel('Founded', { exact: true })).toHaveValue('2019');
 });
