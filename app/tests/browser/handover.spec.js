@@ -409,4 +409,5 @@ test('Notifications says when nothing needs you', async ({ page, mockAccount }) 
   await mockAccount({ existing: true });
   await page.goto('/notifications');
   await expect(page.getByText('Nothing needs you right now.')).toBeVisible();
+  await expect(page.locator('main')).not.toContainText('false');
 });

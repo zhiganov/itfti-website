@@ -116,11 +116,12 @@ export async function showNotifications(main, { api, did, ownsRoute, onSeen }) {
   const seen = lastSeen(did);
   const fresh = events.filter(({ at }) => at > seen);
   const earlier = events.filter(({ at }) => at <= seen);
-  main.replaceChildren(title, intro,
+  // replaceChildren would print a skipped part as "false", so leave those out.
+  main.replaceChildren(...[title, intro,
     events.length === 0 && el('p', {}, 'Nothing needs you right now.'),
-    group('new-title', fresh.length === 1 ? 'New since your last visit: 1' : `New since your last visit: ${fresh.length}`, fresh),
+    group('new-title', `New since your last visit: ${fresh.length}`, fresh),
     group('earlier-title', 'Earlier', earlier),
-    el('p', { className: 'hint' }, 'This list comes from the public project index, so a change can take a few minutes to show. When you last looked is kept on this device only. We don’t send emails.'));
+    el('p', { className: 'hint' }, 'This list comes from the public project index, so a change can take a few minutes to show. When you last looked is kept on this device only. We don’t send emails.')].filter(Boolean));
   markSeen(did, Math.max(Date.now(), ...events.map(({ at }) => at)));
   onSeen?.();
 }
