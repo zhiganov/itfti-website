@@ -10,7 +10,10 @@ const initial = {
   createdAt: '2026-11-16T12:00:00.000Z',
 };
 
-async function fixture(page, { published = true, signedIn = true, failSave = false, failRead = false, sdkLifecycle = false, reports, summary, description } = {}) {
+const CERTIFIED_CID = 'bafyreidvfkdmugyk733ggz4cl6mhdmfmnyypjdrlngxepokwtoloqshbim';
+
+async function fixture(page, { published = true, signedIn = true, failSave = false, failRead = false, sdkLifecycle = false, reports, summary, description, certified = {}, certifiedScope = true } = {}) {
+  const certifiedWrites = [];
   let record = published ? { ...structuredClone(initial), ...(reports ? { reports } : {}), ...(summary ? { summary } : {}) } : null;
   let writes = 0;
   const errors = [];
@@ -34,7 +37,13 @@ async function fixture(page, { published = true, signedIn = true, failSave = fal
     ] };
     else if (url === 'https://mcp.itfti.org/api/areas') data = { areas: [] };
     else if (url.includes('listRecords')) data = { records: [] };
-    else if (url.includes('getRecord')) {
+    else if (url.includes('getRecord') && new URL(url).searchParams.get('collection')?.startsWith('app.certified.')) {
+      // Certified records, by collection and key (#136).
+      const query = new URL(url).searchParams;
+      const key = `${query.get('collection')}/${query.get('rkey')}`;
+      if (certified[key]) data = { uri: `at://${DID}/${key}`, cid: CERTIFIED_CID, value: certified[key] };
+      else { data = { error: 'RecordNotFound' }; status = 400; }
+    } else if (url.includes('getRecord')) {
       if (failRead) { data = { error: 'InternalError' }; status = 500; }
       else if (!record) { data = { error: 'RecordNotFound' }; status = 400; }
       else data = { uri: `at://${DID}/org.itfti.profile/self`, cid: 'fixture-cid', value: record };
@@ -47,7 +56,11 @@ async function fixture(page, { published = true, signedIn = true, failSave = fal
       async fetchHandler(path, options) {
         return fetch('/__test__/write?method=' + path.split('.').pop(), options);
       },
-      async signOut() {}
+      async signOut() {},
+      async getTokenInfo() {
+        return { sub: ${JSON.stringify(DID)}, expired: false,
+          scope: ${JSON.stringify(`atproto repo:org.itfti.profile${certifiedScope ? ' repo:app.certified.actor.organization repo:app.certified.actor.profile repo:app.certified.location' : ''}`)} };
+      }
     };`;
   await page.route('**/src/auth.js', (route) => route.fulfill({
     contentType: 'text/javascript',
@@ -74,6 +87,13 @@ async function fixture(page, { published = true, signedIn = true, failSave = fal
     };`,
   }));
   await page.route('**/__test__/write?*', async (route) => {
+    const certifiedBody = route.request().postDataJSON();
+    if (certifiedBody?.collection?.startsWith('app.certified.')) {
+      if (!certifiedScope) return route.fulfill({ status: 403, headers: { 'www-authenticate': 'DPoP error="insufficient_scope"' }, contentType: 'application/json', body: '{"error":"InsufficientScope"}' });
+      certifiedWrites.push({ method: route.request().url().split('method=').pop(), ...certifiedBody });
+      certified[`${certifiedBody.collection}/${certifiedBody.rkey}`] = certifiedBody.record;
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ uri: `at://${DID}/${certifiedBody.collection}/${certifiedBody.rkey}`, cid: CERTIFIED_CID }) });
+    }
     writes++;
     if (failSave) return route.fulfill({ status: 400, contentType: 'application/json', body: '{"error":"InvalidSwap"}' });
     const body = route.request().postDataJSON();
@@ -86,7 +106,7 @@ async function fixture(page, { published = true, signedIn = true, failSave = fal
       uri: `at://${DID}/org.itfti.profile/self`, cid: 'fixture-cid',
     }) });
   });
-  return { writes: () => writes, errors, record: () => record };
+  return { writes: () => writes, errors, record: () => record, certifiedWrites };
 }
 
 test('successful callback cleanup reaches the editor through the real auth wrapper', async ({ page }) => {
@@ -768,4 +788,61 @@ test('a stale account lookup cannot replace a newer page', async ({ page }) => {
   await expect.poll(() => initiatingButton.evaluate((button) => button.disabled)).toBe(false);
   await expect(page.getByRole('heading', { name: 'Privacy & publication', level: 1 })).toBeVisible();
   await expect(page).toHaveURL(/\/privacy$/);
+});
+
+test('an organisation profile saves to Certified’s records, with its country and a public name', async ({ page }) => {
+  const state = await fixture(page);
+  await page.goto('/edit');
+  const section = page.locator('#organisation');
+  await expect(section.getByText('Optional. Funders use these to check eligibility.', { exact: true })).toBeVisible();
+  await section.getByLabel('Legal name', { exact: true }).fill('Alex Example Repairs CIC');
+  await section.getByLabel('Type of organisation', { exact: true }).selectOption({ label: 'social enterprise' });
+  await section.getByLabel('Founded', { exact: true }).fill('2019');
+  await section.getByLabel('Where it’s based', { exact: true }).selectOption({ label: 'United Kingdom' });
+  await section.getByRole('button', { name: 'Save organisation profile', exact: true }).click();
+  await expect(section.getByText('Organisation profile saved.', { exact: true })).toBeVisible();
+  const [location, organisation, profile] = state.certifiedWrites;
+  expect(location).toMatchObject({ method: 'createRecord', collection: 'app.certified.location',
+    record: { locationType: 'country-code', location: { string: 'GB' }, name: 'United Kingdom' } });
+  expect(organisation).toMatchObject({ method: 'putRecord', collection: 'app.certified.actor.organization', rkey: 'self', swapRecord: null,
+    record: { legalName: 'Alex Example Repairs CIC', organizationType: ['social-enterprise'], foundedDate: '2019-01-01T00:00:00.000Z',
+      location: { uri: `at://${DID}/app.certified.location/${location.rkey}` } } });
+  expect(profile).toMatchObject({ method: 'putRecord', collection: 'app.certified.actor.profile', rkey: 'self', swapRecord: null,
+    record: { displayName: 'Alex Example' } });
+  expect(state.writes()).toBe(0);
+  expect(state.errors).toEqual([]);
+});
+
+test('saving keeps the organisation fields the form doesn’t show, and never rewrites an existing public profile', async ({ page }) => {
+  const state = await fixture(page, { certified: {
+    'app.certified.actor.organization/self': { $type: 'app.certified.actor.organization', legalName: 'Old Name Ltd', organizationType: ['charity', 'trust'],
+      logo: { $type: 'org.hypercerts.defs#uri', uri: 'https://example.org/logo.png' }, foundedDate: '2015-06-01T00:00:00.000Z', createdAt: '2026-01-01T00:00:00.000Z' },
+    'app.certified.actor.profile/self': { $type: 'app.certified.actor.profile', displayName: 'Made elsewhere', createdAt: '2026-01-01T00:00:00.000Z' },
+  } });
+  await page.goto('/edit');
+  const section = page.locator('#organisation');
+  await expect(section.getByLabel('Legal name', { exact: true })).toHaveValue('Old Name Ltd');
+  await expect(section.getByLabel('Type of organisation', { exact: true })).toHaveValue('charity');
+  await expect(section.getByLabel('Founded', { exact: true })).toHaveValue('2015');
+  await section.getByLabel('Legal name', { exact: true }).fill('New Name Ltd');
+  await section.getByRole('button', { name: 'Save organisation profile', exact: true }).click();
+  await expect(section.getByText('Organisation profile saved.', { exact: true })).toBeVisible();
+  expect(state.certifiedWrites).toHaveLength(1);
+  expect(state.certifiedWrites[0].swapRecord).toBe(CERTIFIED_CID);
+  expect(state.certifiedWrites[0].record).toEqual({ $type: 'app.certified.actor.organization', legalName: 'New Name Ltd', organizationType: ['charity', 'trust'],
+    logo: { $type: 'org.hypercerts.defs#uri', uri: 'https://example.org/logo.png' }, foundedDate: '2015-06-01T00:00:00.000Z', createdAt: '2026-01-01T00:00:00.000Z' });
+});
+
+test('an organisation profile needs a legal name, and asks to sign in again without the approval', async ({ page }) => {
+  const state = await fixture(page, { certifiedScope: false });
+  await page.goto('/edit');
+  const section = page.locator('#organisation');
+  await section.getByRole('button', { name: 'Save organisation profile', exact: true }).click();
+  await expect(section.locator('#organisation-legalName')).toBeFocused();
+  await expect(section.locator('#organisation-legalName-error')).toHaveText('Give the legal name to save an organisation profile.');
+  await section.getByLabel('Legal name', { exact: true }).fill('Alex Example Repairs CIC');
+  await section.getByRole('button', { name: 'Save organisation profile', exact: true }).click();
+  await expect(section.getByText('Your organisation profile needs a new approval. Sign in again to save it.', { exact: true })).toBeVisible();
+  await expect(section.getByRole('button', { name: 'Sign in again', exact: true })).toBeVisible();
+  expect(state.certifiedWrites).toEqual([]);
 });
