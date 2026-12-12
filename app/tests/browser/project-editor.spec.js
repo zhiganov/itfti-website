@@ -488,7 +488,7 @@ test('a theory-only import opens an existing unclaimed project and its versions 
 
   await openTab(page, 'Handover and removal');
   await namedButton(page, 'Remove project').click();
-  await page.getByRole('checkbox', { name: 'Also delete the reconstructions for this project' }).check();
+  await page.getByRole('checkbox', { name: 'Also delete the theory versions for this project' }).check();
   await namedButton(page, 'Delete this project').click();
   await expect(page.getByRole('status')).toHaveText('Project deleted from your account.');
   expect(account.getRecord(projectCollection, projectKey)).toBeUndefined();
@@ -591,23 +591,24 @@ test('removing one version uses its CID and preserves the project and other vers
 });
 
 for (const deleteTheories of [false, true]) {
-  test(`removing a project ${deleteTheories ? 'with' : 'without'} its stated theories`, async ({ page, mockAccount }) => {
+  test(`removing a project ${deleteTheories ? 'with' : 'without'} its theory versions, hidden ones included`, async ({ page, mockAccount }) => {
     const account = await mockAccount({ existing: true, withTheories: true });
-    const stated = [recentKey, earlierKeys[0]];
+    // The fixture's reconstruction doesn't show on this claimed page, but it is still removed with it.
+    const stated = [recentKey, earlierKeys[0], inferredTheoryKey];
     const selected = [[projectCollection, projectKey], ...(deleteTheories ? stated.map(key => [theoryCollection, key]) : [])];
     const deletions = selected.map(([collection, rkey]) => ({
       repo: owner, collection, rkey, swapRecord: account.getRecord(collection, rkey).cid,
     }));
     const preserved = [
       [projectCollection, movedKey], [theoryCollection, otherProjectTheoryKey],
-      [theoryCollection, inferredTheoryKey], [theoryCollection, readerTheoryKey, reader],
+      [theoryCollection, readerTheoryKey, reader],
       ...(deleteTheories ? [] : stated.map(key => [theoryCollection, key])),
     ].map(args => ({ args, record: account.getRecord(...args) }));
 
     await page.goto(editorProjectUrl);
     await openTab(page, 'Handover and removal');
     await namedButton(page, 'Remove project').click();
-    const includeTheories = page.getByRole('checkbox', { name: 'Also delete the stated theories for this project', exact: true });
+    const includeTheories = page.getByRole('checkbox', { name: 'Also delete the theory versions for this project', exact: true });
     await expect(includeTheories).not.toBeChecked();
     await expect(page.getByText(/Reconstructions in other people’s accounts stay theirs\./)).toBeVisible();
     if (deleteTheories) await includeTheories.check();
@@ -1065,4 +1066,42 @@ test('a public page’s owner links open the editor on the right tab', async ({ 
   await expect(page.getByLabel('How people can support this project', { exact: true })).toBeFocused();
   await page.goto(`${editorProjectUrl}#reports`);
   await expect(page.locator('#reports')).toBeFocused();
+});
+
+test('a reconstruction a claimed page doesn’t show is still listed, marked, and can be removed', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, withTheories: true });
+  await page.goto(editorProjectUrl);
+  await openTab(page, 'Theory of change');
+  const row = page.locator('.project-versions li').filter({ hasText: 'Inferred Maple theory' });
+  await expect(row).toContainText('Not shown on the page while it says your account runs the project.');
+  await expect(page.locator('.project-versions li').filter({ hasText: 'Earlier Maple theory' })).not.toContainText('Not shown');
+  await namedButton(row, 'Remove version').click();
+  await namedButton(page, 'Delete this version').click();
+  await expect(page.getByRole('status').first()).toHaveText('Theory version deleted.');
+  expect(account.getRecord(theoryCollection, inferredTheoryKey)).toBeUndefined();
+});
+
+test('saying you run a page warns that its reconstructions will stop showing', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, withTheories: true });
+  const previous = account.getRecord(projectCollection, projectKey);
+  account.store(projectCollection, projectKey, { ...previous.value, unclaimed: true });
+  await page.goto(editorProjectUrl);
+  await unclaimedBox(page).uncheck();
+  await review(page);
+  await expect(page.locator('.project-preview-intro')).toContainText('After this change the page stops showing 1 theory version: a reconstruction only shows on a page for a project you don’t run. You can still remove them under Theory of change.');
+  expect(account.writes).toEqual([]);
+});
+
+test('a stated theory is refused for a page whose account doesn’t run the project', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  const previous = account.getRecord(projectCollection, projectKey);
+  const project = account.store(projectCollection, projectKey, { ...previous.value, unclaimed: true });
+  await page.goto(editorProjectUrl);
+  await openImport(page);
+  await page.getByLabel('Project draft JSON', { exact: true }).fill(JSON.stringify({
+    format: alderDraft.format, projectUri: project.uri, theoryOfChange: { ...alderDraft.theoryOfChange, view: 'stated' },
+  }));
+  await namedButton(page, 'Import draft').click();
+  await expect(page.getByRole('alert')).toHaveText('This page says you don’t run the project, so its theory of change must be your reconstruction. This draft says it’s the project’s own.');
+  expect(account.writes).toEqual([]);
 });
