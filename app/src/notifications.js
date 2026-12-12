@@ -4,6 +4,7 @@ import { contributorHidden, suppressedDids } from './moderation.js';
 import { projectPath, THEORY } from './projects.js';
 import { profilePath } from './profile.js';
 import { handoversFor, offerRow, pendingRow, waitingRow } from './handovers.js';
+import { confirmPath, partsByProject } from './contributions.js';
 
 // What involves the signed-in account, read from the public index, grouped by
 // what it asks of them. Which events they've seen is kept on this device only,
@@ -39,9 +40,11 @@ function markSeen(did, events) {
 // Every event, in three groups. Waiting for someone else never counts as new.
 export async function notificationsFor(api, did) {
   const own = await api.listProjects(did);
-  const [handovers, named, listing, theories] = await Promise.all([
+  const [handovers, named, listing, theories, parts] = await Promise.all([
     handoversFor(api, did, own), api.projectsWhere({ contributor: did }), api.projectsWhere({ readingsBy: did }), api.listTheories(did),
+    api.listContributions(did).catch(() => []),
   ]);
+  const confirmed = partsByProject(parts);
   const titles = new Map(theories.map(({ key, record }) => [`at://${did}/${THEORY}/${key}`, record.title]));
   const events = [];
   for (const entry of handovers.offers) {
@@ -60,7 +63,9 @@ export async function notificationsFor(api, did) {
       group: 'named', key: `named:${entry.uri}`, at: updated(entry.record),
       text: [link(projectPath(entry.did, entry.key), entry.record.name),
         entry.record.unclaimed ? ` names you as a contributor. ${accountName(entry)} made that page; the project hasn’t claimed it.` : ' names you as a contributor.'],
-      step: null,
+      // Confirm your part, unless you already have.
+      step: confirmed.has(entry.uri) ? null
+        : link(confirmPath(entry.uri), `Confirm your part in ${entry.record.name}`, { className: 'button secondary small' }),
     });
   }
   // Other projects that list a reconstruction this account wrote.
@@ -142,7 +147,7 @@ export async function showNotifications(main, { api, did, ownsRoute, onSeen, sig
     group('step-title', 'Waiting for you', 'Start your page from one offered to you, or mark yours moved once they’ve started theirs.', of('step'), fresh),
     group('others-title', 'Waiting for someone else', 'Nothing to do here until the other account does its part.', of('others'), fresh),
     group('listed-title', 'Projects that list your reconstruction', 'Another project shows a theory of change you reconstructed on its page.', of('listed'), fresh),
-    group('named-title', 'Projects that name you', ['These projects list you as a contributor. You can’t confirm it yet. They also show on ', link(profilePath(did), 'your profile'), '.'], of('named'), fresh),
+    group('named-title', 'Projects that name you', ['These projects list you as a contributor. They also show on ', link(profilePath(did), 'your profile'), '.'], of('named'), fresh),
     el('p', { className: 'hint notifications-note' }, 'This list comes from the public project index, so a change can take a few minutes to show. What you’ve seen is kept on this device only. We don’t send emails.')].filter(Boolean));
   // Keep focus moving for everyone, but show the outline only to keyboard users.
   title.focus({ focusVisible });

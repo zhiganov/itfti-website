@@ -4,7 +4,7 @@ import '@fontsource/libre-franklin/400.css';
 import '@fontsource/libre-franklin/600.css';
 import './styles.css';
 import { auth } from './auth.js';
-import { createApi, hasProjectScope } from './api.js';
+import { createApi, hasContributionScope, hasProjectScope } from './api.js';
 import { APP_ORIGIN, ITF_INSTALL_URL } from './config.js';
 import { makeRecord, profilePath, recordUri, validDid, graphemes, recordsEqual } from './profile.js';
 import { applyProfileDraft, DRAFT_MAX_BYTES, parseProfileDraft } from './draft.js';
@@ -14,6 +14,8 @@ import { accountField, validHandle } from './account-search.js';
 import { handleOf } from './account-names.js';
 import { forgetNotificationCount, NOTIFICATIONS_PATH, newNotificationCount, showNotifications } from './notifications.js';
 import { signedInHint } from './signed-in.js';
+import { confirmPart } from './contribution-editor.js';
+import { CONTRIBUTIONS_PATH } from './contributions.js';
 import { suppressedDids } from './moderation.js';
 import { publicProject, showProfileProjects } from './project-view.js';
 import { editProject, listEditableProjects, PROJECTS_PATH, projectEditorPath } from './project-editor.js';
@@ -213,7 +215,7 @@ function loginView(main, message = '', { returnTo, account = '' } = {}) {
   main.replaceChildren(el('h1', {}, returnTo ? 'Your projects' : 'Your impact profile'),
     el('p', { className: 'lede' }, 'Sign in with the account that will hold your record.'),
     el('p', {}, 'You’ll approve access on your account provider’s own page. ItFtI never asks for your password.'),
-    el('p', {}, 'The app asks to write profile, project, theory-of-change and funding records. If you signed in before, approve the new access to use projects or add funding.'),
+    el('p', {}, 'The app asks to write profile, project, theory-of-change, funding and contribution records. If you signed in before, approve the new access to use projects, add funding or confirm your part in a project.'),
   );
   const status = el('div', { 'aria-live': 'polite' });
   if (message) status.append(notice(message, true));
@@ -591,6 +593,49 @@ async function projectEditor(main, path, route, version) {
   else await editProject(main, context, route.key);
 }
 
+// Confirming your part in a project needs a real sign-in and its own approval.
+async function contributionPage(main, version) {
+  document.title = 'Your part · ItFtI';
+  const returnTo = location.pathname + location.search;
+  main.append(notice('Checking your sign-in…'));
+  let signedIn;
+  try {
+    signedIn = await auth.init();
+  } catch {
+    if (version === routeVersion) loginView(main, 'Your sign-in could not be restored. Sign in again.', { returnTo });
+    return;
+  }
+  if (version !== routeVersion) return;
+  if (!validDid(signedIn?.sub)) {
+    loginView(main, '', { returnTo });
+    return;
+  }
+  session = signedIn;
+  const ownsRoute = () => version === routeVersion && session === signedIn;
+  const loginAgain = () => loginView(main, '', { returnTo, account: signedIn.sub });
+  if (!await hasContributionScope(signedIn)) {
+    if (!ownsRoute()) return;
+    main.replaceChildren(el('h1', {}, 'Your part'),
+      el('p', {}, 'Confirming your part needs a new approval. Your profile and projects keep working with your current access.'),
+      el('div', { className: 'actions' }, el('button', { className: 'button', onClick: loginAgain }, 'Sign in again')));
+    return;
+  }
+  await confirmPart(main, {
+    api, signedIn, ownsRoute, loginAgain,
+    projectUri: new URLSearchParams(location.search).get('project') || '',
+    setWorking: (value) => { writing = value; if (!value) forgetNotificationCount(); },
+    signOut: async () => {
+      try {
+        await auth.signOut(signedIn);
+        session = null;
+        if (ownsRoute()) navigate('/', { replace: true });
+      } catch {
+        if (ownsRoute()) main.append(notice('Sign-out could not be confirmed. Try again.', true));
+      }
+    },
+  });
+}
+
 async function notificationsPage(main, version) {
   document.title = 'Notifications · ItFtI';
   main.append(notice('Checking your sign-in…'));
@@ -662,7 +707,7 @@ function privacy(main) {
     el('h2', {}, 'What publication means'),
     el('p', {}, 'Preview and approve the impact content before it is written. Browser confirmation is the default for agent writes: you confirm the exact action on mcp.itfti.org, signed in as the same account.'),
     el('p', {}, 'At sign-in, Allow this app to publish or remove text-only ItFtI records lets that client publish, edit and remove your profile, projects and theory text after you approve each exact change in chat. New theory-of-change diagrams still need your browser. The client must show the account and the exact change and wait for your approval. The server checks the grant, the change and the record revision; it relies on the client for the approval itself. Some apps run tools without asking unless you change their settings, so set this connection’s write tools to ask every time. Existing connections keep browser confirmation until you opt in.'),
-    el('p', {}, 'The app and the MCP request access to your ItFtI profile, project, theory-of-change and funding records. Neither gets access to your Bluesky bio, posts, follows or private messages. The app reads public names and bios from Bluesky.'),
+    el('p', {}, 'The app and the MCP request access to your ItFtI profile, project, theory-of-change and funding records. The app also asks for your contribution records, so you can confirm your part in a project. Neither gets access to your Bluesky bio, posts, follows or private messages. The app reads public names and bios from Bluesky.'),
     el('p', {}, 'Unpublishing deletes the ItFtI record from your PDS. Refreshing this app then reads its absence. A successful MCP profile removal also removes the profile’s index entry after verifying the source is gone. Changes made elsewhere reach the index through network updates and may take longer. Other services may already have copied the public record; deletion cannot recall those copies.'),
     el('h2', {}, 'Claims, corrections and takedowns'),
     el('p', {}, 'Profiles are accounts of work published by their authors. ItFtI does not certify impact or verify linked claims. Authors can correct their record or unpublish it.'),
@@ -681,6 +726,7 @@ function render() {
   else if (['/edit', '/oauth/callback'].includes(path)) editor(main, version);
   else if (path === '/privacy') privacy(main);
   else if (path === NOTIFICATIONS_PATH) void notificationsPage(main, version);
+  else if (path === `${CONTRIBUTIONS_PATH}/new`) void contributionPage(main, version);
   else if (projectRoute) void projectEditor(main, path, projectRoute, version);
   else if (path.startsWith('/project/')) void publicProject(main, api, path);
   else if (path === '/area' || path.startsWith(AREA_PREFIX)) publicArea(main, api, path);

@@ -1,0 +1,124 @@
+import { expect, test as base } from '@playwright/test';
+import mapleDesk from '../fixtures/maple-desk.json' with { type: 'json' };
+import { owner, projectCollection, projectKey, projectUrl } from '../fixtures/project-requests.js';
+import { contributionCollection, contributor, mockProjectEditorRequests, noContributionScope, reader } from '../fixtures/project-editor-requests.js';
+
+const test = base.extend({
+  mockAccount: async ({ page, baseURL }, use) => {
+    let account;
+    await use(async options => {
+      account = await mockProjectEditorRequests(page, { siteOrigin: baseURL, ...options });
+      return account;
+    });
+    expect(account?.errors).toEqual([]);
+    expect(account?.unexpected).toEqual([]);
+  },
+});
+
+const projectUri = `at://${owner}/${projectCollection}/${projectKey}`;
+const readerProfile = `/profile/${encodeURIComponent(reader)}`;
+const confirmUrl = `/contributions/new?project=${encodeURIComponent(projectUri)}`;
+
+// The project names the reader; the reader is signed in on this device.
+async function named(page, mockAccount, options = {}) {
+  const account = await mockAccount({ existing: true, signedInAs: reader, ...options });
+  const old = account.getRecord(projectCollection, projectKey);
+  account.store(projectCollection, projectKey, { ...old.value, contributors: [reader] });
+  await page.goto('/');
+  await page.evaluate((did) => localStorage.setItem('itfti.signedInDid', did), reader);
+  return account;
+}
+
+test('a named person confirms their part, and it shows as confirmed on their profile and the project page', async ({ page, mockAccount }) => {
+  const account = await named(page, mockAccount);
+  await page.goto(readerProfile);
+  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Named as a contributor', exact: true }) });
+  await expect(section).toContainText('These projects name this person as a contributor. Where they’ve confirmed it, their part is shown.');
+  await expect(section).toContainText('Named by the project; not confirmed.');
+  await page.getByRole('complementary', { name: 'For you only' }).getByRole('link', { name: `Confirm your part in ${mapleDesk.project.name}` }).click();
+
+  await expect(page).toHaveURL(confirmUrl);
+  await expect(page.getByRole('heading', { level: 1, name: `Your part in ${mapleDesk.project.name}` })).toBeVisible();
+  await page.getByLabel('What you did', { exact: true }).fill('One editing pass on the meeting guide');
+  await page.getByLabel('Kind of work').selectOption('docs');
+  await page.getByLabel('From').fill('2025-03');
+  const preview = page.locator('.contribution-preview');
+  await expect(preview).toContainText('Confirmed: One editing pass on the meeting guide');
+  await expect(preview).toContainText('Docs · Done · From March 2025');
+  await page.getByRole('button', { name: 'Publish your part' }).click();
+  await expect(page.getByText('Tick the approval box to publish your part.')).toBeVisible();
+  expect(account.writes).toEqual([]);
+  await page.getByLabel('I approve this for anyone to read.').check();
+  await page.getByRole('button', { name: 'Publish your part' }).click();
+  await expect(page.getByText(`${mapleDesk.project.name} names you as a contributor, so your profile and its page now show your part as confirmed.`)).toBeVisible();
+  expect(account.writes).toHaveLength(1);
+  expect(account.writes[0]).toMatchObject({ action: 'createRecord', body: { repo: reader, collection: contributionCollection, record: {
+    $type: contributionCollection, project: { name: mapleDesk.project.name, uri: projectUri },
+    role: 'One editing pass on the meeting guide', kind: 'docs', status: 'done', periodStart: '2025-03-01T00:00:00.000Z',
+  } } });
+
+  await page.getByRole('link', { name: 'See it on your profile' }).click();
+  await expect(section).toContainText('Confirmed: One editing pass on the meeting guide');
+  await expect(section).not.toContainText('not confirmed');
+  await expect(page.getByRole('complementary', { name: 'For you only' }).getByRole('link', { name: `Remove your part in ${mapleDesk.project.name}` })).toHaveAttribute('href', confirmUrl);
+
+  await page.goto(projectUrl);
+  const contributors = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Contributors', exact: true }) });
+  await expect(contributors.getByRole('listitem')).toContainText('@reader.example');
+  await expect(contributors.getByRole('listitem')).toContainText('Confirmed: One editing pass on the meeting guide');
+});
+
+test('a published part can be removed, asked in place', async ({ page, mockAccount }) => {
+  const account = await named(page, mockAccount);
+  account.store(contributionCollection, '3mwcj3b6uak5a', {
+    $type: contributionCollection, project: { name: mapleDesk.project.name, uri: projectUri },
+    role: 'Fixed the printer', kind: 'maintenance', status: 'historical', createdAt: '2026-12-01T10:00:00Z',
+  }, reader);
+  await page.goto(confirmUrl);
+  await expect(page.locator('.contribution-preview')).toContainText('Confirmed: Fixed the printer');
+  await expect(page.getByRole('button', { name: 'Publish your part' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Remove your part' }).click();
+  await expect(page.getByText(`Remove your part in ${mapleDesk.project.name}?`)).toBeVisible();
+  await page.getByRole('button', { name: 'Keep it' }).click();
+  expect(account.writes).toEqual([]);
+  await page.getByRole('button', { name: 'Remove your part' }).click();
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(page.getByText(`Removed your part in ${mapleDesk.project.name}.`)).toBeVisible();
+  expect(account.writes).toMatchObject([{ action: 'deleteRecord', body: { repo: reader, collection: contributionCollection, rkey: '3mwcj3b6uak5a' } }]);
+});
+
+test('a part for a project that doesn’t name them shows under Other contributions', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, signedInAs: reader });
+  account.store(contributionCollection, '3mwcj3b6uak5b', {
+    $type: contributionCollection, project: { name: mapleDesk.project.name, uri: projectUri },
+    role: 'Ran a repair evening', kind: 'facilitation', status: 'done', createdAt: '2026-12-01T10:00:00Z',
+  }, reader);
+  await page.goto(readerProfile);
+  const other = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Other contributions', exact: true }) });
+  await expect(other).toContainText('Ran a repair evening');
+  await expect(other).toContainText(`Described by them. ${mapleDesk.project.name} doesn’t list them as a contributor.`);
+  await expect(other.getByRole('link', { name: /Remove your part/ })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Named as a contributor' })).toHaveCount(0);
+  // The project page lists only people it names.
+  await page.goto(projectUrl);
+  await expect(page.getByRole('heading', { name: 'Contributors', exact: true })).toHaveCount(0);
+});
+
+test('an earlier sign-in is asked to approve contributions first', async ({ page, mockAccount }) => {
+  await named(page, mockAccount, { scope: noContributionScope });
+  await page.goto(confirmUrl);
+  await expect(page.getByText('Confirming your part needs a new approval. Your profile and projects keep working with your current access.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in again' })).toBeVisible();
+});
+
+test('the project page shows only parts that point at it', async ({ page, mockAccount }) => {
+  const account = await named(page, mockAccount);
+  account.store(contributionCollection, '3mwcj3b6uak5c', {
+    $type: contributionCollection, project: { name: 'Elsewhere', uri: `at://${contributor}/${projectCollection}/3mwcj3b6uak5d` },
+    role: 'Something else', kind: 'other', status: 'done', createdAt: '2026-12-01T10:00:00Z',
+  }, reader);
+  await page.goto(projectUrl);
+  const contributors = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Contributors', exact: true }) });
+  await expect(contributors).toContainText('@reader.example');
+  await expect(contributors).not.toContainText('Confirmed');
+});

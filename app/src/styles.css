@@ -328,3 +328,10 @@ main > .record, .record-source > * { max-width: 850px; }
 .notifications-note { margin-top: 32px; }
 /* The navigation marks the current page with a heavier rule, not a colour. */
 nav a[aria-current="page"] { text-decoration-thickness: 4px; }
+/* Confirming your part: the confirmed line sits under a name in hint size. */
+.contribution-confirmed { margin-top: 4px; }
+.named-actions li + li { margin-top: 16px; }
+.named-actions li p { margin-top: 8px; }
+.contribution-form { max-width: 68ch; }
+.contribution-form h2 { margin-top: 32px; margin-bottom: 12px; }
+.remove-part { margin-top: 16px; }

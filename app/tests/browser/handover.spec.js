@@ -381,7 +381,7 @@ test('Notifications groups what needs the account by what it asks, and marks onl
   await expect(step.getByRole('link', { name: `Start your page from ${mapleDesk.project.name}` })).toHaveAttribute('href', startUrl);
   const named = page.getByRole('region', { name: 'Projects that name you' });
   await expect(named).toContainText('New: Repair Café names you as a contributor.');
-  await expect(named.getByRole('button')).toHaveCount(0);
+  await expect(named.getByRole('link', { name: 'Confirm your part in Repair Café' })).toHaveAttribute('href', /^\/contributions\/new\?project=/);
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
   // An edit to a page already seen doesn't make it new again.
   account.store(projectCollection, '3mwcj3b6uak4c', {

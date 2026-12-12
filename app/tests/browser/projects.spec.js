@@ -196,7 +196,7 @@ test('a profile lists the projects that name its owner, and only they see how to
   await page.goto(profileUrl);
   const named = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Named as a contributor', exact: true }) });
   await expect(named.getByRole('link', { name: 'Maple Desk', exact: true })).toHaveAttribute('href', projectUrl);
-  await expect(named).toContainText('These projects name this person as a contributor. This person hasn’t confirmed it.');
+  await expect(named).toContainText('These projects name this person as a contributor. Where they’ve confirmed it, their part is shown.');
   await expect(named).toContainText('Named by the project; not confirmed.');
   // This account has no ItFtI profile, so the page says where the list comes from.
   await expect(named).toContainText('The list comes from other people’s project pages.');
@@ -207,7 +207,7 @@ test('a profile lists the projects that name its owner, and only they see how to
   await page.evaluate((did) => localStorage.setItem('itfti.signedInDid', did), contributor);
   await page.reload();
   const prompt = page.getByRole('complementary', { name: 'For you only' });
-  await expect(prompt).toContainText('You can’t confirm these yet.');
+  await expect(prompt.getByRole('link', { name: 'Confirm your part in Maple Desk' })).toBeVisible();
   const hide = prompt.getByRole('link', { name: 'Ask to hide me on Maple Desk', exact: true });
   const href = await hide.getAttribute('href');
   expect(href).toMatch(/^mailto:hello@citizeninfra\.org\?subject=Hide%20me%20on%20Maple%20Desk%20on%20ItFtI&body=/);

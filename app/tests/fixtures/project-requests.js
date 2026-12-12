@@ -41,7 +41,7 @@ const entry = (did, collection, rkey, value, contentId = cid) => ({
   uri: `at://${did}/${collection}/${rkey}`, cid: contentId, value,
 });
 
-export async function mockProjectRequests(page, { project = {}, theories = true, siteOrigin, editedReading = false, funding = [], theory = {} } = {}) {
+export async function mockProjectRequests(page, { project = {}, theories = true, siteOrigin, editedReading = false, funding = [], theory = {}, parts = [] } = {}) {
   // Extra fields for every theory version served, such as method.
   const withTheory = (record) => ({ ...record, ...theory });
   const seen = [];
@@ -86,6 +86,9 @@ export async function mockProjectRequests(page, { project = {}, theories = true,
           entry(owner, collection, projectKey, projectRecord),
           entry(owner, collection, movedKey, movedProject),
         ] };
+      } else if (collection === 'org.itfti.contribution') {
+        // Each person's own parts, from their own account.
+        data = { records: parts.filter(({ repo }) => repo === query.get('repo')).map(({ key, record, repo }) => entry(repo, collection, key, record)) };
       } else if (collection === fundingCollection) {
         data = { records: funding.map(({ key, record, repo = owner }) => entry(repo, collection, key, record)) };
       } else if (collection === theoryCollection) {
