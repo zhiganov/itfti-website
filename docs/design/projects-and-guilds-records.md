@@ -74,6 +74,16 @@ Names are proposals. They follow the live `org.itfti.profile`.
 | `org.itfti.concern` | the person raising it | `tid` | wherever the decision is | An objection or open concern, in its author's own words and repo, pointing at the decision. A withdrawn concern is updated to `withdrawn`, not deleted, so the record keeps it. That's the gap community-admin#175 found in Community Admin. |
 | `org.itfti.supports` | a guild | `tid` | public repo, or the guild's space | "This guild supports this project": the project's DID, what the support covers, and a period. One-sided: it says nothing about the project's agreement. |
 
+### Three layers that describe an account
+
+Added 2026-12-12 (strategy in #117). A guild or project account can be described by up to three records. Each says something different, and none repeats another:
+
+1. **Who it is:** name and avatar, from the Bluesky profile, or from `org.atgrp.about` for an Atmosphere group.
+2. **What kind of entity it is:** legal name, type, location and founding date, from Hypercerts' `app.certified.actor.organization` (key `literal:self`), when the account has one (#136). It's optional and never required of a guild, because many guilds aren't legal organisations.
+3. **What it does in ItFtI:** `org.itfti.group` for a guild, `org.itfti.project` for a project.
+
+So `org.itfti.group` carries no organisation facts (legal name, type, location, founding date), just as it takes its name from layer 1 when there is one. A guild and an organisation are different things: many guilds are informal, and many organisations (a funder, a charity running one project) aren't guilds. When both apply, the records sit side by side on the same account.
+
 ### Changes to the sketch's records
 
 - `projectRef` gains an optional `did`. `name` and `uri` stay for projects
