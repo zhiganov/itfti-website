@@ -111,6 +111,42 @@ test('anonymous public viewing, refresh, missing record and safe text', async ({
   expect(state.errors).toEqual([]);
 });
 
+test('the owner gets an edit link and what the profile lacks; a missing profile offers to create one', async ({ page }) => {
+  const state = await fixture(page, { signedIn: false });
+  await page.goto(path);
+  await expect(page.getByRole('heading', { name: 'Alex Example' })).toBeVisible();
+  await expect(page.getByText('Published by @fictional.example.org.', { exact: false })).toBeVisible();
+  await expect(page.locator('.record-source time')).toHaveText('16 November 2026');
+  await expect(page.getByRole('link', { name: 'Edit your profile', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('complementary', { name: 'For you only' })).toHaveCount(0);
+
+  await page.evaluate((did) => localStorage.setItem('itfti.signedInDid', did), DID);
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Edit your profile', exact: true })).toHaveAttribute('href', '/edit');
+  const missing = page.getByRole('complementary', { name: 'For you only' });
+  await expect(missing).toContainText('Only you see this. Your profile doesn’t have yet:');
+  await expect(missing.getByRole('listitem')).toHaveText(['Add a support link', 'Add a project']);
+  await expect(missing.getByRole('link', { name: 'Add a project', exact: true })).toHaveAttribute('href', '/projects/edit/new');
+  await expect(missing).toContainText('Signed in on this device as @fictional.example.org.');
+  expect(state.writes()).toBe(0);
+  expect(state.errors).toEqual([]);
+});
+
+test('on a missing profile, only its owner is offered to create one', async ({ page }) => {
+  const state = await fixture(page, { published: false, signedIn: false });
+  await page.goto(path);
+  await expect(page.getByRole('heading', { name: 'No published impact profile' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Find another profile', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Create your profile', exact: true })).toHaveCount(0);
+  await page.evaluate((did) => localStorage.setItem('itfti.signedInDid', did), DID);
+  await page.reload();
+  const panel = page.getByRole('complementary', { name: 'For you only' });
+  await expect(panel).toContainText('Only you see this. You haven’t published an ItFtI profile yet. Visitors see this page until you do.');
+  await expect(panel.getByRole('link', { name: 'Create your profile', exact: true })).toHaveAttribute('href', '/edit');
+  await expect(page.getByRole('link', { name: 'Find another profile', exact: true })).toHaveCount(0);
+  expect(state.writes()).toBe(0);
+});
+
 test('links in the bio and summary are clickable; other text stays plain', async ({ page }) => {
   const state = await fixture(page, {
     description: 'Fictional bio. Guides at example.org/guides, with @friend.example.org. Not a link: javascript:alert(1)',

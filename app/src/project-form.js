@@ -99,7 +99,7 @@ export function projectForm(fields, { api, suggestions, onInput, onSubmit, chang
           type: 'button', className: 'button secondary small', onClick: () => changeRows('links'),
         }, 'Add a project link'),
       ),
-      el('section', { className: 'editor-section' },
+      el('section', { className: 'editor-section', id: 'reports', tabindex: '-1' },
         el('h2', {}, 'Reports & learning'),
         el('p', {}, 'Link only reports that are approved for public sharing.'),
         fields.reports.map((report, index) => reportEditor(report, index, () => changeRows('reports', index))),

@@ -436,7 +436,7 @@ test('the unclaimed draft publishes the page, then its reconstruction after its 
   expectWrites(account, ['createRecord', projectCollection], ['createRecord', theoryCollection], ['putRecord', projectCollection]);
   expect(account.getRecord(projectCollection, key).value.unclaimed).toBeUndefined();
   await publicLink(page).click();
-  await expect(page.getByText('You haven’t published a theory of change for this project yet.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'For you only' }).filter({ hasText: 'theory of change' })).toContainText('You haven’t published a theory of change for this project yet.');
   await expect(disclosure).toHaveCount(0);
 });
 
@@ -1006,4 +1006,18 @@ test('a new project’s funding drafts can be discarded before the project exist
   await expect(page.locator('.tab-notice .notice')).toHaveText('Draft entry discarded.');
   await expect(tab(page, 'Funding')).toHaveAccessibleName('Funding');
   expect(account.writes).toEqual([]);
+});
+
+test('a public page’s owner links open the editor on the right tab', async ({ page, mockAccount }) => {
+  await mockAccount({ existing: true });
+  await page.goto(`${editorProjectUrl}#funding`);
+  await expect(tab(page, 'Funding')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#funding')).toBeFocused();
+  await page.goto(`${editorProjectUrl}#details`);
+  await expect(tab(page, 'Details')).toHaveAttribute('aria-selected', 'true');
+  await expect(projectName(page)).toBeFocused();
+  await page.goto(`${editorProjectUrl}#support`);
+  await expect(page.getByLabel('How people can support this project', { exact: true })).toBeFocused();
+  await page.goto(`${editorProjectUrl}#reports`);
+  await expect(page.locator('#reports')).toBeFocused();
 });
