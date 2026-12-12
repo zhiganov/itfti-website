@@ -305,6 +305,10 @@ export async function editProject(main, context, key) {
   let tab = addMode ? 'theory' : key && window.location.hash === '#handover' ? 'handover' : 'details';
   let theoryCandidate = null;
   let draftKept = true;
+  // What the last import or discard did, said where it happened: in the import
+  // result, or at the top of the tab acted in.
+  let importNote = '';
+  let tabNotice = null;
   let guideFocused = false;
   let form;
   let fundingEditor = null;
@@ -542,6 +546,10 @@ export async function editProject(main, context, key) {
   function setStatus(text = '', error = false) {
     statusText = text;
     statusError = error;
+    if (text) {
+      importNote = '';
+      tabNotice = null;
+    }
   }
 
   function showStatus() {
@@ -660,8 +668,9 @@ export async function editProject(main, context, key) {
       importOpen = false;
       keepDraft();
       setDirty(true);
-      setStatus(draftKept ? 'Draft imported. Each part is kept on this device until you publish or discard it.'
-        : 'Draft imported into this tab. Review it before publishing.');
+      setStatus();
+      importNote = draftKept ? 'Draft imported. Each part is kept on this device until you publish or discard it.'
+        : 'Draft imported into this tab. Review it before publishing.';
     }, { redraw: false, focus: '.project-import-result' });
   }
 
@@ -683,8 +692,6 @@ export async function editProject(main, context, key) {
         await checkStillOffered();
         if (!ownsRoute()) return;
       }
-      // A waiting theory must still fit the page once these details are published.
-      checkTheoryForProject(stagedTheory, project);
       const writeProject = projectChanged(loaded?.record, project);
       if (!writeProject) throw new Error('Make a change before publishing.');
       const [contributors, holder] = await Promise.all([
@@ -761,6 +768,13 @@ export async function editProject(main, context, key) {
     });
   }
 
+  // "your theory of change and 2 funding entries": what other tabs still hold.
+  function stillWaiting() {
+    const funding = fundingEditor ? fundingEditor.waiting() : stagedFunding.length;
+    return [stagedTheory && 'your theory of change',
+      funding > 0 && (funding === 1 ? '1 funding entry' : `${funding} funding entries`)].filter(Boolean).join(' and ');
+  }
+
   function finishPublish() {
     candidate = null;
     importedDetails = false;
@@ -769,7 +783,8 @@ export async function editProject(main, context, key) {
     const drafts = offered && offered.funding.length
       ? ` Review the funding ${offered.funding.length === 1 ? 'draft' : 'drafts'} under Funding.` : '';
     setStatus(offered && loaded.origin?.state === 'waiting'
-      ? `Published to your account. ${offered.holderName} can now mark the old page moved.${drafts}` : 'Published to your account.');
+      ? `Published to your account. ${offered.holderName} can now mark the old page moved.${drafts}`
+      : stillWaiting() ? `Published to your account. Still waiting: ${stillWaiting()}, in their own tabs.` : 'Published to your account.');
     offered = null;
     keepDraft();
     setDirty(!!stagedTheory);
@@ -815,9 +830,10 @@ export async function editProject(main, context, key) {
     theoryCandidate = null;
     if (offered && !loaded) theoryChoice = 'leave';
     keepDraft();
-    setStatus('Theory of change draft discarded.');
+    setStatus();
+    tabNotice = { tab: 'theory', text: 'Theory of change draft discarded.' };
     draw();
-    main.querySelector('.project-editor-status .notice')?.focus();
+    main.querySelector('.tab-notice .notice')?.focus();
   }
 
   function discardDetails() {
@@ -826,9 +842,10 @@ export async function editProject(main, context, key) {
     fields = fieldsFromProject(loaded?.record);
     keepDraft();
     setDirty(!!stagedTheory);
-    setStatus('Draft details discarded.');
+    setStatus();
+    importNote = 'Draft details discarded.';
     draw();
-    main.querySelector('.project-editor-status .notice')?.focus();
+    main.querySelector('.project-import-result')?.focus();
   }
 
   function retryTheory() {
@@ -1108,7 +1125,7 @@ export async function editProject(main, context, key) {
   function importResult() {
     const theory = stagedTheory && !(offered && !loaded);
     const funding = waitingFunding();
-    if (!importedDetails && !theory && !funding) return null;
+    if (!importedDetails && !theory && !funding) return importNote ? el('div', { className: 'project-import-result', tabindex: '-1' }, notice(importNote)) : null;
     const goTo = (id, selector, label) => el('button', { type: 'button', className: 'text-button', onClick: () => {
       selectTab(id);
       const target = main.querySelector(selector);
@@ -1118,6 +1135,7 @@ export async function editProject(main, context, key) {
     const row = (part, state, ...steps) => el('li', {}, el('strong', {}, part), `: ${state}`, steps.map((step) => [' · ', step]));
     return el('section', { className: 'project-import-result', tabindex: '-1', 'aria-labelledby': 'import-result-title' },
       el('h3', { id: 'import-result-title' }, 'What your draft brought'),
+      importNote && notice(importNote),
       el('ul', { className: 'import-parts' },
         importedDetails && row('Project details', 'updated', goTo('details', '#name', 'Review in Details'),
           el('button', { type: 'button', className: 'text-button', onClick: () => { collect(); discardDetails(); } },
@@ -1142,6 +1160,7 @@ export async function editProject(main, context, key) {
     return [
       el('div', { className: 'review-note project-preview-intro' },
         el('p', {}, 'This is a preview. Publishing will save the approved content as public records in your account.'),
+        stillWaiting() && el('p', {}, 'This publishes the project details only. Your theory of change and funding drafts publish from their own tabs.'),
         offered && !loaded && el('p', {}, `It starts from ${offered.record.name} by ${offered.holderName}. After you publish, they mark that page moved.`),
         el('button', { className: 'text-button', onClick: backToEditing }, 'Back to editing')),
       el('article', { className: 'project-preview' }, el('h2', { className: 'preview-project-name' }, project.name),
@@ -1183,8 +1202,12 @@ export async function editProject(main, context, key) {
   // The theory tab: a waiting draft first, then the published versions.
   function theoryPanel() {
     const unclaimed = (loaded?.record ?? fields).unclaimed === true;
+    // A theory that doesn't fit the page as it stands says so here, before review.
+    let mismatch = '';
+    try { checkTheoryForProject(stagedTheory, loaded?.record ?? fields); } catch (error) { mismatch = error.message; }
     const waiting = stagedTheory && el('div', { className: 'theory-waiting', id: 'theory-waiting', tabindex: '-1' },
       el('p', {}, el('strong', {}, 'Waiting: '), `${stagedTheory.title}, from your draft`),
+      mismatch && el('p', { className: 'hint' }, mismatch),
       loaded ? actions(button('Review and publish', reviewTheory), button('Discard', discardTheory, true))
         : [el('p', { className: 'hint' }, 'Publish the project details first. Your theory of change waits here until then.'),
           actions(button('Discard', discardTheory, true))]);
@@ -1203,9 +1226,10 @@ export async function editProject(main, context, key) {
             collect();
             stagedFunding = stagedFunding.filter((_, i) => i !== index);
             keepDraft();
-            setStatus('Draft entry discarded.');
+            setStatus();
+            tabNotice = { tab: 'funding', text: 'Draft entry discarded.' };
             draw();
-            main.querySelector('.project-editor-status .notice')?.focus();
+            main.querySelector('.tab-notice .notice')?.focus();
           } }, 'Discard', el('span', { className: 'sr-only' }, ` ${draft.funder?.name || 'funding entry'}`)))))),
         el('p', { className: 'hint' }, 'Publish the project details first. Your funding entries wait here until then.'),
       ] : el('p', {}, 'No funding published for this project yet.'));
@@ -1264,11 +1288,18 @@ export async function editProject(main, context, key) {
         }, el('span', { className: 'tab-label' }, label), el('span', { className: 'tab-mark' }, marks[id] ? ` · ${marks[id]}` : '')))),
       ids.map(([id]) => el('section', {
         className: 'editor-tab', role: 'tabpanel', id: `panel-${id}`, 'data-tab': id, 'aria-labelledby': `tab-${id}`, hidden: id !== tab,
-      }, panels[id])),
+      }, tabNotice?.tab === id && el('div', { className: 'tab-notice' }, notice(tabNotice.text)), panels[id])),
     ];
   }
 
   function draw() {
+    drawView();
+    if (needsApproval && ownsRoute()) {
+      for (const control of main.querySelectorAll('button:not([data-approval]), input, textarea, select')) control.disabled = true;
+    }
+  }
+
+  function drawView() {
     if (!ownsRoute()) return;
     form = null;
     statusSlot = el('div', { className: 'editor-status project-editor-status', 'aria-live': 'polite' });
@@ -1276,10 +1307,12 @@ export async function editProject(main, context, key) {
       : candidate ? 'Preview your project' : theoryCandidate ? 'Preview your theory of change' : key ? 'Edit project' : 'New project';
     main.replaceChildren(heading(title, signOut), statusSlot);
     showStatus();
+    // Signing in again: the drafts stay in view, and only that button works.
     if (needsApproval) {
-      main.append(el('p', {}, draftKept && (importedDetails || stagedTheory) ? 'Your draft is kept on this device while you sign in again.'
-        : 'Signing in again closes the draft in this tab.'), actions(button('Sign in again', loginAgain)));
-      return;
+      const signIn = button('Sign in again', loginAgain);
+      signIn.dataset.approval = '';
+      main.append(el('div', { className: 'editor-approval' }, el('p', {}, draftKept && (importedDetails || stagedTheory) ? 'Your draft is kept on this device while you sign in again.'
+        : 'Signing in again closes the draft in this tab.'), actions(signIn)));
     }
     if (mustReload) {
       main.append(actions(button('Reload from account', reload)));

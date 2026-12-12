@@ -19,6 +19,12 @@ export function draftRow(draft, actions = null) {
   const record = { ...draft, funder: { name: draft.funder?.name || 'Funding entry', website: '' }, evidence: undefined };
   const item = fundingItem({ record });
   item.classList.add('funding-draft');
+  // The public page heads awarded entries "Awarded"; a draft row says it itself.
+  if (draft.outcome === 'awarded') item.querySelector('strong').after(el('p', { className: 'hint' }, outcomeNames.awarded));
+  // Whether it has evidence, which a page for a project you don't run needs.
+  let site = '';
+  try { site = new URL(draft.evidence).hostname.replace(/^www\./, ''); } catch { site = draft.evidence ? String(draft.evidence) : ''; }
+  item.append(el('p', { className: 'hint' }, site ? `Evidence: ${site}` : 'No evidence link yet.'));
   if (actions) item.append(actions);
   return item;
 }
@@ -388,11 +394,15 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
   function draw() {
     if (!ownsRoute()) return;
     const next = nextDraft && staged[0];
+    // "Funding entry published. Next waiting: [funder] · Review" is one line.
+    const message = status ? notice(status, statusError) : null;
+    if (message && next) {
+      message.classList.add('funding-next');
+      message.append(` Next waiting: ${next.funder?.name || 'Funding entry'} · `,
+        button('Review', () => open({ draftIndex: 0, values: fieldsFrom(next) }), { text: true }));
+    }
     const statusSlot = el('div', { className: 'funding-status', 'aria-live': 'polite' },
-      status ? notice(status, statusError) : null,
-      next && el('p', { className: 'funding-next' }, `Next waiting: ${next.funder?.name || 'Funding entry'} · `,
-        button('Review', () => open({ draftIndex: 0, values: fieldsFrom(next) }), { text: true })),
-      status && statusLink && !statusError && el('p', {}, link(publicUrl(), 'See it on the project page')));
+      status && statusLink && !statusError && el('p', {}, link(publicUrl(), 'See it on the project page')), message);
     element.replaceChildren(...[el('h2', {}, 'Funding'),
       el('p', {}, unclaimed()
         ? 'Funding this project received or applied for, as the account that made this page states it. Each entry needs a link to public evidence.'

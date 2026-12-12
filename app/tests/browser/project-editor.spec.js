@@ -723,6 +723,8 @@ test('funding in a draft waits for the project, then each entry is reviewed befo
   await expect(section.getByRole('heading', { name: 'Waiting from your draft (2)', exact: true })).toBeVisible();
   await expect(section.locator('.funding-drafts li')).toHaveCount(2);
   await expect(section.locator('.funding-drafts li').first()).toContainText('Riverside Trust');
+  // Each draft says whether it has evidence.
+  await expect(section.locator('.funding-drafts li').first()).toContainText('No evidence link yet.');
   await expect(section).toContainText('Publish the project details first. Your funding entries wait here until then.');
   // Before the project exists, a draft can only be discarded, not reviewed.
   await expect(section.getByRole('button')).toHaveText(['Discard Riverside Trust', 'Discard Hillside Fund']);
@@ -738,9 +740,8 @@ test('funding in a draft waits for the project, then each entry is reviewed befo
   await expect(page.getByLabel('Year', { exact: true })).toHaveValue('2025');
   await section.getByRole('checkbox', { name: 'I approve this entry for anyone to read.', exact: true }).check();
   await section.getByRole('button', { name: 'Publish funding', exact: true }).click();
-  await expect(section.getByText('Funding entry published.', { exact: true })).toBeVisible();
-  // The next draft is one step away.
-  await expect(section.locator('.funding-next')).toHaveText('Next waiting: Hillside Fund · Review');
+  // The next draft is one step away, said in the same line.
+  await expect(section.locator('.funding-next')).toHaveText('Funding entry published. Next waiting: Hillside Fund · Review');
   await expect(section.locator('.funding-next').getByRole('button', { name: 'Review', exact: true })).toBeFocused();
   await expect(tab(page, 'Funding')).toHaveAccessibleName('Funding · 1 draft');
   await section.getByRole('button', { name: 'Discard', exact: true }).click();
@@ -909,7 +910,7 @@ test('tab marks say what a draft brought, the import result opens each tab, and 
 
   // Discarding the details puts back the published ones and leaves the theory waiting.
   await namedButton(result, 'Discard the draft details').click();
-  await expect(page.getByRole('status')).toHaveText('Draft details discarded.');
+  await expect(page.locator('.project-import-result .notice')).toHaveText('Draft details discarded.');
   await expect(summary(page)).toHaveValue(project.value.summary);
   await expect(tab(page, 'Details')).toHaveAccessibleName('Details');
   await expect(result.getByRole('listitem')).toHaveCount(2);
@@ -917,7 +918,7 @@ test('tab marks say what a draft brought, the import result opens each tab, and 
 
   await openTab(page, 'Theory of change');
   await namedButton(page.locator('#theory-waiting'), 'Discard').click();
-  await expect(page.getByRole('status')).toHaveText('Theory of change draft discarded.');
+  await expect(page.locator('.tab-notice .notice')).toHaveText('Theory of change draft discarded.');
   await expect(page.locator('#theory-waiting')).toHaveCount(0);
   await expect(tab(page, 'Theory of change')).toHaveAccessibleName('Theory of change');
   await expect(result.getByRole('listitem')).toHaveText(['1 funding entry: waiting · Review in Funding']);
@@ -971,19 +972,26 @@ test('a new project keeps its draft details, theory and funding on this device a
   expect(account.writes).toEqual([]);
 });
 
-test('details that would strand a waiting reconstruction are refused before anything is written', async ({ page, mockAccount }) => {
+test('a reconstruction waiting for a project the account now runs says so in its tab and is refused there', async ({ page, mockAccount }) => {
   const account = await mockAccount({ existing: true });
   const previous = account.getRecord(projectCollection, projectKey);
   const project = account.store(projectCollection, projectKey, { ...previous.value, unclaimed: true });
   await page.goto(editorProjectUrl);
   await pasteDraft(page, { format: alderDraft.format, projectUri: project.uri, theoryOfChange: alderDraft.theoryOfChange });
   await expect(tab(page, 'Theory of change')).toHaveAccessibleName('Theory of change · 1 draft');
-  // The details now say the account runs the project, which a reconstruction can't sit on.
+  // Each tab publishes only its own record: the details still publish.
   await unclaimedBox(page).uncheck();
-  await namedButton(page, 'Review before publishing').click();
+  await review(page);
+  await expect(page.locator('.project-preview-intro')).toContainText('This publishes the project details only. Your theory of change and funding drafts publish from their own tabs.');
+  await approveAndPublish(page, 'Publish changes');
+  await expect(page.getByRole('status').first()).toHaveText('Published to your account. Still waiting: your theory of change, in their own tabs.');
+  expectWrites(account, ['putRecord', projectCollection]);
+  await openTab(page, 'Theory of change');
+  await expect(page.locator('#theory-waiting')).toContainText('Use a stated theory of change');
+  await namedButton(page.locator('#theory-waiting'), 'Review and publish').click();
   await expect(page.getByRole('alert')).toHaveText(/Use a stated theory of change/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Preview your project' })).toHaveCount(0);
-  expect(account.writes).toEqual([]);
+  await expect(page.getByRole('heading', { level: 1, name: 'Preview your theory of change' })).toHaveCount(0);
+  expectWrites(account, ['putRecord', projectCollection]);
 });
 
 test('a new project’s funding drafts can be discarded before the project exists', async ({ page, mockAccount }) => {
@@ -995,7 +1003,7 @@ test('a new project’s funding drafts can be discarded before the project exist
   await expect(tab(page, 'Funding')).toHaveAccessibleName('Funding · 1 draft');
   await openTab(page, 'Funding');
   await page.getByRole('button', { name: 'Discard Riverside Trust', exact: true }).click();
-  await expect(page.getByRole('status').first()).toContainText('Draft entry discarded.');
+  await expect(page.locator('.tab-notice .notice')).toHaveText('Draft entry discarded.');
   await expect(tab(page, 'Funding')).toHaveAccessibleName('Funding');
   expect(account.writes).toEqual([]);
 });
