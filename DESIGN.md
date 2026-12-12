@@ -297,6 +297,19 @@ Funding evidence and report links can cite a public ATProto record (#130). The l
 
 In the funding editor, the evidence field takes a web link, a Bluesky post or Smoke Signal event link, or an at:// address. Its hint says so in one sentence. When the field is left it is checked, and the same line, or "We couldn't find that record. Check the link and try again.", shows under it. The editor's preview leaves out a link the check refused.
 
+#### What others say
+A section right after Funding, "What others say about this project" (#140). It holds Hypercerts records that point at the page, read from Hypercerts' public API:
+- **A hint under the heading says where they come from:** "Published on Hypercerts by the accounts named. ItFtI doesn't check them."
+- **Each item is one body-size line that says what the record is and who signed it:**
+  - "Review published by [publisher] · [date]", plus " · evaluators named: …" only when they aren't just the publisher. The summary follows as a quotation, as in Cited records, within the 68ch measure.
+  - "[Kind] added by [name] · [date]: [title]". The kind is the record's own (Evidence, Report, Update, Testimonial, Audit, Methodology), never more. The title links to the attachment's web link when it has one.
+  - "[name] acknowledged this page · [date]".
+- **Under each item, tight against it:** a hint "Published by [name] via Hypercerts". "Hypercerts" links to the original record and carries a screen-reader-only label naming the item.
+- **Dates and names** follow Record dates and Cited records: a no-break space before each dot, never a DID. Handles stay whole unless longer than the line: hyphens in them don't break.
+- **The newest five show,** then a secondary "Show all N" button. It appends the rest and moves focus to the first new item.
+- **The page holder's own records,** hidden accounts, comments and declined acknowledgements are left out.
+- **With nothing to show, or when the API can't be read,** there is no section at all.
+
 #### Unclaimed attribution
 On an unclaimed page the funding hint is replaced by a full sentence at body size: "[Holder] says [project] received or applied for this funding. [Project] hasn't confirmed it. Each entry links to its evidence." Provenance is said in full, never shortened into a hint. Only entries with an evidence link show. The editor's preview uses the same sentence.
 

@@ -165,6 +165,8 @@ export async function mockProjectEditorRequests(page, {
         return reply({ uri, cid });
       }
     }
+    // Project pages ask Hypercerts' public API what others say (#140); here it's unreachable.
+    if (url.origin === 'https://api.hypercerts.dev') return route.abort();
     unexpected.push(`${method} ${url.origin}${url.pathname}`);
     return route.abort();
   });
