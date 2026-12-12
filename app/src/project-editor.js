@@ -35,7 +35,8 @@ export async function listEditableProjects(main, { api, signedIn, ownsRoute, rel
     const handovers = await handoversFor(api, signedIn.sub, all).catch(() => null);
     if (!ownsRoute()) return;
     const waitingKeys = new Set(handovers?.waiting.map(({ key }) => key));
-    main.replaceChildren(heading('Your projects', signOut),
+    // replaceChildren would print a skipped part as "false", so leave those out.
+    main.replaceChildren(...[heading('Your projects', signOut),
       el('p', { className: 'lede' }, 'Create a public project in your account, or edit one you already published.'),
       actions(link(projectEditorPath(), 'New project', { className: 'button' })),
       handovers?.waiting.length > 0 && el('section', { className: 'work-section handover-list', 'aria-labelledby': 'waiting-title' },
@@ -62,7 +63,7 @@ export async function listEditableProjects(main, { api, signedIn, ownsRoute, rel
       moved.length > 0 && el('section', { className: 'work-section' }, el('h2', {}, 'Moved'),
         el('p', { className: 'hint' }, 'You handed these pages to other accounts. Each old page now links to the new one.'),
         el('ul', { className: 'plain-links' }, moved.map(({ key, record }) =>
-          el('li', {}, link(projectEditorPath(key), record.name), el('span', { className: 'hint project-list-status' }, ' · moved'))))));
+          el('li', {}, link(projectEditorPath(key), record.name), el('span', { className: 'hint project-list-status' }, ' · moved')))))].filter(Boolean));
   } catch {
     if (ownsRoute()) main.replaceChildren(heading('Your projects', signOut),
       notice('Your projects could not be loaded.', true), button('Reload from account', reload));

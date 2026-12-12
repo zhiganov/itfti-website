@@ -14,6 +14,8 @@ const SEEN_LIMIT = 500;
 const COUNT_TTL_MS = 5 * 60 * 1000;
 const dates = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
 let cachedCount = null;
+// Bumped whenever the count goes stale, so a read already under way can't put an old count back.
+let generation = 0;
 
 const updated = (record) => {
   const value = Date.parse(record?.updatedAt || record?.createdAt || '');
@@ -30,6 +32,7 @@ function seenKeys(did) {
 function markSeen(did, events) {
   const keys = [...new Set([...events.map(({ key }) => key), ...seenKeys(did)])].slice(0, SEEN_LIMIT);
   try { localStorage.setItem(SEEN_KEY(did), JSON.stringify(keys)); } catch { /* The count is optional. */ }
+  generation += 1;
   cachedCount = { did, count: 0, at: Date.now() };
 }
 
@@ -65,13 +68,17 @@ export async function notificationsFor(api, did) {
 // index each time; any write in the app clears it.
 export async function newNotificationCount(api, did) {
   if (cachedCount?.did === did && Date.now() - cachedCount.at < COUNT_TTL_MS) return cachedCount.count;
+  const started = generation;
+  const events = await notificationsFor(api, did);
+  if (started !== generation) return cachedCount?.did === did ? cachedCount.count : 0;
   const seen = seenKeys(did);
-  const count = (await notificationsFor(api, did)).filter(({ group, key }) => group !== 'others' && !seen.has(key)).length;
+  const count = events.filter(({ group, key }) => group !== 'others' && !seen.has(key)).length;
   cachedCount = { did, count, at: Date.now() };
   return count;
 }
 
 export function forgetNotificationCount() {
+  generation += 1;
   cachedCount = null;
 }
 

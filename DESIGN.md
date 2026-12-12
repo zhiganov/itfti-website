@@ -312,7 +312,7 @@ A profile lists the other accounts' project pages that name this person as a con
 
 Handover rows use the same sentences and steps as Your projects (`app/src/handovers.js`). Rows sit between 2px rules at a 68ch measure, each with a "Page updated [date]" hint. An event this device hasn't shown before starts with "New:" in 600 weight; seen events are remembered by event, not date, so an edit doesn't make one new again. The page is headed by the h1 and a Sign out text button, focus lands on the h1, and a closing hint says the list comes from the index, what's seen stays on this device, and no emails are sent.
 
-The navigation shows "Notifications" only on a device with a signed-in account, with the count in words, "Notifications (2 new)", counting new events that need a step or name you. Any write in the app clears the cached count.
+The navigation shows "Notifications" only on a device with a signed-in account, with the count in words, "Notifications (2 new)", counting new events that need a step or name you. Any project write clears the cached count, and a count read that started before the page was seen is dropped.
 
 #### Per-record publishing
 Each funding entry is its own public record, published on its own, not with the project review. The editor shows how one record is published:

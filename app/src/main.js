@@ -83,7 +83,8 @@ function notificationsNav() {
   if (!validDid(did)) return null;
   const anchor = link(NOTIFICATIONS_PATH, 'Notifications');
   newNotificationCount(api, did).then((count) => {
-    if (count > 0 && anchor.isConnected) anchor.textContent = `Notifications (${count} new)`;
+    // On the page itself the list has just been seen, so no count.
+    if (count > 0 && anchor.isConnected && location.pathname !== NOTIFICATIONS_PATH) anchor.textContent = `Notifications (${count} new)`;
   }).catch(() => { /* The link works without a count. */ });
   return anchor;
 }

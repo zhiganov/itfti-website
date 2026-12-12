@@ -331,6 +331,7 @@ test('Your projects lists pages offered to you, then says when you have started 
   const offered = page.getByRole('region', { name: 'Offered to you' });
   await expect(offered).toContainText(`${mapleDesk.project.name}, offered by ${holderName}.`);
   await expect(offered.getByRole('link', { name: `Start your page from ${mapleDesk.project.name}` })).toHaveAttribute('href', startUrl);
+  await expect(page.locator('main')).not.toContainText('false');
 
   account.store(projectCollection, newKey, {
     $type: projectCollection, name: 'Maple Desk (own account)', movedFrom: oldUri, createdAt: '2026-12-05T10:00:00Z',
