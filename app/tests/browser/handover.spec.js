@@ -330,7 +330,7 @@ test('Your projects lists pages offered to you, then says when you have started 
   await page.goto('/projects/edit');
   const offered = page.getByRole('region', { name: 'Offered to you' });
   await expect(offered).toContainText(`${mapleDesk.project.name}, offered by ${holderName}.`);
-  await expect(offered.getByRole('link', { name: 'Start your page from this one' })).toHaveAttribute('href', startUrl);
+  await expect(offered.getByRole('link', { name: `Start your page from ${mapleDesk.project.name}` })).toHaveAttribute('href', startUrl);
 
   account.store(projectCollection, newKey, {
     $type: projectCollection, name: 'Maple Desk (own account)', movedFrom: oldUri, createdAt: '2026-12-05T10:00:00Z',
@@ -361,47 +361,60 @@ test('the holder’s offer says where the other account will see it', async ({ p
   const account = await mockAccount({ existing: true });
   offerTo(account, reader);
   await page.goto(editorProjectUrl);
-  await expect(handover(page)).toContainText('It shows under Offered to you on their Your projects page when they sign in with @reader.example.');
+  await expect(handover(page)).toContainText('It shows on their Notifications and Your projects pages when they sign in with @reader.example.');
 });
 
-test('Notifications lists what needs the account, newest first, and clears the count once seen', async ({ page, mockAccount }) => {
+test('Notifications groups what needs the account by what it asks, and marks only unseen events new', async ({ page, mockAccount }) => {
   const account = await mockAccount({ existing: true, signedInAs: reader });
   offerTo(account, reader, { updatedAt: '2026-12-06T10:00:00Z' });
-  // Another account's page names the reader as a contributor, more recently.
+  // Another account's page names the reader as a contributor.
   account.store(projectCollection, '3mwcj3b6uak4c', {
     $type: projectCollection, name: 'Repair Café', contributors: [reader], createdAt: '2026-12-08T10:00:00Z',
   }, contributor);
   await page.goto('/notifications');
-  const fresh = page.getByRole('region', { name: 'New since your last visit: 2' });
-  const items = fresh.getByRole('listitem');
-  await expect(items).toHaveCount(2);
-  await expect(items.nth(0)).toContainText('Repair Café names you as a contributor.');
-  await expect(items.nth(0)).toContainText('8 December 2026');
-  await expect(items.nth(1)).toContainText(`${holderName} offered you ${mapleDesk.project.name}.`);
-  await expect(items.nth(1).getByRole('link', { name: 'Start your page from this one' })).toHaveAttribute('href', startUrl);
+  await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeFocused();
+  const step = page.getByRole('region', { name: 'Needs your step' });
+  await expect(step.getByRole('listitem')).toHaveCount(1);
+  await expect(step).toContainText(`New: ${mapleDesk.project.name}, offered by ${holderName}.`);
+  await expect(step).toContainText('Page updated 6 December 2026');
+  await expect(step.getByRole('link', { name: `Start your page from ${mapleDesk.project.name}` })).toHaveAttribute('href', startUrl);
+  const named = page.getByRole('region', { name: 'Projects that name you' });
+  await expect(named).toContainText('New: Repair Café names you as a contributor.');
+  await expect(named.getByRole('button')).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
-  // A second visit has nothing new: both move to Earlier, and the nav has no count.
+  // An edit to a page already seen doesn't make it new again.
+  account.store(projectCollection, '3mwcj3b6uak4c', {
+    $type: projectCollection, name: 'Repair Café', contributors: [reader], createdAt: '2026-12-08T10:00:00Z', updatedAt: '2026-12-10T10:00:00Z',
+  }, contributor);
   await page.reload();
-  await expect(page.getByRole('region', { name: 'Earlier' }).getByRole('listitem')).toHaveCount(2);
-  await expect(page.getByRole('region', { name: /New since/ })).toHaveCount(0);
-  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
+  await expect(named).toContainText('Repair Café names you as a contributor.');
+  await expect(page.locator('main')).not.toContainText('New:');
+  // Once they've started their page, the offer waits on the holder instead.
+  account.store(projectCollection, newKey, {
+    $type: projectCollection, name: 'Maple Desk (own account)', movedFrom: oldUri, createdAt: '2026-12-09T10:00:00Z',
+  }, reader);
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Needs your step' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Waiting on others' })).toContainText(`You started your page: open it. ${holderName} still needs to mark theirs moved.`);
   expect(account.writes).toEqual([]);
 });
 
-test('the navigation counts what is new since the last visit to Notifications', async ({ page, mockAccount }) => {
+test('the navigation counts what is new, and the holder sees offers still waiting on the other account', async ({ page, mockAccount }) => {
   const account = await mockAccount({ existing: true });
   offerTo(account, reader);
+  await page.goto('/notifications');
+  await expect(page.getByRole('region', { name: 'Waiting on others' })).toContainText(`${mapleDesk.project.name}, offered to @reader.example. They haven’t started their page yet.`);
   account.store(projectCollection, newKey, {
     $type: projectCollection, name: 'Maple Desk (own account)', movedFrom: oldUri, createdAt: '2026-12-05T10:00:00Z',
   }, reader);
-  await page.goto('/projects/edit');
+  // A write elsewhere in the app would clear the cached count; a new page load does too.
   await page.goto('/privacy');
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
   await expect(nav.getByRole('link', { name: 'Notifications (1 new)' })).toBeVisible();
   await nav.getByRole('link', { name: 'Notifications (1 new)' }).click();
-  const waiting = page.getByRole('region', { name: 'New since your last visit: 1' });
-  await expect(waiting).toContainText(`@reader.example started their page from ${mapleDesk.project.name}: Maple Desk (own account). Mark yours moved to finish the handover.`);
-  await expect(waiting.getByRole('link', { name: `Mark ${mapleDesk.project.name} moved` })).toHaveAttribute('href', `${editorProjectUrl}#handover`);
+  const step = page.getByRole('region', { name: 'Needs your step' });
+  await expect(step).toContainText(`New: @reader.example started their page from ${mapleDesk.project.name}: Maple Desk (own account).`);
+  await expect(step.getByRole('link', { name: `Mark ${mapleDesk.project.name} moved` })).toHaveAttribute('href', `${editorProjectUrl}#handover`);
   await expect(nav.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
 });
 

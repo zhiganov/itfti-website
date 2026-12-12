@@ -12,7 +12,7 @@ import { el, link, field, notice, supportLinkField } from './dom.js';
 import { identityView, recordView } from './views.js';
 import { accountField, validHandle } from './account-search.js';
 import { handleOf } from './account-names.js';
-import { NOTIFICATIONS_PATH, newNotificationCount, showNotifications } from './notifications.js';
+import { forgetNotificationCount, NOTIFICATIONS_PATH, newNotificationCount, showNotifications } from './notifications.js';
 import { signedInHint } from './signed-in.js';
 import { suppressedDids } from './moderation.js';
 import { publicProject, showProfileProjects } from './project-view.js';
@@ -565,7 +565,8 @@ async function projectEditor(main, path, route, version) {
     reload: () => { dirty = false; render(); },
     replaceEditorKey: (key) => replacePath(projectEditorPath(key)),
     setDirty: (value) => { dirty = value; },
-    setWorking: (value) => { writing = value; },
+    // A finished write can change what needs you, so count again next time.
+    setWorking: (value) => { writing = value; if (!value) forgetNotificationCount(); },
     signOut: async () => {
       if (dirty && !window.confirm('Discard this draft and sign out?')) return;
       try {
@@ -598,8 +599,19 @@ async function notificationsPage(main, version) {
     loginView(main, '', { returnTo: NOTIFICATIONS_PATH });
     return;
   }
+  const ownsRoute = () => version === routeVersion;
   await showNotifications(main, {
-    api, did: signedIn.sub, ownsRoute: () => version === routeVersion,
+    api, did: signedIn.sub, ownsRoute,
+    signOut: async () => {
+      try {
+        await auth.signOut(signedIn);
+        session = null;
+        forgetNotificationCount();
+        if (ownsRoute()) navigate('/', { replace: true });
+      } catch {
+        if (ownsRoute()) main.append(notice('Sign-out could not be confirmed. Try again.', true));
+      }
+    },
     // Clear the count in the navigation once the list has been seen.
     // On a first visit the navigation was drawn before sign-in was known; add the link.
     onSeen: () => {
