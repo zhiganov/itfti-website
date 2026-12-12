@@ -884,3 +884,11 @@ test('an organisation profile needs a legal name and a real year, and without th
   await expect(page.locator('#organisation').getByLabel('Legal name', { exact: true })).toHaveValue('Alex Example Repairs CIC');
   await expect(page.locator('#organisation').getByLabel('Founded', { exact: true })).toHaveValue('2019');
 });
+
+test('the sign-in page offers email sign-up at Certified for people without Bluesky', async ({ page }) => {
+  await fixture(page, { signedIn: false });
+  await page.goto('/edit');
+  const offer = page.locator('.email-sign-up');
+  await expect(offer).toHaveText('No Bluesky account? Create one with your email at Certified, then sign in here.');
+  await expect(offer.getByRole('link', { name: 'Certified', exact: true })).toHaveAttribute('href', 'https://certified.app/');
+});
