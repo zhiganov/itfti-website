@@ -410,3 +410,23 @@ nav a[aria-current="page"] { text-decoration-thickness: 4px; }
 .project-page .organisation-slot:not(:empty) { margin-bottom: 24px; }
 .identity .organisation { margin-top: 8px; }
 .organisation time { white-space: nowrap; }
+
+/* The organisation section in Edit your profile (#136): set apart from the
+   profile's own review by the 4px rule; its preview in the dashed rule. */
+.organisation-editor { margin-top: 44px; padding-top: 24px; border-top: 4px solid var(--ink); }
+.organisation-preview-label { margin: 20px 0 8px; font-size: 1rem; }
+.organisation-preview { padding: 12px 16px; border: 2px dashed var(--ink); margin-bottom: 16px; }
+.organisation-approval { margin-bottom: 20px; }
+.organisation-remove-start { margin-top: 16px; }
+.organisation-preview { margin-bottom: 6px; }
+.organisation-also { margin: 0 0 16px; }
+/* The approval error sits right under its box, as field errors do. */
+.organisation-editor .checkbox-label:has(+ .field-error) { margin-bottom: 0; }
+/* A removal is asked in place, below a 2px rule. */
+.organisation-remove { margin-top: 20px; padding-top: 16px; border-top: 2px solid var(--ink); }
+/* Disabled controls stay in full ink; a dashed rule says "not now". */
+.organisation-editor fieldset:disabled :is(input, select) { opacity: 1; color: var(--ink); -webkit-text-fill-color: var(--ink); border-style: dashed; }
+.organisation-editor fieldset:disabled input[type="checkbox"] {
+  appearance: none; width: 20px; height: 20px; margin: 0; border: 2px dashed var(--ink); background: var(--paper); flex: none;
+}
+.organisation-editor fieldset:disabled input[type="checkbox"]:checked { background: var(--ink); box-shadow: inset 0 0 0 3px var(--paper); }

@@ -19,6 +19,7 @@ import { CONTRIBUTIONS_PATH } from './contributions.js';
 import { suppressedDids } from './moderation.js';
 import { ownerPanel, publicProject, recordDate, showProfileProjects } from './project-view.js';
 import { organisationView, quickly, readOrganisation, showOrganisation } from './organisation.js';
+import { createOrganisationEditor } from './organisation-editor.js';
 import { editProject, listEditableProjects, PROJECTS_PATH, projectEditorPath } from './project-editor.js';
 import { validRkey } from './projects.js';
 import { collectReports, reportEditor } from './report-fields.js';
@@ -231,10 +232,10 @@ async function publicProfile(main, did, version) {
 
 function loginView(main, message = '', { returnTo, account = '' } = {}) {
   document.title = 'Sign in — ItFtI';
-  main.replaceChildren(el('h1', {}, returnTo ? 'Your projects' : 'Your impact profile'),
+  main.replaceChildren(el('h1', {}, returnTo?.startsWith('/projects') ? 'Your projects' : 'Your impact profile'),
     el('p', { className: 'lede' }, 'Sign in with the account that will hold your record.'),
     el('p', {}, 'You’ll approve access on your account provider’s own page. ItFtI never asks for your password.'),
-    el('p', {}, 'The app asks to write profile, project, theory-of-change, funding and contribution records. If you signed in before, approve the new access to use projects, add funding or confirm your part in a project.'),
+    el('p', {}, 'The app asks to write profile, project, theory-of-change, funding and contribution records, and your organisation profile on Certified. If you signed in before, approve the new access to use projects, add funding, confirm your part in a project or save an organisation profile.'),
   );
   const status = el('div', { 'aria-live': 'polite' });
   if (message) status.append(notice(message, true));
@@ -433,6 +434,18 @@ async function editor(main, version) {
     }
   }
 
+  // Its own record, saved on its own; kept across redraws (#136).
+  const organisationEditor = createOrganisationEditor({
+    api, signedIn, identity: identityResult.status === 'fulfilled' ? identityResult.value : null,
+    // Back to /edit, where the section restores what was typed. Unsaved profile
+    // edits are lost on the way, so ask first; false means stay.
+    loginAgain: () => {
+      if (dirty && !window.confirm('Leave without saving your draft?')) return false;
+      dirty = false;
+      loginView(main, '', { account: signedIn.sub });
+      return true;
+    },
+  });
   function draw() {
     if (version !== routeVersion) return;
     const status = statusText && notice(statusText, statusError);
@@ -540,7 +553,7 @@ async function editor(main, version) {
       el('button', { type: 'submit', className: 'button', disabled: writing || importing }, 'Review before publishing'),
       el('p', { className: 'hint' }, loaded.record ? 'Your published version stays unchanged until you approve the next one.' : 'This draft is kept in this tab only. Nothing is saved until you publish.'),
     ));
-    body.append(importForm, form);
+    body.append(importForm, form, organisationEditor.element);
     if (loaded.record) {
       body.append(el('section', { className: 'unpublish-section' },
         el('h2', {}, 'Unpublish this profile'),

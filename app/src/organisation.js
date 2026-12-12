@@ -21,7 +21,7 @@ const countries = (() => {
 })();
 // The lexicon's own examples in plain words; anything else as its author wrote
 // it, so "non-profit" and "LLC" keep their spelling.
-const TYPE_WORDS = { nonprofit: 'nonprofit', ngo: 'NGO', government: 'government', 'social-enterprise': 'social enterprise', cooperative: 'cooperative' };
+export const TYPE_WORDS = { nonprofit: 'nonprofit', ngo: 'NGO', government: 'government', 'social-enterprise': 'social enterprise', cooperative: 'cooperative' };
 const typeWords = (value) => {
   const text = plain(value, 60);
   return TYPE_WORDS[text.toLowerCase()] || text;
@@ -45,8 +45,10 @@ export async function readOrganisation(api, did) {
   if (ref?.collection === LOCATION) {
     const location = (await api.readRecordAt(ref.did, ref.collection, ref.rkey).catch(() => null))?.record;
     place = plain(location?.name, 120);
-    if (!place && location?.locationType === 'country-code' && typeof location.location === 'string') {
-      try { place = countries?.of(location.location.trim().toUpperCase()) || ''; } catch { place = ''; }
+    // A country code can be a plain string or Certified's {string} form.
+    const code = typeof location?.location === 'string' ? location.location : location?.location?.string;
+    if (!place && location?.locationType === 'country-code' && typeof code === 'string') {
+      try { place = countries?.of(code.trim().toUpperCase()) || ''; } catch { place = ''; }
     }
   }
   return [legalName, types.join(', '), place, founded && { founded }].filter(Boolean);
