@@ -18,6 +18,7 @@ import { confirmPart } from './contribution-editor.js';
 import { CONTRIBUTIONS_PATH } from './contributions.js';
 import { suppressedDids } from './moderation.js';
 import { ownerPanel, publicProject, recordDate, showProfileProjects } from './project-view.js';
+import { organisationView, quickly, readOrganisation, showOrganisation } from './organisation.js';
 import { editProject, listEditableProjects, PROJECTS_PATH, projectEditorPath } from './project-editor.js';
 import { validRkey } from './projects.js';
 import { collectReports, reportEditor } from './report-fields.js';
@@ -177,6 +178,7 @@ async function publicProfile(main, did, version) {
     return;
   }
   main.append(notice('Reading the profile from its owner’s account…'));
+  const organisationRead = readOrganisation(api, did).catch(() => null);
   const [recordResult, identityResult] = await Promise.allSettled([api.readRecord(did), api.readIdentity(did)]);
   if (version !== routeVersion) return;
   main.replaceChildren();
@@ -205,9 +207,15 @@ async function publicProfile(main, did, version) {
     return;
   }
   document.title = `${identity?.displayName?.trim() || handleOf(identity) || 'Impact profile'} — impact profile`;
+  // The account's organisation profile, if it has one (#136), in the name column.
+  const organisation = el('div', { className: 'organisation-slot' });
+  const organisationEarly = await quickly(organisationRead);
+  if (version !== routeVersion) return;
+  if (organisationEarly) organisation.replaceChildren(organisationView(organisationEarly, did));
+  else if (organisationEarly === undefined) void showOrganisation(organisation, api, did, organisationRead);
   // append() would print a skipped part as "false", so leave those out.
   main.append(...[el('h1', { className: 'profile-heading' }, 'Impact profile'),
-    identityView(did, identity, identity ? '' : 'Bluesky details could not be loaded.'),
+    identityView(did, identity, identity ? '' : 'Bluesky details could not be loaded.', organisation),
     own && el('p', { className: 'profile-edit' }, link('/edit', 'Edit your profile', { className: 'owner-edit' })),
     recordView(record),
     el('section', { className: 'record-source' },

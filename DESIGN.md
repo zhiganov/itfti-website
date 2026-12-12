@@ -242,6 +242,15 @@ Dates are en-GB long dates in UTC, such as "4 December 2026". Each is a `time` e
 #### Provenance byline
 A hint line (0.875rem) under a project's h1: "Published by [account link]. Updated [date]." On an unclaimed page the disclosure replaces it. That aside says who made the page and that the project hasn't claimed it, and closes with a 2px rule. The date stays on one line. Under the byline the project's summary comes first, then its status in hint size.
 
+#### Organisation line
+When the account holding a page runs the project, or on its profile page, and the account has a Hypercerts organisation profile with a legal name, one group follows the byline (on a profile page, the bio in the name column). Both lines are hint size:
+- "Organisation: [legal name] · [type] · [place] · founded [year]". Parts the profile leaves out are left out. The legal name is cut at about 120 characters, at a word. Up to three types show: the lexicon's own examples in plain words ("social enterprise", "NGO"), anything else as its author wrote it. The place is the location's name, or the country for a country code.
+- "From its organisation profile on Certified. ItFtI doesn't check it." "Certified" links to the organisation's page on certified.app (`https://certified.app/[did]`).
+
+The founding year is a `time` element, kept on one line with "founded".
+
+The group has no gap to the byline, and the usual 24px before the summary. The page waits up to about a second for it, so it's usually in the first paint; a slower answer fills in later. With no profile, no legal name, or an unlisted profile, there is no line. Unclaimed pages and funder pages never show one.
+
 #### About this record
 The colophon closes every project page, after the same 4px rule as the other sections; its text keeps an 850px measure. It names who published the record ("Published by @handle, the account that runs this project.", or "…, the account that made this page, not by the project.") and says ItFtI does not certify its claims. A claimed page gives the update date once, in its byline; an unclaimed page has no byline, so the colophon gives it. Then a link to the source record, the record URI at 0.8125rem, and a "Refresh from source" text button. On profile pages the project list is placed before it, so provenance still closes the page.
 

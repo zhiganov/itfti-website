@@ -381,6 +381,41 @@ test('a report that is a record keeps its title on the link and says what the re
   expect(await report.locator('.record-preview').evaluate((node) => getComputedStyle(node).fontWeight)).toBe('400');
 });
 
+test('a project page run by its holder shows the holder’s organisation profile; an unclaimed page doesn’t', async ({ page }) => {
+  const organisation = {
+    [`${owner}/app.certified.actor.organization/self`]: { $type: 'app.certified.actor.organization', legalName: 'Maple Desk CIC',
+      organizationType: ['social-enterprise'], foundedDate: '2019-04-01T00:00:00Z', createdAt: '2026-01-01T00:00:00Z' },
+  };
+  await mockProjectRequests(page, { cited: organisation });
+  await page.goto(projectUrl);
+  await expect(page.locator('.organisation-line')).toHaveText('Organisation: Maple Desk CIC · social enterprise · founded 2019');
+  await expect(page.locator('.organisation-source')).toHaveText('From its organisation profile on Certified. ItFtI doesn’t check it.');
+  await expect(page.locator('.organisation-source').getByRole('link', { name: 'Certified', exact: true }))
+    .toHaveAttribute('href', `https://certified.app/${owner}`);
+  await expect(page.locator('.organisation-line time')).toHaveAttribute('datetime', '2019');
+  // Grouped with the byline, apart from the summary below it.
+  const gap = await page.evaluate(() => {
+    const source = document.querySelector('.organisation-source').getBoundingClientRect();
+    const next = document.querySelector('.organisation-slot').nextElementSibling.getBoundingClientRect();
+    return next.top - source.bottom;
+  });
+  expect(gap).toBeGreaterThanOrEqual(16);
+  await mockProjectRequests(page, { cited: organisation, project: { unclaimed: true } });
+  await page.goto(projectUrl);
+  await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
+  await expect(page.locator('.organisation-line')).toHaveCount(0);
+});
+
+test('a profile page shows the account’s organisation profile in the name column', async ({ page }) => {
+  await mockProjectRequests(page, { cited: {
+    [`${owner}/app.certified.actor.organization/self`]: { $type: 'app.certified.actor.organization', legalName: 'Maple Desk CIC',
+      organizationType: ['cooperative'], createdAt: '2026-01-01T00:00:00Z' },
+  } });
+  await page.goto(`/profile/${encodeURIComponent(owner)}`);
+  await expect(page.locator('.identity .organisation-line')).toHaveText('Organisation: Maple Desk CIC · cooperative');
+  await expect(page.locator('.identity .organisation-source')).toContainText('ItFtI doesn’t check it.');
+});
+
 test('what others say on Hypercerts follows Funding, each with its source, and is absent when there is nothing', async ({ page }) => {
   const pageUri = `at://${owner}/${projectCollection}/${projectKey}`;
   const ref = { uri: pageUri, cid: 'bafy' };

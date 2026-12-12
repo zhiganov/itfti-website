@@ -402,3 +402,11 @@ nav a[aria-current="page"] { text-decoration-thickness: 4px; }
 .hypercerts-list .hypercerts-line { margin: 0; }
 .hypercerts-list .record-preview-detail { max-width: 68ch; }
 .hypercerts-list .hypercerts-source { margin: 4px 0 0; }
+
+/* An account's organisation profile (#136): hint size, grouped with the
+   byline above it, the gap to the summary after the group. */
+.organisation p { margin: 0; font-size: .875rem; line-height: 1.6; overflow-wrap: anywhere; }
+.project-byline:has(+ .organisation-slot:not(:empty)) { margin-bottom: 0; }
+.project-page .organisation-slot:not(:empty) { margin-bottom: 24px; }
+.identity .organisation { margin-top: 8px; }
+.organisation time { white-space: nowrap; }
