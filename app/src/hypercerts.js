@@ -91,7 +91,10 @@ export async function hypercertsAbout(subjectUri, fetcher = boundedFetch) {
 
 // A no-break space before each dot, so a line never starts with one.
 const dated = (date) => date && ['\u00a0· ', el('time', { datetime: date, className: 'record-date' }, longDate(date))];
-const account = (name) => el('span', { className: 'account-name' }, name);
+// Handles stay whole: a non-breaking hyphen means "@reader-one" never splits
+// at its hyphen, while a handle longer than the line can still break (the
+// page's overflow-wrap) instead of widening the page.
+const account = (name) => el('span', { className: 'account-name' }, name.replaceAll('-', '\u2011'));
 
 function itemView(item, names) {
   const who = (did) => names.get(did) || NO_HANDLE;

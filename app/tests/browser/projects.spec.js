@@ -411,7 +411,7 @@ test('what others say on Hypercerts follows Funding, each with its source, and i
   await expect(others).not.toContainText('Our own notes');
   await expect(items.nth(0).locator('.hypercerts-line')).toHaveText('Testimonial added by @mira.example · 1 June 2026: What a visitor told us');
   await expect(items.nth(0).getByRole('link', { name: 'What a visitor told us', exact: true })).toHaveAttribute('href', 'https://example.org/visit');
-  await expect(items.nth(1).locator('.hypercerts-line')).toHaveText('Review published by @mira.example · 1 May 2026 · evaluators named: @reader-one.example');
+  await expect(items.nth(1).locator('.hypercerts-line')).toHaveText('Review published by @mira.example · 1 May 2026 · evaluators named: @reader\u2011one.example');
   await expect(items.nth(1).locator('q')).toHaveText('The drop-ins reached the people they set out to reach.');
   await expect(items.nth(2).locator('.hypercerts-line')).toHaveText('@mira.example acknowledged this page · 1 April 2026');
   await expect(items.nth(2).locator('.hypercerts-source')).toContainText('Published by @mira.example via Hypercerts');
