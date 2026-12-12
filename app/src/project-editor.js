@@ -12,7 +12,7 @@ import {
 } from './projects.js';
 import { contributorSection, projectDetails, projectTheories, theorySection, unclaimedNotice } from './project-view.js';
 import { collectProjectFields, fieldsFromProject, makeProjectRecord, projectForm } from './project-form.js';
-import { createFundingEditor } from './funding-editor.js';
+import { createFundingEditor, draftRow } from './funding-editor.js';
 
 export const PROJECTS_PATH = '/projects/edit';
 export const projectEditorPath = (key) => `${PROJECTS_PATH}/${key ? encodeURIComponent(key) : 'new'}`;
@@ -153,6 +153,38 @@ function projectChanged(previous, candidate) {
 }
 
 const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' };
+
+// An imported draft's project details and theory of change are kept on this
+// device until each is published or discarded, as funding drafts are. A new
+// project's draft keeps its funding too, until the project exists.
+const projectDraftKey = (did, key) => `itfti.projectDraft.${did}.${key || 'new'}`;
+
+function readProjectDraft(storageKey) {
+  try {
+    const stored = JSON.parse(localStorage.getItem(storageKey) || 'null');
+    return stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+function forgetProjectDraft(storageKey) {
+  try { localStorage.removeItem(storageKey); } catch { /* Nothing was kept. */ }
+}
+
+// Only fields of the form's own shape come back from storage.
+function keptFields(fields, stored) {
+  const next = { ...fields };
+  if (!stored || typeof stored !== 'object') return next;
+  for (const [name, value] of Object.entries(fields)) {
+    const kept = stored[name];
+    if (kept !== undefined && Array.isArray(kept) === Array.isArray(value) && typeof kept === typeof value) next[name] = kept;
+  }
+  return next;
+}
+
+// The editor's tabs, one per kind of record. Each publishes on its own.
+const TABS = [['details', 'Details'], ['theory', 'Theory of change'], ['funding', 'Funding'], ['handover', 'Handover and removal']];
 const ADD_MODES = new Set(['theory', 'reading']);
 
 // The app publishes theories but doesn't write them: ItF drafts one with the
@@ -179,7 +211,7 @@ function draftImport({ pasted, open, onToggle, onImport, onPasteChange }) {
     event.preventDefault();
     onImport(new FormData(form).get('project-draft-json'), file.querySelector('input').files[0]);
   } },
-  el('p', {}, 'A draft can hold project details, a theory of change and funding entries. Each part lands in its own section below, and each is published on its own, after you review it.'),
+  el('p', {}, 'A draft can hold project details, a theory of change and funding entries. Each part lands in its own tab below, and each is published on its own, after you review it.'),
   el('p', { className: 'hint' }, 'Paste the JSON or choose the file. ItF prepares drafts in your AI agent. ',
     link(`${ITF_INSTALL_URL}#install`, 'Get ItF (opens in a new tab)', NEW_TAB), '.'),
   field('Project draft JSON', 'project-draft-json', pasted, {
@@ -266,14 +298,21 @@ export async function editProject(main, context, key) {
   let statusError = false;
   let statusSlot;
   let pasted = '';
-  let importOpen = true;
   const addParam = new URLSearchParams(window.location.search).get('add');
   const addMode = key && ADD_MODES.has(addParam) ? addParam : null;
+  // A new project starts from the import; an existing one keeps it closed.
+  let importOpen = !key || !!addMode;
+  let tab = addMode ? 'theory' : key && window.location.hash === '#handover' ? 'handover' : 'details';
+  let theoryCandidate = null;
+  let draftKept = true;
+  // What the last import or discard did, said where it happened: in the import
+  // result, or at the top of the tab acted in.
+  let importNote = '';
+  let tabNotice = null;
   let guideFocused = false;
   let form;
   let fundingEditor = null;
   let stagedFunding = [];
-  let importedFunding = 0;
   let importedDetails = false;
   // Handing a page over: the holder's offer, and the page offered to this account.
   let offer = null;
@@ -297,7 +336,7 @@ export async function editProject(main, context, key) {
     if (!fundingEditor) {
       fundingEditor = createFundingEditor({
         api, signedIn, project: () => loaded, ownsRoute, loginAgain, setDirty: setFundingDirty,
-        publicUrl: () => projectPath(did, key),
+        publicUrl: () => projectPath(did, key), onStagedChange: () => updateMarks(),
       });
       if (stagedFunding.length) fundingEditor.stage(stagedFunding);
       stagedFunding = [];
@@ -307,6 +346,31 @@ export async function editProject(main, context, key) {
 
   function collect() {
     if (form) fields = collectProjectFields(form, fields);
+  }
+
+  // Keep this project's waiting draft parts on this device. A page started
+  // from an offer isn't kept: the offer itself is where it comes from.
+  function keepDraft() {
+    if (offered && !loaded) return;
+    const draft = {
+      ...(importedDetails && { fields, readings: draftReadings }),
+      ...(stagedTheory && { theory: stagedTheory }),
+      ...(!loaded && stagedFunding.length && { funding: stagedFunding }),
+    };
+    try {
+      if (Object.keys(draft).length) localStorage.setItem(projectDraftKey(did, key), JSON.stringify(draft));
+      else localStorage.removeItem(projectDraftKey(did, key));
+      draftKept = true;
+    } catch {
+      draftKept = false;
+    }
+  }
+
+  // Once a new project has its own address, its draft moves there.
+  function moveDraftTo(newKey) {
+    forgetProjectDraft(projectDraftKey(did, null));
+    key = newKey;
+    keepDraft();
   }
 
   // The offered page's theory comes across only as the new owner chooses.
@@ -482,6 +546,10 @@ export async function editProject(main, context, key) {
   function setStatus(text = '', error = false) {
     statusText = text;
     statusError = error;
+    if (text) {
+      importNote = '';
+      tabNotice = null;
+    }
   }
 
   function showStatus() {
@@ -569,15 +637,14 @@ export async function editProject(main, context, key) {
       });
       if (openingProject) {
         loaded = target;
-        key = targetKey;
         fields = targetFields;
         stagedTheory = null;
         fundingEditor = null;
         stagedFunding = [];
+        moveDraftTo(targetKey);
         replaceEditorKey(key);
       }
-      importedFunding = draft.funding?.length ?? 0;
-      importedDetails = !!draft.project;
+      importedDetails ||= !!draft.project;
       if (draft.funding) {
         if (loaded) fundingPanel();
         if (fundingEditor) fundingEditor.stage(structuredClone(draft.funding));
@@ -595,19 +662,22 @@ export async function editProject(main, context, key) {
         if (offered) theoryChoice = null;
       }
       candidate = null;
+      theoryCandidate = null;
       removal = null;
       pasted = '';
       importOpen = false;
+      keepDraft();
       setDirty(true);
-      setStatus('Draft imported into this tab. Review it before publishing.');
-    }, { redraw: false, focus: '.project-import-result, #name' });
+      setStatus();
+      importNote = draftKept ? 'Draft imported. Each part is kept on this device until you publish or discard it.'
+        : 'Draft imported into this tab. Review it before publishing.';
+    }, { redraw: false, focus: '.project-import-result' });
   }
 
   async function review(event) {
     event.preventDefault();
     collect();
     await run('Checking the project…', async () => {
-      checkTheoryForProject(stagedTheory, fields);
       const unchanged = loaded && recordsEqual(fields, fieldsFromProject(loaded.record));
       const project = unchanged && !draftReadings ? loaded.record : await makeProjectRecord(fields, loaded?.record, api.resolveDid);
       if (!ownsRoute()) return;
@@ -623,13 +693,13 @@ export async function editProject(main, context, key) {
         if (!ownsRoute()) return;
       }
       const writeProject = projectChanged(loaded?.record, project);
-      if (!writeProject && !stagedTheory) throw new Error('Make a change or import a theory before publishing.');
+      if (!writeProject) throw new Error('Make a change before publishing.');
       const [contributors, holder] = await Promise.all([
         project.contributors?.length ? contributorSection(api, project.contributors, project.unclaimed, loaded?.uri || '') : null,
         project.unclaimed && projectPageHolder(api, did),
       ]);
       if (!ownsRoute()) return;
-      candidate = { project, writeProject, theory: stagedTheory, contributors, holder };
+      candidate = { project, contributors, holder };
       removal = null;
       setDirty(true);
       setStatus();
@@ -663,9 +733,7 @@ export async function editProject(main, context, key) {
       if (confirmed && recordsEqual(confirmed.record, record)) result = confirmed;
       else {
         if (error.mustReload && !error.uncertain) throw error;
-        const projectState = candidate?.writeProject
-          ? (confirmed === null ? 'The project was published without its theory.' : 'The project was published. The theory write could not be confirmed.')
-          : 'The new theory could not be confirmed.';
+        const projectState = 'The new theory could not be confirmed.';
         needsApproval = error.code === 'ProjectPermissionRequired';
         const problem = needsApproval ? error.message : 'Retry checks for this version before writing it again.';
         setStatus(`${projectState}\n${problem}`, true);
@@ -678,52 +746,112 @@ export async function editProject(main, context, key) {
     stagedTheory = null;
   }
 
+  // The details publish on their own. A waiting theory of change stays in its tab.
   async function publish() {
     if (!candidate || pendingTheory) return;
     await run('Publishing the approved content…', async () => {
-      if (candidate.writeProject) {
-        if (candidate.project.movedFrom && !key) await checkStillOffered();
-        const projectKey = key || newProjectKey();
-        const saved = key
-          ? await api.updateProject(signedIn, key, candidate.project, loaded.cid)
-          : await api.createProject(signedIn, candidate.project, projectKey);
-        if (!ownsRoute()) return;
-        loaded = {
-          ...saved, record: candidate.project, theories: loaded?.theories || [],
-          origin: loaded?.origin ?? (offered && { did: offered.did, key: offered.key, name: offered.record.name, holderName: offered.holderName, state: 'waiting' }),
-        };
-        if (!key) {
-          key = projectKey;
-          replaceEditorKey(key);
-        }
-      } else await verifyProjectVersion();
+      if (candidate.project.movedFrom && !key) await checkStillOffered();
+      const projectKey = key || newProjectKey();
+      const saved = key
+        ? await api.updateProject(signedIn, key, candidate.project, loaded.cid)
+        : await api.createProject(signedIn, candidate.project, projectKey);
       if (!ownsRoute()) return;
-      if (candidate.theory) {
-        pendingTheory = { key: newProjectKey(), record: theoryRecord(candidate.theory, loaded) };
-        await savePendingTheory();
+      loaded = {
+        ...saved, record: candidate.project, theories: loaded?.theories || [],
+        origin: loaded?.origin ?? (offered && { did: offered.did, key: offered.key, name: offered.record.name, holderName: offered.holderName, state: 'waiting' }),
+      };
+      if (!key) {
+        moveDraftTo(projectKey);
+        replaceEditorKey(key);
       }
-      if (!pendingTheory && ownsRoute()) finishPublish();
+      finishPublish();
     });
+  }
+
+  // "your theory of change and 2 funding entries": what other tabs still hold.
+  function stillWaiting() {
+    const funding = fundingEditor ? fundingEditor.waiting() : stagedFunding.length;
+    return [stagedTheory && 'your theory of change',
+      funding > 0 && (funding === 1 ? '1 funding entry' : `${funding} funding entries`)].filter(Boolean).join(' and ');
   }
 
   function finishPublish() {
     candidate = null;
-    stagedTheory = null;
     importedDetails = false;
     draftReadings = null;
     fields = fieldsFromProject(loaded.record);
-    setDirty(false);
     const drafts = offered && offered.funding.length
       ? ` Review the funding ${offered.funding.length === 1 ? 'draft' : 'drafts'} under Funding.` : '';
     setStatus(offered && loaded.origin?.state === 'waiting'
-      ? `Published to your account. ${offered.holderName} can now mark the old page moved.${drafts}` : 'Published to your account.');
+      ? `Published to your account. ${offered.holderName} can now mark the old page moved.${drafts}`
+      : stillWaiting() ? `Published to your account. Still waiting: ${stillWaiting()}, in their own tabs.` : 'Published to your account.');
     offered = null;
+    keepDraft();
+    setDirty(!!stagedTheory);
+  }
+
+  // A theory of change has its own review and approval, once the project exists.
+  async function reviewTheory() {
+    collect();
+    await run('Checking the theory of change…', async () => {
+      checkTheoryForProject(stagedTheory, loaded.record);
+      theoryRecord(stagedTheory, loaded);
+      const holder = loaded.record.unclaimed ? await projectPageHolder(api, did) : null;
+      if (!ownsRoute()) return;
+      theoryCandidate = { theory: stagedTheory, holder };
+      removal = null;
+      setStatus();
+    }, { focus: 'h1' });
+  }
+
+  async function publishTheory() {
+    if (!theoryCandidate || pendingTheory) return;
+    await run('Publishing the approved content…', async () => {
+      await verifyProjectVersion();
+      if (!ownsRoute()) return;
+      pendingTheory = { key: newProjectKey(), record: theoryRecord(theoryCandidate.theory, loaded) };
+      await savePendingTheory();
+      if (!pendingTheory && ownsRoute()) finishTheory();
+    });
+  }
+
+  function finishTheory() {
+    theoryCandidate = null;
+    stagedTheory = null;
+    tab = 'theory';
+    keepDraft();
+    setDirty(importedDetails);
+    setStatus('Published to your account.');
+  }
+
+  function discardTheory() {
+    collect();
+    stagedTheory = null;
+    theoryCandidate = null;
+    if (offered && !loaded) theoryChoice = 'leave';
+    keepDraft();
+    setStatus();
+    tabNotice = { tab: 'theory', text: 'Theory of change draft discarded.' };
+    draw();
+    main.querySelector('.tab-notice .notice')?.focus();
+  }
+
+  function discardDetails() {
+    importedDetails = false;
+    draftReadings = null;
+    fields = fieldsFromProject(loaded?.record);
+    keepDraft();
+    setDirty(!!stagedTheory);
+    setStatus();
+    importNote = 'Draft details discarded.';
+    draw();
+    main.querySelector('.project-import-result')?.focus();
   }
 
   function retryTheory() {
     return run('Checking and publishing only the theory…', async () => {
       await savePendingTheory({ retry: true });
-      if (!pendingTheory && ownsRoute()) finishPublish();
+      if (!pendingTheory && ownsRoute()) finishTheory();
     });
   }
 
@@ -985,34 +1113,40 @@ export async function editProject(main, context, key) {
     ];
   }
 
+  // How many funding drafts wait: in the Funding tab once the project exists,
+  // otherwise with the new project's draft.
+  function waitingFunding() {
+    if (loaded) return fundingEditor?.waiting() ?? 0;
+    return offered ? 0 : stagedFunding.length;
+  }
+
   // What a draft brought in and where each part is reviewed. Buttons, not
   // hash links, so the page doesn't navigate and drop the draft.
   function importResult() {
-    const theory = stagedTheory && !(offered && !loaded && theoryChoice);
-    const funding = importedFunding > 0 && !(offered && !loaded);
-    if (!importedDetails && !theory && !funding) return null;
-    const goTo = (selector, label) => el('button', { type: 'button', className: 'text-button', onClick: () => {
+    const theory = stagedTheory && !(offered && !loaded);
+    const funding = waitingFunding();
+    if (!importedDetails && !theory && !funding) return importNote ? el('div', { className: 'project-import-result', tabindex: '-1' }, notice(importNote)) : null;
+    const goTo = (id, selector, label) => el('button', { type: 'button', className: 'text-button', onClick: () => {
+      selectTab(id);
       const target = main.querySelector(selector);
       target?.scrollIntoView({ block: 'start' });
       target?.focus({ preventScroll: true });
     } }, label);
-    const count = importedFunding === 1 ? '1 funding entry' : `${importedFunding} funding entries`;
-    return el('div', { className: 'review-note project-import-result', tabindex: '-1' },
-      el('p', {}, 'From your draft:'),
+    const row = (part, state, ...steps) => el('li', {}, el('strong', {}, part), `: ${state}`, steps.map((step) => [' · ', step]));
+    return el('section', { className: 'project-import-result', tabindex: '-1', 'aria-labelledby': 'import-result-title' },
+      el('h3', { id: 'import-result-title' }, 'What your draft brought'),
+      importNote && notice(importNote),
       el('ul', { className: 'import-parts' },
-        importedDetails && el('li', {}, 'Project details: filled in below. ', goTo('#name', 'Review the details')),
-        theory && el('li', {}, `Theory of change: “${stagedTheory.title}”, shown when you review the project. `,
-          el('button', { type: 'button', className: 'text-button', onClick: () => {
-            collect(); stagedTheory = null; setStatus('Theory draft removed from this tab.'); draw();
-          } }, 'Remove theory draft')),
-        funding && el('li', {}, loaded
-          ? [`${count}: waiting under Funding, kept on this device. `, goTo('#funding', 'Review funding')]
-          : `${count}: waiting until the project is published, then reviewed under Funding.`)));
+        importedDetails && row('Project details', 'updated', goTo('details', '#name', 'Review in Details'),
+          el('button', { type: 'button', className: 'text-button', onClick: () => { collect(); discardDetails(); } },
+            'Discard', el('span', { className: 'sr-only' }, ' the draft details'))),
+        theory && row('Theory of change', 'waiting', goTo('theory', '#theory-waiting', 'Review in Theory of change')),
+        funding > 0 && row(funding === 1 ? '1 funding entry' : `${funding} funding entries`, 'waiting', goTo('funding', '#funding', 'Review in Funding'))));
   }
 
   function preview() {
     const { project, holder, contributors } = candidate;
-    const theory = candidate.theory || versionsFor(project)[0]?.record;
+    const theory = versionsFor(project)[0]?.record;
     const backToEditing = () => {
       candidate = null;
       draw();
@@ -1026,6 +1160,7 @@ export async function editProject(main, context, key) {
     return [
       el('div', { className: 'review-note project-preview-intro' },
         el('p', {}, 'This is a preview. Publishing will save the approved content as public records in your account.'),
+        stillWaiting() && el('p', {}, 'This publishes the project details only. Your theory of change and funding drafts publish from their own tabs.'),
         offered && !loaded && el('p', {}, `It starts from ${offered.record.name} by ${offered.holderName}. After you publish, they mark that page moved.`),
         el('button', { className: 'text-button', onClick: backToEditing }, 'Back to editing')),
       el('article', { className: 'project-preview' }, el('h2', { className: 'preview-project-name' }, project.name),
@@ -1038,17 +1173,146 @@ export async function editProject(main, context, key) {
     ];
   }
 
+  function theoryPreview() {
+    const { theory, holder } = theoryCandidate;
+    const backToEditing = () => {
+      theoryCandidate = null;
+      draw();
+      main.querySelector('h1')?.focus();
+    };
+    const approve = el('input', { type: 'checkbox', onChange: (event) => {
+      publishButton.disabled = !event.target.checked;
+    } });
+    const publishButton = button('Publish theory of change', publishTheory);
+    publishButton.disabled = true;
+    return [
+      el('div', { className: 'review-note project-preview-intro' },
+        el('p', {}, 'This is a preview. Publishing will save the approved content as public records in your account.'),
+        el('button', { className: 'text-button', onClick: backToEditing }, 'Back to editing')),
+      el('article', { className: 'project-preview' }, el('h2', { className: 'preview-project-name' }, loaded.record.name),
+        holder && unclaimedNotice(loaded.record, holder, true),
+        theorySection(theory, holder, { projectName: loaded.record.name })),
+      el('section', { className: 'publication-confirmation' }, el('h2', {}, 'Ready to make this public?'),
+        el('p', {}, 'Other services may keep copies of public records.'),
+        el('label', { className: 'checkbox-label' }, approve, 'I approve this content for anyone to read.'),
+        actions(publishButton, button('Back to editing', backToEditing, true))),
+    ];
+  }
+
+  // The theory tab: a waiting draft first, then the published versions.
+  function theoryPanel() {
+    const unclaimed = (loaded?.record ?? fields).unclaimed === true;
+    // A theory that doesn't fit the page as it stands says so here, before review.
+    let mismatch = '';
+    try { checkTheoryForProject(stagedTheory, loaded?.record ?? fields); } catch (error) { mismatch = error.message; }
+    const waiting = stagedTheory && el('div', { className: 'theory-waiting', id: 'theory-waiting', tabindex: '-1' },
+      el('p', {}, el('strong', {}, 'Waiting: '), `${stagedTheory.title}, from your draft`),
+      mismatch && el('p', { className: 'hint' }, mismatch),
+      loaded ? actions(button('Review and publish', reviewTheory), button('Discard', discardTheory, true))
+        : [el('p', { className: 'hint' }, 'Publish the project details first. Your theory of change waits here until then.'),
+          actions(button('Discard', discardTheory, true))]);
+    return [waiting, loaded ? versionList()
+      : !stagedTheory && el('p', {}, unclaimed ? 'No reconstruction has been published.' : 'No stated theory of change has been published.')];
+  }
+
+  // A new project's funding drafts wait here until the project exists.
+  function fundingWaiting() {
+    return el('section', { className: 'editor-section funding-editor', id: 'funding', tabindex: '-1' },
+      el('h2', {}, 'Funding'),
+      stagedFunding.length && !offered ? [
+        el('h3', {}, `Waiting from your draft (${stagedFunding.length})`),
+        el('ul', { className: 'plain-links funding-list funding-drafts' }, stagedFunding.map((draft, index) => draftRow(draft,
+          el('div', { className: 'funding-entry-actions' }, el('button', { type: 'button', className: 'text-button', onClick: () => {
+            collect();
+            stagedFunding = stagedFunding.filter((_, i) => i !== index);
+            keepDraft();
+            setStatus();
+            tabNotice = { tab: 'funding', text: 'Draft entry discarded.' };
+            draw();
+            main.querySelector('.tab-notice .notice')?.focus();
+          } }, 'Discard', el('span', { className: 'sr-only' }, ` ${draft.funder?.name || 'funding entry'}`)))))),
+        el('p', { className: 'hint' }, 'Publish the project details first. Your funding entries wait here until then.'),
+      ] : el('p', {}, 'No funding published for this project yet.'));
+  }
+
+  function tabMarks() {
+    const funding = waitingFunding();
+    return {
+      details: importedDetails ? 'from your draft' : '',
+      theory: stagedTheory ? '1 draft' : '',
+      funding: funding ? `${funding} ${funding === 1 ? 'draft' : 'drafts'}` : '',
+    };
+  }
+
+  function updateMarks() {
+    const marks = tabMarks();
+    for (const [id] of TABS) {
+      const mark = main.querySelector(`#tab-${id} .tab-mark`);
+      if (mark) mark.textContent = marks[id] ? ` · ${marks[id]}` : '';
+    }
+    const result = main.querySelector('.project-import-result');
+    const next = importResult();
+    if (result && next) result.replaceWith(next);
+    else if (result) result.remove();
+  }
+
+  // Switching tabs keeps every panel's state: nothing is redrawn.
+  function selectTab(id, focus = false) {
+    tab = id;
+    for (const button of main.querySelectorAll('[role="tab"]')) {
+      const selected = button.dataset.tab === id;
+      button.setAttribute('aria-selected', String(selected));
+      button.tabIndex = selected ? 0 : -1;
+      if (selected && focus) button.focus();
+    }
+    for (const panel of main.querySelectorAll('[role="tabpanel"]')) panel.hidden = panel.dataset.tab !== id;
+  }
+
+  function tabbed(panels) {
+    const ids = TABS.filter(([id]) => panels[id]);
+    if (!ids.some(([id]) => id === tab)) tab = 'details';
+    const marks = tabMarks();
+    const move = (event, index) => {
+      const last = ids.length - 1;
+      const next = { ArrowRight: index === last ? 0 : index + 1, ArrowLeft: index === 0 ? last : index - 1, Home: 0, End: last }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      selectTab(ids[next][0], true);
+    };
+    return [
+      el('div', { className: 'editor-tabs', role: 'tablist', 'aria-label': 'Parts of this project' },
+        ids.map(([id, label], index) => el('button', {
+          type: 'button', role: 'tab', id: `tab-${id}`, 'data-tab': id, 'aria-controls': `panel-${id}`,
+          'aria-selected': String(id === tab), tabindex: id === tab ? '0' : '-1',
+          onClick: () => selectTab(id), onKeydown: (event) => move(event, index),
+        }, el('span', { className: 'tab-label' }, label), el('span', { className: 'tab-mark' }, marks[id] ? ` · ${marks[id]}` : '')))),
+      ids.map(([id]) => el('section', {
+        className: 'editor-tab', role: 'tabpanel', id: `panel-${id}`, 'data-tab': id, 'aria-labelledby': `tab-${id}`, hidden: id !== tab,
+      }, tabNotice?.tab === id && el('div', { className: 'tab-notice' }, notice(tabNotice.text)), panels[id])),
+    ];
+  }
+
   function draw() {
+    drawView();
+    if (needsApproval && ownsRoute()) {
+      for (const control of main.querySelectorAll('button:not([data-approval]), input, textarea, select')) control.disabled = true;
+    }
+  }
+
+  function drawView() {
     if (!ownsRoute()) return;
     form = null;
     statusSlot = el('div', { className: 'editor-status project-editor-status', 'aria-live': 'polite' });
     const title = removed ? 'Project removed' : moved ? 'Page moved' : pendingTheory ? 'Finish publishing'
-      : candidate ? 'Preview your project' : key ? 'Edit project' : 'New project';
+      : candidate ? 'Preview your project' : theoryCandidate ? 'Preview your theory of change' : key ? 'Edit project' : 'New project';
     main.replaceChildren(heading(title, signOut), statusSlot);
     showStatus();
+    // Signing in again: the drafts stay in view, and only that button works.
     if (needsApproval) {
-      main.append(el('p', {}, 'Signing in again closes the draft in this tab.'), actions(button('Sign in again', loginAgain)));
-      return;
+      const signIn = button('Sign in again', loginAgain);
+      signIn.dataset.approval = '';
+      main.append(el('div', { className: 'editor-approval' }, el('p', {}, draftKept && (importedDetails || stagedTheory) ? 'Your draft is kept on this device while you sign in again.'
+        : 'Signing in again closes the draft in this tab.'), actions(signIn)));
     }
     if (mustReload) {
       main.append(actions(button('Reload from account', reload)));
@@ -1087,11 +1351,20 @@ export async function editProject(main, context, key) {
       main.append(...preview());
       return;
     }
+    if (theoryCandidate) {
+      main.append(...theoryPreview());
+      return;
+    }
     form = projectForm(fields, {
       api,
-      suggestions, onSubmit: review, changeRows, hasTheory: !!stagedTheory,
+      suggestions, onSubmit: review, changeRows,
       onInput: (event) => {
         setDirty(true);
+        // Changes to imported details are kept with the draft.
+        if (importedDetails) {
+          collect();
+          keepDraft();
+        }
         // Whether the new holder runs the project changes the theory choices.
         if (offered && !loaded && event.target.name === 'unclaimed') {
           collect();
@@ -1103,24 +1376,25 @@ export async function editProject(main, context, key) {
       },
       handover: !!(offered && !loaded),
     });
-    main.append(el('div', { className: 'editor-layout project-editor-layout' },
-      el('aside', { className: 'editor-context' },
-        el('h2', {}, loaded?.record.name || 'Your account'),
-        el('p', {}, 'Your account holds the project. Anyone can read it after you publish.'),
-        accountLine,
-        el('ul', { className: 'plain-links' }, el('li', {}, link(PROJECTS_PATH, 'Back to your projects')),
-          publicLink && el('li', {}, publicLink),
-          loaded && el('li', {}, link('#handover', offer ? (offer.started ? `Handover: ${offer.name} is ready` : `Handover: offered to ${offer.name}`)
-            : 'Hand this page over'))),
-      ),
-      el('div', { className: 'editor-body' }, offered && !loaded && offeredPanel(), loaded?.origin && originNote(),
-        addMode && loaded && !stagedTheory && theoryGuide(addMode, loaded), draftImport({
-        pasted, open: importOpen, onImport: importDraft,
-        onToggle: (event) => { if (event.target.isConnected) importOpen = event.target.open; },
-        onPasteChange: (value) => { pasted = value; setDirty(true); },
-      }),
-        importResult(),
-        form, loaded && versionList(), fundingPanel(), loaded && handoverSection(), loaded && removalSection())));
+    main.append(
+      el('ul', { className: 'plain-links editor-links' }, el('li', {}, link(PROJECTS_PATH, 'Back to your projects')),
+        publicLink && el('li', {}, publicLink)),
+      el('div', { className: 'editor-body project-editor-body' },
+        offered && !loaded && offeredPanel(), loaded?.origin && originNote(),
+        addMode && loaded && !stagedTheory && theoryGuide(addMode, loaded),
+        el('div', { className: 'project-import' }, draftImport({
+          pasted, open: importOpen, onImport: importDraft,
+          onToggle: (event) => { if (event.target.isConnected) importOpen = event.target.open; },
+          onPasteChange: (value) => { pasted = value; setDirty(true); },
+        }), importResult()),
+        tabbed({
+          details: [el('p', { className: 'hint tab-intro' }, 'Your theory of change and funding are published from their own tabs.'), form],
+          theory: theoryPanel(),
+          funding: loaded ? fundingPanel() : fundingWaiting(),
+          handover: loaded && [handoverSection(), removalSection()],
+        })),
+      el('footer', { className: 'editor-account' },
+        el('p', {}, 'Your account holds the project. Anyone can read it after you publish.'), accountLine));
     const panel = !offeredFocused && main.querySelector('#offered');
     if (panel) {
       offeredFocused = true;
@@ -1136,13 +1410,25 @@ export async function editProject(main, context, key) {
   function finishWithoutTheory() {
     pendingTheory = null;
     stagedTheory = null;
-    candidate = null;
-    fields = fieldsFromProject(loaded.record);
-    setDirty(false);
-    setStatus('Pending theory discarded from this tab.');
+    theoryCandidate = null;
+    keepDraft();
+    setDirty(importedDetails);
+    setStatus('Pending theory discarded.');
     draw();
   }
 
+  // Bring back draft parts kept on this device for this project.
+  const kept = !offered && readProjectDraft(projectDraftKey(did, key));
+  if (kept) {
+    if (kept.fields) {
+      fields = keptFields(fields, kept.fields);
+      draftReadings = Array.isArray(kept.readings) ? kept.readings : null;
+      importedDetails = true;
+    }
+    if (kept.theory && typeof kept.theory === 'object') stagedTheory = kept.theory;
+    if (!loaded && Array.isArray(kept.funding)) stagedFunding = kept.funding.filter((entry) => entry && typeof entry === 'object');
+    if (importedDetails || stagedTheory || stagedFunding.length) setDirty(true);
+  }
   if (offered && !offered.started) {
     theoryChoice = defaultTheoryChoice();
     applyTheoryChoice();
@@ -1169,10 +1455,6 @@ export async function editProject(main, context, key) {
     if (!ownsRoute()) return;
   }
   draw();
-  // Your projects links straight to a page's handover step.
-  if (window.location.hash === '#handover') {
-    const target = main.querySelector('#handover');
-    target?.scrollIntoView({ block: 'start' });
-    target?.querySelector('h2')?.focus({ preventScroll: true });
-  }
+  // Your projects links straight to a page's handover step, in its tab.
+  if (window.location.hash === '#handover') main.querySelector('#handover h2')?.focus();
 }

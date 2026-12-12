@@ -41,10 +41,47 @@ async function approveAndPublish(page, name) {
   await button.click();
 }
 
+// The editor's tabs. A tab's name can carry a mark, such as "Funding · 2 drafts".
+const tab = (page, name) => page.getByRole('tab', { name: new RegExp(`^${name}`) });
+
+async function openTab(page, name) {
+  await tab(page, name).click();
+  await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true');
+}
+
+// The import starts open for a new project and closed for an existing one.
+async function openImport(page) {
+  const details = page.locator('details.project-draft-import');
+  await expect(details).toBeVisible();
+  if (!await details.evaluate((element) => element.open)) await details.locator('summary').click();
+  await expect(page.getByLabel('Project draft JSON', { exact: true })).toBeVisible();
+}
+
 async function pasteDraft(page, draft = mapleDraft) {
+  await openImport(page);
   await page.getByLabel('Project draft JSON', { exact: true }).fill(JSON.stringify(draft));
   await namedButton(page, 'Import draft').click();
 }
+
+// A waiting theory has its own preview and approval, in its own tab.
+async function reviewTheory(page, title) {
+  await openTab(page, 'Theory of change');
+  const waiting = page.locator('#theory-waiting');
+  await expect(waiting).toContainText(`Waiting: ${title}, from your draft`);
+  await namedButton(waiting, 'Review and publish').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Preview your theory of change' })).toBeVisible();
+}
+
+async function publishWaitingTheory(page, title) {
+  await reviewTheory(page, title);
+  await approveAndPublish(page, 'Publish theory of change');
+  await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
+  await expect(tab(page, 'Theory of change')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#theory-waiting')).toHaveCount(0);
+}
+
+const draftStorageKey = (key = 'new') => `itfti.projectDraft.${owner}.${key}`;
+const storedDraft = (page, key) => page.evaluate((name) => JSON.parse(localStorage.getItem(name) || 'null'), draftStorageKey(key));
 
 async function expectNoOverflow(page, width) {
   await page.evaluate(() => document.fonts.ready);
@@ -210,7 +247,7 @@ test('an edit uses the loaded CID; a conflict requires a fresh read before savin
   expect(Date.parse(account.getRecord(projectCollection, projectKey).value.updatedAt)).not.toBeNaN();
 });
 
-test('at 390px a Maple file previews and publishes project first, and a second import creates a new version', async ({ page, mockAccount }) => {
+test('at 390px a Maple file publishes the project, then its theory from its own tab, and a second import creates a new version', async ({ page, mockAccount }) => {
   const account = await mockAccount();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(newEditorUrl);
@@ -222,7 +259,9 @@ test('at 390px a Maple file previews and publishes project first, and a second i
   await expect(page.locator('.project-import-result')).toBeFocused();
   await expectNoOverflow(page, 390);
   await review(page);
-  await expectMaplePreview(page, 'TD');
+  // The project preview shows only the project. The theory has its own approval.
+  await expect(page.getByRole('heading', { name: mapleDraft.project.name, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: mapleDraft.theoryOfChange.title, exact: true })).toHaveCount(0);
   await expect(namedButton(page.locator('.project-preview-intro'), 'Back to editing')).toBeVisible();
   await expectNoOverflow(page, 390);
   expect(account.writes).toEqual([]);
@@ -230,6 +269,15 @@ test('at 390px a Maple file previews and publishes project first, and a second i
   await approveAndPublish(page, 'Publish project');
   const key = await publishedKey(page);
   const project = account.getRecord(projectCollection, key);
+  expectWrites(account, ['createRecord', projectCollection]);
+
+  await reviewTheory(page, mapleDraft.theoryOfChange.title);
+  await expectMaplePreview(page, 'TD');
+  await expectNoOverflow(page, 390);
+  expect(account.writes).toHaveLength(1);
+  await approveAndPublish(page, 'Publish theory of change');
+  await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
+  await expect(page.locator('#theory-waiting')).toHaveCount(0);
   expectWrites(account, ['createRecord', projectCollection], ['createRecord', theoryCollection]);
   expect(account.writes[1].body).toMatchObject({
     repo: owner,
@@ -250,10 +298,16 @@ test('at 390px a Maple file previews and publishes project first, and a second i
   });
   await expect(summary(page)).toHaveValue('A newer account of the same fictional project.');
   await review(page);
-  await expect(page.getByRole('heading', { name: newTitle, exact: true })).toBeVisible();
   expect(account.writes).toHaveLength(2);
   await approveAndPublish(page, 'Publish changes');
   await expect(publicLink(page)).toBeVisible();
+  expectWrites(account, ['createRecord', projectCollection], ['createRecord', theoryCollection], ['putRecord', projectCollection]);
+  await reviewTheory(page, newTitle);
+  await expect(page.getByRole('heading', { name: newTitle, exact: true })).toBeVisible();
+  expect(account.writes).toHaveLength(3);
+  await approveAndPublish(page, 'Publish theory of change');
+  await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
+  await expect(page.locator('#theory-waiting')).toHaveCount(0);
   expectWrites(account, ['createRecord', projectCollection], ['createRecord', theoryCollection],
     ['putRecord', projectCollection], ['createRecord', theoryCollection]);
   const updated = account.getRecord(projectCollection, key);
@@ -270,7 +324,7 @@ test('at 390px a Maple file previews and publishes project first, and a second i
   await expect(page.getByRole('link', { name: new RegExp(mapleDraft.theoryOfChange.title) })).toBeVisible();
 });
 
-test('a theory-only draft leaves existing project fields and CID untouched', async ({ page, mockAccount }) => {
+test('a theory-only draft is published from its own tab and leaves existing project fields and CID untouched', async ({ page, mockAccount }) => {
   const account = await mockAccount({ existing: true });
   const project = account.getRecord(projectCollection, projectKey);
   await page.goto(editorProjectUrl);
@@ -278,9 +332,13 @@ test('a theory-only draft leaves existing project fields and CID untouched', asy
     format: mapleDraft.format, projectUri: project.uri, theoryOfChange: mapleDraft.theoryOfChange,
   });
   await expect(page.locator('.project-import-result')).toBeFocused();
-  await review(page);
-  await approveAndPublish(page, 'Publish changes');
-  await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
+  await expect(summary(page)).toHaveValue(project.value.summary);
+  // Nothing changed in the details, so they have nothing to publish.
+  await namedButton(page, 'Review before publishing').click();
+  await expect(page.getByRole('alert')).toHaveText('Make a change before publishing.');
+  expect(account.writes).toEqual([]);
+  await publishWaitingTheory(page, mapleDraft.theoryOfChange.title);
+  await expect(tab(page, 'Theory of change')).toHaveAccessibleName('Theory of change');
   expectWrites(account, ['createRecord', theoryCollection]);
   expect(account.getRecord(projectCollection, projectKey)).toEqual(project);
   expect(account.writes[0].body.record.project).toEqual({ uri: project.uri, cid: project.cid });
@@ -291,11 +349,15 @@ test('"Add a theory of change" lands on a guide to getting a theory, then the im
   const project = account.getRecord(projectCollection, projectKey);
   await page.goto(editorProjectUrl);
   await expect(page.getByRole('heading', { name: 'Import a draft from ItF', exact: true })).toBeVisible();
+  // An existing project keeps the import closed.
+  await expect(page.getByLabel('Project draft JSON', { exact: true })).toBeHidden();
+  await expect(tab(page, 'Details')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#add-theory')).toHaveCount(0);
 
   await page.goto(`${editorProjectUrl}?add=theory`);
   const guide = page.getByRole('region', { name: 'Add a theory of change', exact: true });
   await expect(guide).toBeFocused();
+  await expect(tab(page, 'Theory of change')).toHaveAttribute('aria-selected', 'true');
   await expect(guide).toContainText('This app has no theory editor.');
   await expect(guide).toContainText(`stated theory of change for ${project.value.name}, projectUri ${project.uri}.`);
   await expect(guide.getByRole('link', { name: 'Install ItF', exact: true }))
@@ -307,37 +369,43 @@ test('"Add a theory of change" lands on a guide to getting a theory, then the im
   await expectNoOverflow(page, 390);
 
   await pasteDraft(page, { format: mapleDraft.format, projectUri: project.uri, theoryOfChange: mapleDraft.theoryOfChange });
-  await expect(page.locator('.project-import-result').getByText(`Theory of change: “${mapleDraft.theoryOfChange.title}”, shown when you review the project.`)).toBeVisible();
+  await expect(page.locator('.project-import-result')).toContainText('Theory of change: waiting · Review in Theory of change');
   await expect(guide).toHaveCount(0);
-  await review(page);
-  await approveAndPublish(page, 'Publish changes');
-  await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
+  await publishWaitingTheory(page, mapleDraft.theoryOfChange.title);
   expectWrites(account, ['createRecord', theoryCollection]);
+  expect(account.writes[0].body.record.project).toEqual({ uri: project.uri, cid: project.cid });
 });
 
-test('the unclaimed draft previews and publishes an assessment after approval', async ({ page, mockAccount }) => {
+test('the unclaimed draft publishes the page, then its reconstruction after its own approval', async ({ page, mockAccount }) => {
   const account = await mockAccount();
   await page.goto(newEditorUrl);
   await expect(unclaimedBox(page)).not.toBeChecked();
   await pasteDraft(page, alderDraft);
   await expect(projectName(page)).toHaveValue(alderDraft.project.name);
   await expect(unclaimedBox(page)).toBeChecked();
-  await unclaimedBox(page).uncheck();
-  await namedButton(page, 'Review before publishing').click();
-  await expect(page.getByRole('alert')).toHaveText(/Use a stated theory of change/);
-  await unclaimedBox(page).check();
   await review(page);
   const disclosure = page.getByRole('complementary', { name: 'Unclaimed project', exact: true });
   const attribution = "Fictional Neighbours Network made this page. Alder Tool Library hasn't claimed it and didn't write the theory of change below.";
   const outsideHeading = page.getByRole('heading', { level: 2, name: 'Theory of change, reconstructed by Fictional Neighbours Network' });
-  await expect(disclosure.getByText(attribution, { exact: true })).toBeVisible();
-  await expect(outsideHeading).toBeVisible();
+  // The page's own preview has no theory, so it doesn't speak of one.
+  await expect(disclosure).toContainText("Alder Tool Library hasn't claimed it");
+  await expect(disclosure.locator('.project-reading-attribution')).toBeHidden();
+  await expect(outsideHeading).toHaveCount(0);
   expect(account.writes).toEqual([]);
   await approveAndPublish(page, 'Publish project');
   const key = await publishedKey(page);
   const stored = account.getRecord(projectCollection, key);
-  expectWrites(account, ['createRecord', projectCollection], ['createRecord', theoryCollection]);
+  expectWrites(account, ['createRecord', projectCollection]);
   expect(stored.value.unclaimed).toBe(true);
+
+  await reviewTheory(page, alderDraft.theoryOfChange.title);
+  await expect(disclosure.getByText(attribution, { exact: true })).toBeVisible();
+  await expect(outsideHeading).toBeVisible();
+  expect(account.writes).toHaveLength(1);
+  await approveAndPublish(page, 'Publish theory of change');
+  await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
+  await expect(page.locator('#theory-waiting')).toHaveCount(0);
+  expectWrites(account, ['createRecord', projectCollection], ['createRecord', theoryCollection]);
   expect(account.writes[1].body.record).toMatchObject({ view: 'inferred', project: { uri: stored.uri, cid: stored.cid } });
   await publicLink(page).click();
   await expect(disclosure.getByText(attribution, { exact: true })).toBeVisible();
@@ -400,11 +468,17 @@ test('a theory-only import opens an existing unclaimed project and its versions 
   });
   await expect(page).toHaveURL(editorProjectUrl);
   await expect(unclaimedBox(page)).toBeChecked();
-  await review(page);
-  await approveAndPublish(page, 'Publish changes');
+  // Opening the project moves the waiting theory to that project's draft.
+  expect(await storedDraft(page)).toBeNull();
+  expect(await storedDraft(page, projectKey)).toEqual({ theory: alderDraft.theoryOfChange });
+  await publishWaitingTheory(page, alderDraft.theoryOfChange.title);
+  expect(await storedDraft(page, projectKey)).toBeNull();
+  await openTab(page, 'Details');
   await expect(unclaimedBox(page)).toBeChecked();
+  await openTab(page, 'Theory of change');
   expectWrites(account, ['createRecord', theoryCollection]);
   expect(account.getRecord(projectCollection, projectKey)).toEqual(project);
+  expect(account.writes[0].body.record).toMatchObject({ view: 'inferred', project: { uri: project.uri, cid: project.cid } });
   const versions = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Versions of your reconstruction', exact: true }) });
   const row = versions.getByRole('listitem').filter({ hasText: earlier.value.title });
   await namedButton(row, 'Remove version').click();
@@ -412,6 +486,7 @@ test('a theory-only import opens an existing unclaimed project and its versions 
   await expect(row).toHaveCount(0);
   expect(account.writes[1].body).toMatchObject({ rkey: inferredTheoryKey, swapRecord: earlier.cid });
 
+  await openTab(page, 'Handover and removal');
   await namedButton(page, 'Remove project').click();
   await page.getByRole('checkbox', { name: 'Also delete the reconstructions for this project' }).check();
   await namedButton(page, 'Delete this project').click();
@@ -421,7 +496,7 @@ test('a theory-only import opens an existing unclaimed project and its versions 
   expect(account.getRecord(theoryCollection, readerTheoryKey, reader)).toEqual(external);
 });
 
-test('at 1280px the pasted Maple draft and its preview fit without a write', async ({ page, mockAccount }) => {
+test('at 1280px the pasted Maple draft and both previews fit, and the theory waits for its own approval', async ({ page, mockAccount }) => {
   const account = await mockAccount();
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(newEditorUrl);
@@ -432,10 +507,23 @@ test('at 1280px the pasted Maple draft and its preview fit without a write', asy
   await page.getByText('Import a draft from ItF', { exact: true }).click();
   await expect(draft).toBeVisible();
   await expectNoOverflow(page, 1280);
+  // Before the project exists, its theory waits in its tab.
+  await openTab(page, 'Theory of change');
+  const waiting = page.locator('#theory-waiting');
+  await expect(waiting).toContainText(`Waiting: ${mapleDraft.theoryOfChange.title}, from your draft`);
+  await expect(waiting).toContainText('Publish the project details first. Your theory of change waits here until then.');
+  await expect(namedButton(waiting, 'Review and publish')).toHaveCount(0);
+  await expectNoOverflow(page, 1280);
+  await openTab(page, 'Details');
   await review(page);
-  await expectMaplePreview(page, 'LR');
   await expectNoOverflow(page, 1280);
   expect(account.writes).toEqual([]);
+  await approveAndPublish(page, 'Publish project');
+  await publishedKey(page);
+  await reviewTheory(page, mapleDraft.theoryOfChange.title);
+  await expectMaplePreview(page, 'LR');
+  await expectNoOverflow(page, 1280);
+  expectWrites(account, ['createRecord', projectCollection]);
 });
 
 test('a draft for a project in another repo is refused without changing the form', async ({ page, mockAccount }) => {
@@ -457,9 +545,15 @@ test('a failed theory write keeps the project and retry only writes the theory',
   await expect(projectName(page)).toHaveValue(mapleDraft.project.name);
   await review(page);
   await approveAndPublish(page, 'Publish project');
+  await publishedKey(page);
+  expectWrites(account, ['createRecord', projectCollection]);
+  await reviewTheory(page, mapleDraft.theoryOfChange.title);
+  await approveAndPublish(page, 'Publish theory of change');
   const retry = namedButton(page, 'Retry theory only');
   await expect(retry).toBeVisible();
-  await expect(page.getByText(/project (?:was|is) published without/i)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Finish publishing' })).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('The new theory could not be confirmed.');
+  await expect(namedButton(page, 'Discard the pending theory')).toBeVisible();
   expectWrites(account, ['createRecord', projectCollection], ['createRecord', theoryCollection]);
   const [project] = account.listRecords(projectCollection);
   expect(account.listRecords(theoryCollection)).toEqual([]);
@@ -481,6 +575,7 @@ test('removing one version uses its CID and preserves the project and other vers
   const remaining = account.getRecord(theoryCollection, recentKey);
   const project = account.getRecord(projectCollection, projectKey);
   await page.goto(editorProjectUrl);
+  await openTab(page, 'Theory of change');
   await expect(page.getByRole('heading', { name: 'Theory of change versions', exact: true })).toBeVisible();
   const row = page.getByRole('listitem').filter({ hasText: selected.value.title });
   await namedButton(row, 'Remove version').click();
@@ -510,6 +605,7 @@ for (const deleteTheories of [false, true]) {
     ].map(args => ({ args, record: account.getRecord(...args) }));
 
     await page.goto(editorProjectUrl);
+    await openTab(page, 'Handover and removal');
     await namedButton(page, 'Remove project').click();
     const includeTheories = page.getByRole('checkbox', { name: 'Also delete the stated theories for this project', exact: true });
     await expect(includeTheories).not.toBeChecked();
@@ -548,6 +644,7 @@ async function fillFunding(page, { name = 'Riverside Trust', website = 'https://
 test('an owner adds, edits and removes funding, each entry approved on its own', async ({ page, mockAccount }) => {
   const account = await mockAccount({ existing: true });
   await page.goto(editorProjectUrl);
+  await openTab(page, 'Funding');
   const section = fundingSection(page);
   await expect(section.getByText('No funding published for this project yet.', { exact: true })).toBeVisible();
   await section.getByRole('button', { name: 'Add funding', exact: true }).click();
@@ -604,6 +701,7 @@ test('an earlier sign-in can still edit projects but is asked to approve funding
   const account = await mockAccount({ existing: true, scope: projectOnlyScope });
   await page.goto(editorProjectUrl);
   await expect(projectName(page)).toBeVisible();
+  await openTab(page, 'Funding');
   const section = fundingSection(page);
   await section.getByRole('button', { name: 'Add funding', exact: true }).click();
   await expect(section.getByRole('alert')).toHaveText('Funding needs a new approval. Sign in again to add or change funding.');
@@ -619,20 +717,36 @@ test('funding in a draft waits for the project, then each entry is reviewed befo
     { funder: { name: 'Riverside Trust', website: 'https://riverside-trust.example' }, outcome: 'awarded', year: 2025 },
     { funder: { name: 'Hillside Fund', website: 'https://hillside.example' }, outcome: 'rejected' },
   ] });
-  await expect(page.getByText('2 funding entries: waiting until the project is published, then reviewed under Funding.', { exact: true })).toBeVisible();
-  await expect(fundingSection(page)).toHaveCount(0);
+  await expect(page.locator('.project-import-result')).toContainText('2 funding entries: waiting · Review in Funding');
+  await openTab(page, 'Funding · 2 drafts');
+  const section = fundingSection(page);
+  await expect(section.getByRole('heading', { name: 'Waiting from your draft (2)', exact: true })).toBeVisible();
+  await expect(section.locator('.funding-drafts li')).toHaveCount(2);
+  await expect(section.locator('.funding-drafts li').first()).toContainText('Riverside Trust');
+  // Each draft says whether it has evidence.
+  await expect(section.locator('.funding-drafts li').first()).toContainText('No evidence link yet.');
+  await expect(section).toContainText('Publish the project details first. Your funding entries wait here until then.');
+  // Before the project exists, a draft can only be discarded, not reviewed.
+  await expect(section.getByRole('button')).toHaveText(['Discard Riverside Trust', 'Discard Hillside Fund']);
+  await openTab(page, 'Details');
   await review(page);
   await approveAndPublish(page, 'Publish project');
-  const section = fundingSection(page);
-  await expect(section.getByRole('heading', { name: 'From your draft (2)', exact: true })).toBeVisible();
-  await section.getByRole('button', { name: 'Discard', exact: true }).nth(1).click();
-  await section.getByRole('button', { name: 'Review and publish', exact: true }).click();
+  await publishedKey(page);
+  expectWrites(account, ['createRecord', projectCollection]);
+  await openTab(page, 'Funding · 2 drafts');
+  await expect(section.getByRole('heading', { name: 'Waiting from your draft (2)', exact: true })).toBeVisible();
+  await section.getByRole('button', { name: 'Review and publish', exact: true }).first().click();
   await expect(page.getByLabel('Funder', { exact: true })).toHaveValue('Riverside Trust');
   await expect(page.getByLabel('Year', { exact: true })).toHaveValue('2025');
   await section.getByRole('checkbox', { name: 'I approve this entry for anyone to read.', exact: true }).check();
   await section.getByRole('button', { name: 'Publish funding', exact: true }).click();
-  await expect(section.getByText('Funding entry published.', { exact: true })).toBeVisible();
-  await expect(section.getByRole('heading', { name: /^From your draft/ })).toHaveCount(0);
+  // The next draft is one step away, said in the same line.
+  await expect(section.locator('.funding-next')).toHaveText('Funding entry published. Next waiting: Hillside Fund · Review');
+  await expect(section.locator('.funding-next').getByRole('button', { name: 'Review', exact: true })).toBeFocused();
+  await expect(tab(page, 'Funding')).toHaveAccessibleName('Funding · 1 draft');
+  await section.getByRole('button', { name: 'Discard', exact: true }).click();
+  await expect(section.getByRole('heading', { name: /^Waiting from your draft/ })).toHaveCount(0);
+  await expect(tab(page, 'Funding')).toHaveAccessibleName('Funding');
   const [written] = fundingWrites(account);
   const projectWrite = account.writes.find(({ body }) => body.collection === projectCollection);
   expect(written.body.record.project).toBe(`at://${owner}/${projectCollection}/${projectWrite.body.rkey}`);
@@ -643,27 +757,37 @@ test('draft funding shows above an open form, is kept on this device, and the im
   const account = await mockAccount({ existing: true });
   const project = account.getRecord(projectCollection, projectKey);
   await page.goto(editorProjectUrl);
+  await openTab(page, 'Funding');
   const section = fundingSection(page);
-  // The owner on 11 December had opened Add funding before importing.
+  // The owner had opened Add funding before importing.
   await section.getByRole('button', { name: 'Add funding', exact: true }).click();
+  // What is typed in the open form stays when the import adds a draft entry.
+  await page.getByLabel('Funder', { exact: true }).fill('Typed before the import');
+  await openTab(page, 'Details');
   await pasteDraft(page, { format: mapleDraft.format, projectUri: project.uri, funding: [
     { funder: { name: 'Riverside Trust', website: 'https://riverside-trust.example' }, outcome: 'awarded', year: 2025 },
   ] });
   const result = page.locator('.project-import-result');
-  await expect(result).toContainText('1 funding entry: waiting under Funding, kept on this device.');
-  await result.getByRole('button', { name: 'Review funding', exact: true }).click();
+  await expect(result.getByRole('heading', { name: 'What your draft brought', exact: true })).toBeVisible();
+  await expect(result.getByRole('listitem')).toHaveText(['1 funding entry: waiting · Review in Funding']);
+  await expect(page.getByText('Draft imported. Each part is kept on this device until you publish or discard it.', { exact: true })).toBeVisible();
+  await result.getByRole('button', { name: 'Review in Funding', exact: true }).click();
+  await expect(tab(page, 'Funding')).toHaveAttribute('aria-selected', 'true');
   await expect(section).toBeFocused();
-  await expect(section.getByRole('heading', { name: 'From your draft (1)', exact: true })).toBeVisible();
+  await expect(section.getByRole('heading', { name: 'Waiting from your draft (1)', exact: true })).toBeVisible();
+  await expect(section.locator('.funding-drafts li')).toContainText('Riverside Trust');
   await expect(section.getByText('Kept on this device until you publish or discard each one.')).toBeVisible();
-  await expect(section.getByLabel('Funder', { exact: true })).toBeVisible();
+  await expect(section.getByLabel('Funder', { exact: true })).toHaveValue('Typed before the import');
 
   // A new tab on the same device still has it.
   const again = await context.newPage();
   await mockProjectEditorRequests(again, { siteOrigin: new URL(page.url()).origin, existing: true });
   await again.goto(editorProjectUrl);
-  await expect(fundingSection(again).getByRole('heading', { name: 'From your draft (1)', exact: true })).toBeVisible();
+  await expect(tab(again, 'Funding')).toHaveAccessibleName('Funding · 1 draft');
+  await openTab(again, 'Funding');
+  await expect(fundingSection(again).getByRole('heading', { name: 'Waiting from your draft (1)', exact: true })).toBeVisible();
   await fundingSection(again).getByRole('button', { name: 'Discard', exact: true }).click();
-  await expect(fundingSection(again).getByRole('heading', { name: /^From your draft/ })).toHaveCount(0);
+  await expect(fundingSection(again).getByRole('heading', { name: /^Waiting from your draft/ })).toHaveCount(0);
   expect(await again.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('itfti.fundingDrafts.')))).toEqual([]);
   expect(fundingWrites(account)).toEqual([]);
 });
@@ -673,6 +797,7 @@ test('on a page for a project the account doesn\'t run, funding needs an evidenc
   const project = account.getRecord(projectCollection, projectKey);
   account.store(projectCollection, projectKey, { ...project.value, unclaimed: true });
   await page.goto(editorProjectUrl);
+  await openTab(page, 'Funding');
   const section = fundingSection(page);
   await expect(section).toContainText('Each entry needs a link to public evidence.');
   await section.getByRole('button', { name: 'Add funding', exact: true }).click();
@@ -686,4 +811,199 @@ test('on a page for a project the account doesn\'t run, funding needs an evidenc
   await section.getByRole('button', { name: 'Publish funding', exact: true }).click();
   await expect(section.getByText('Funding entry published.', { exact: true })).toBeVisible();
   expect(fundingWrites(account)[0].body.record.evidence).toBe('https://riverside-trust.example/grants/maple-desk');
+});
+
+test('the tabs keep typed text when switching, move with the arrow keys, and #handover opens its tab', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  await page.goto(editorProjectUrl);
+  const tabs = page.getByRole('tablist', { name: 'Parts of this project' }).getByRole('tab');
+  await expect(tabs).toHaveText(['Details', 'Theory of change', 'Funding', 'Handover and removal']);
+  await expect(tab(page, 'Details')).toHaveAttribute('aria-selected', 'true');
+  // Links and the account line sit outside the tabs.
+  await expect(page.getByRole('link', { name: 'Back to your projects', exact: true })).toBeVisible();
+  await expect(publicLink(page)).toBeVisible();
+  await expect(page.locator('footer.editor-account')).toContainText('Your account holds the project.');
+  await expect(page.locator('footer.editor-account')).toContainText('Signed in as @maple-desk.example');
+
+  // Typed text survives a trip to another tab, in both forms.
+  await summary(page).fill('Typed before switching tabs.');
+  await openTab(page, 'Funding');
+  await expect(summary(page)).toBeHidden();
+  await fundingSection(page).getByRole('button', { name: 'Add funding', exact: true }).click();
+  await page.getByLabel('Funder', { exact: true }).fill('Riverside Trust');
+  await openTab(page, 'Details');
+  await expect(summary(page)).toHaveValue('Typed before switching tabs.');
+  await expect(page.getByLabel('Funder', { exact: true })).toBeHidden();
+  await openTab(page, 'Funding');
+  await expect(page.getByLabel('Funder', { exact: true })).toHaveValue('Riverside Trust');
+
+  // Arrow keys move between tabs and wrap; Home and End go to either end.
+  await tab(page, 'Details').click();
+  await tab(page, 'Details').press('ArrowRight');
+  await expect(tab(page, 'Theory of change')).toBeFocused();
+  await expect(tab(page, 'Theory of change')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab(page, 'Theory of change')).toHaveAttribute('tabindex', '0');
+  await expect(tab(page, 'Details')).toHaveAttribute('tabindex', '-1');
+  await expect(page.getByRole('tabpanel', { name: 'Theory of change' })).toBeVisible();
+  await expect(summary(page)).toBeHidden();
+  await page.keyboard.press('ArrowLeft');
+  await expect(tab(page, 'Details')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(tab(page, 'Handover and removal')).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Hand this page over', exact: true })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(tab(page, 'Details')).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(tab(page, 'Handover and removal')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Home');
+  await expect(tab(page, 'Details')).toHaveAttribute('aria-selected', 'true');
+  await expect(summary(page)).toHaveValue('Typed before switching tabs.');
+
+  // A link to the handover step opens that tab, with its heading focused.
+  page.on('dialog', (dialog) => dialog.accept());
+  await page.goto(`${editorProjectUrl}#handover`);
+  await expect(tab(page, 'Handover and removal')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('heading', { name: 'Hand this page over', exact: true })).toBeFocused();
+
+  // A new project has no handover yet.
+  await page.goto(newEditorUrl);
+  await expect(tabs).toHaveText(['Details', 'Theory of change', 'Funding']);
+  expect(account.writes).toEqual([]);
+});
+
+test('tab marks say what a draft brought, the import result opens each tab, and Discard drops each part', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  const project = account.getRecord(projectCollection, projectKey);
+  await page.goto(editorProjectUrl);
+  await expect(page.getByLabel('Project draft JSON', { exact: true })).toBeHidden();
+  await pasteDraft(page, {
+    ...mapleDraft, projectUri: project.uri,
+    project: { ...mapleDraft.project, summary: 'A drafted summary for the fictional desk.' },
+    funding: [{ funder: { name: 'Riverside Trust', website: 'https://riverside-trust.example' }, outcome: 'awarded', year: 2025 }],
+  });
+  await expect(tab(page, 'Details')).toHaveAccessibleName('Details · from your draft');
+  await expect(tab(page, 'Theory of change')).toHaveAccessibleName('Theory of change · 1 draft');
+  await expect(tab(page, 'Funding')).toHaveAccessibleName('Funding · 1 draft');
+  await expect(tab(page, 'Handover and removal')).toHaveAccessibleName('Handover and removal');
+  const result = page.locator('.project-import-result');
+  await expect(result).toBeFocused();
+  await expect(result.getByRole('listitem')).toHaveText([
+    'Project details: updated · Review in Details · Discard the draft details',
+    'Theory of change: waiting · Review in Theory of change',
+    '1 funding entry: waiting · Review in Funding',
+  ]);
+
+  await result.getByRole('button', { name: 'Review in Theory of change', exact: true }).click();
+  await expect(tab(page, 'Theory of change')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#theory-waiting')).toBeFocused();
+  await expect(page.locator('#theory-waiting')).toContainText(`Waiting: ${mapleDraft.theoryOfChange.title}, from your draft`);
+  await result.getByRole('button', { name: 'Review in Funding', exact: true }).click();
+  await expect(tab(page, 'Funding')).toHaveAttribute('aria-selected', 'true');
+  await expect(fundingSection(page)).toBeFocused();
+  await result.getByRole('button', { name: 'Review in Details', exact: true }).click();
+  await expect(tab(page, 'Details')).toHaveAttribute('aria-selected', 'true');
+  await expect(projectName(page)).toBeFocused();
+  await expect(summary(page)).toHaveValue('A drafted summary for the fictional desk.');
+  expect(await storedDraft(page, projectKey)).toMatchObject({
+    fields: { summary: 'A drafted summary for the fictional desk.' }, theory: { title: mapleDraft.theoryOfChange.title },
+  });
+
+  // Discarding the details puts back the published ones and leaves the theory waiting.
+  await namedButton(result, 'Discard the draft details').click();
+  await expect(page.locator('.project-import-result .notice')).toHaveText('Draft details discarded.');
+  await expect(summary(page)).toHaveValue(project.value.summary);
+  await expect(tab(page, 'Details')).toHaveAccessibleName('Details');
+  await expect(result.getByRole('listitem')).toHaveCount(2);
+  expect(await storedDraft(page, projectKey)).toEqual({ theory: mapleDraft.theoryOfChange });
+
+  await openTab(page, 'Theory of change');
+  await namedButton(page.locator('#theory-waiting'), 'Discard').click();
+  await expect(page.locator('.tab-notice .notice')).toHaveText('Theory of change draft discarded.');
+  await expect(page.locator('#theory-waiting')).toHaveCount(0);
+  await expect(tab(page, 'Theory of change')).toHaveAccessibleName('Theory of change');
+  await expect(result.getByRole('listitem')).toHaveText(['1 funding entry: waiting · Review in Funding']);
+  expect(await storedDraft(page, projectKey)).toBeNull();
+  expect(account.writes).toEqual([]);
+});
+
+test('a new project keeps its draft details, theory and funding on this device after a reload, until each is discarded', async ({ page, mockAccount }) => {
+  const account = await mockAccount();
+  await page.goto(newEditorUrl);
+  await pasteDraft(page, {
+    ...mapleDraft,
+    funding: [{ funder: { name: 'Riverside Trust', website: 'https://riverside-trust.example' }, outcome: 'awarded', year: 2025 }],
+  });
+  await expect(page.getByText('Draft imported. Each part is kept on this device until you publish or discard it.', { exact: true })).toBeVisible();
+  // A change to imported details is kept with the draft.
+  await projectName(page).fill('Maple Desk, renamed in the draft');
+  expect(await storedDraft(page)).toMatchObject({
+    fields: { name: 'Maple Desk, renamed in the draft', summary: mapleDraft.project.summary },
+    theory: { title: mapleDraft.theoryOfChange.title },
+    funding: [{ funder: { name: 'Riverside Trust' } }],
+  });
+
+  page.on('dialog', (dialog) => dialog.accept());
+  await page.reload();
+  await expect(projectName(page)).toHaveValue('Maple Desk, renamed in the draft');
+  await expect(summary(page)).toHaveValue(mapleDraft.project.summary);
+  await expect(tab(page, 'Details')).toHaveAccessibleName('Details · from your draft');
+  await expect(tab(page, 'Theory of change')).toHaveAccessibleName('Theory of change · 1 draft');
+  await expect(tab(page, 'Funding')).toHaveAccessibleName('Funding · 1 draft');
+  await openTab(page, 'Theory of change');
+  await expect(page.locator('#theory-waiting')).toContainText(`Waiting: ${mapleDraft.theoryOfChange.title}, from your draft`);
+  await openTab(page, 'Funding');
+  await expect(fundingSection(page).getByRole('heading', { name: 'Waiting from your draft (1)', exact: true })).toBeVisible();
+  await expect(fundingSection(page).locator('.funding-drafts li')).toContainText('Riverside Trust');
+
+  const result = page.locator('.project-import-result');
+  await namedButton(result, 'Discard the draft details').click();
+  await expect(projectName(page)).toHaveValue('');
+  await openTab(page, 'Theory of change');
+  await namedButton(page.locator('#theory-waiting'), 'Discard').click();
+  await expect(page.locator('#theory-waiting')).toHaveCount(0);
+  // The funding waits until the project exists.
+  expect(await storedDraft(page)).toEqual({ funding: [expect.objectContaining({ funder: expect.objectContaining({ name: 'Riverside Trust' }) })] });
+
+  await page.reload();
+  await expect(projectName(page)).toHaveValue('');
+  await expect(tab(page, 'Details')).toHaveAccessibleName('Details');
+  await expect(tab(page, 'Theory of change')).toHaveAccessibleName('Theory of change');
+  await expect(tab(page, 'Funding')).toHaveAccessibleName('Funding · 1 draft');
+  expect(account.writes).toEqual([]);
+});
+
+test('a reconstruction waiting for a project the account now runs says so in its tab and is refused there', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  const previous = account.getRecord(projectCollection, projectKey);
+  const project = account.store(projectCollection, projectKey, { ...previous.value, unclaimed: true });
+  await page.goto(editorProjectUrl);
+  await pasteDraft(page, { format: alderDraft.format, projectUri: project.uri, theoryOfChange: alderDraft.theoryOfChange });
+  await expect(tab(page, 'Theory of change')).toHaveAccessibleName('Theory of change · 1 draft');
+  // Each tab publishes only its own record: the details still publish.
+  await unclaimedBox(page).uncheck();
+  await review(page);
+  await expect(page.locator('.project-preview-intro')).toContainText('This publishes the project details only. Your theory of change and funding drafts publish from their own tabs.');
+  await approveAndPublish(page, 'Publish changes');
+  await expect(page.getByRole('status').first()).toHaveText('Published to your account. Still waiting: your theory of change, in their own tabs.');
+  expectWrites(account, ['putRecord', projectCollection]);
+  await openTab(page, 'Theory of change');
+  await expect(page.locator('#theory-waiting')).toContainText('Use a stated theory of change');
+  await namedButton(page.locator('#theory-waiting'), 'Review and publish').click();
+  await expect(page.getByRole('alert')).toHaveText(/Use a stated theory of change/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Preview your theory of change' })).toHaveCount(0);
+  expectWrites(account, ['putRecord', projectCollection]);
+});
+
+test('a new project’s funding drafts can be discarded before the project exists', async ({ page, mockAccount }) => {
+  const account = await mockAccount();
+  await page.goto(newEditorUrl);
+  await pasteDraft(page, { format: alderDraft.format, project: alderDraft.project, funding: [
+    { funder: { name: 'Riverside Trust', website: 'https://riverside-trust.example' }, outcome: 'awarded' },
+  ] });
+  await expect(tab(page, 'Funding')).toHaveAccessibleName('Funding · 1 draft');
+  await openTab(page, 'Funding');
+  await page.getByRole('button', { name: 'Discard Riverside Trust', exact: true }).click();
+  await expect(page.locator('.tab-notice .notice')).toHaveText('Draft entry discarded.');
+  await expect(tab(page, 'Funding')).toHaveAccessibleName('Funding');
+  expect(account.writes).toEqual([]);
 });

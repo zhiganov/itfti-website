@@ -37,6 +37,23 @@ function offerTo(account, did, extra = {}) {
   return account.store(projectCollection, projectKey, { ...old.value, offeredTo: did, ...extra });
 }
 
+// The editor's tabs. A tab's name can carry a mark, such as "Theory of change · 1 draft".
+const tab = (page, name) => page.getByRole('tab', { name: new RegExp(`^${name}`) });
+
+async function openTab(page, name) {
+  await tab(page, name).click();
+  await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true');
+}
+
+// The theory of change comes across on its own approval, once the page exists.
+async function reviewWaitingTheory(page, title) {
+  await openTab(page, 'Theory of change');
+  const waiting = page.locator('#theory-waiting');
+  await expect(waiting).toContainText(`Waiting: ${title}, from your draft`);
+  await namedButton(waiting, 'Review and publish').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Preview your theory of change' })).toBeVisible();
+}
+
 async function approveAndPublish(page, name) {
   await page.getByRole('checkbox', { name: 'I approve this content for anyone to read.', exact: true }).check();
   await namedButton(page, name).click();
@@ -46,6 +63,7 @@ test('the holder offers a page to another account, then withdraws the offer', as
   const account = await mockAccount({ existing: true });
   const before = account.getRecord(projectCollection, projectKey);
   await page.goto(editorProjectUrl);
+  await openTab(page, 'Handover and removal');
   await expect(handover(page).getByRole('heading', { name: 'Hand this page over' })).toBeVisible();
 
   await handover(page).getByLabel('Their Bluesky account', { exact: true }).fill('@maple-desk.example');
@@ -65,13 +83,18 @@ test('the holder offers a page to another account, then withdraws the offer', as
   await expect(page.locator('#handover-confirm')).toBeFocused();
   await expect(handover(page).getByRole('link', { name: 'Check their Bluesky profile (opens in a new tab)' })).toHaveAttribute('href', 'https://bsky.app/profile/reader.example');
   // Controls the lookup disabled are usable again, including the reused Funding ones.
+  await openTab(page, 'Funding');
   await expect(page.getByRole('button', { name: 'Add funding', exact: true })).toBeEnabled();
+  // Switching tabs keeps the confirmation waiting.
+  await openTab(page, 'Handover and removal');
+  await expect(page.locator('#handover-confirm')).toHaveText('Offer this page to @reader.example?');
   expect(account.writes).toEqual([]);
   await namedButton(handover(page), 'Offer this page').click();
 
   await expect(handover(page)).toContainText('Offered to @reader.example. They haven’t started their page yet.');
   await expect(handover(page).getByLabel('Link to send them')).toHaveValue(new RegExp(`/projects/edit/new\\?from=${encodeURIComponent(oldUri).replace(/[.%]/g, '\\$&')}$`));
-  await expect(page.locator('.editor-context').getByRole('link', { name: 'Handover: offered to @reader.example' })).toHaveAttribute('href', '#handover');
+  // The page redraws in the same tab.
+  await expect(tab(page, 'Handover and removal')).toHaveAttribute('aria-selected', 'true');
   expect(account.writes).toHaveLength(1);
   expect(account.writes[0]).toMatchObject({ action: 'putRecord', body: { swapRecord: before.cid, record: { offeredTo: reader } } });
   expect(account.writes[0].body.record.name).toBe(before.value.name);
@@ -103,7 +126,7 @@ test('the offered account sees the offer on the public page, and nobody else doe
   await expect(prompt.getByRole('link', { name: 'Start your page from this one' })).toHaveAttribute('href', startUrl);
 });
 
-test('the offered account starts its own page, adopting the theory and bringing funding across', async ({ page, mockAccount }) => {
+test('the offered account starts its own page, then adopts the theory from its tab and brings funding across', async ({ page, mockAccount }) => {
   const account = await mockAccount({ existing: true, withTheories: true, signedInAs: reader });
   offerTo(account, reader);
   account.store(fundingCollection, '3mwcj3b6uak5a', grant);
@@ -124,13 +147,21 @@ test('the offered account starts its own page, adopting the theory and bringing 
   await expect(panel).toContainText(`${holderName} (@maple-desk.example) offered you this page.`);
   await expect(panel).toContainText('External Maple reading, by @reader.example');
 
+  // The adopted theory waits in its tab until the page exists.
+  await expect(tab(page, 'Theory of change')).toHaveAccessibleName('Theory of change · 1 draft');
   await namedButton(page, 'Review before publishing').click();
   await expect(page.getByText(`It starts from ${mapleDesk.project.name} by ${holderName}. After you publish, they mark that page moved.`)).toBeVisible();
-  await expect(page.getByRole('heading', { name: mapleDesk.theory.title, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: mapleDesk.theory.title, exact: true })).toHaveCount(0);
   await approveAndPublish(page, 'Publish project');
 
-  await expect(page.getByText(`Published to your account. ${holderName} can now mark the old page moved.`)).toBeVisible();
+  await expect(page.getByText(`Published to your account. ${holderName} can now mark the old page moved. Review the funding draft under Funding.`)).toBeVisible();
   await expect(page.locator('.origin-note')).toContainText(`${holderName} still needs to mark ${mapleDesk.project.name} moved.`);
+  expect(account.writes).toHaveLength(1);
+  await reviewWaitingTheory(page, mapleDesk.theory.title);
+  await expect(page.getByRole('heading', { name: mapleDesk.theory.title, exact: true })).toBeVisible();
+  expect(account.writes).toHaveLength(1);
+  await approveAndPublish(page, 'Publish theory of change');
+  await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
   const [projectWrite, theoryWrite] = account.writes;
   expect(projectWrite).toMatchObject({ action: 'createRecord', body: { repo: reader, collection: projectCollection } });
   expect(projectWrite.body.record).toMatchObject({ name: mapleDesk.project.name, movedFrom: oldUri });
@@ -139,6 +170,7 @@ test('the offered account starts its own page, adopting the theory and bringing 
   expect(theoryWrite).toMatchObject({ action: 'createRecord', body: { repo: reader, collection: theoryCollection, record: { view: 'stated', title: mapleDesk.theory.title } } });
   expect(theoryWrite.body.record.project.uri).toBe(`at://${reader}/${projectCollection}/${projectWrite.body.rkey}`);
   expect(account.writes).toHaveLength(2);
+  await openTab(page, 'Funding · 1 draft');
   await expect(page.locator('section.funding-editor')).toContainText('Riverside Trust');
 });
 
@@ -172,9 +204,14 @@ test('a page can move between two accounts that don’t run the project, and sta
   await expect(panel.getByRole('radio', { name: /Publish it as your reconstruction/ })).toBeChecked();
   await expect(panel.getByRole('radio', { name: /Keep it as/ })).toHaveCount(0);
   await namedButton(page, 'Review before publishing').click();
-  await expect(page.getByRole('heading', { name: /^Theory of change, reconstructed by / })).toBeVisible();
   await approveAndPublish(page, 'Publish project');
   await expect(page.locator('.origin-note')).toBeVisible();
+  expect(account.writes).toHaveLength(1);
+  await reviewWaitingTheory(page, 'Inferred Maple theory');
+  await expect(page.getByRole('heading', { name: /^Theory of change, reconstructed by / })).toBeVisible();
+  await approveAndPublish(page, 'Publish theory of change');
+  await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
+  expect(account.writes).toHaveLength(2);
   const [projectWrite, theoryWrite] = account.writes;
   expect(projectWrite.body.record).toMatchObject({ unclaimed: true, movedFrom: oldUri });
   expect(theoryWrite.body.record).toMatchObject({ view: 'inferred', title: 'Inferred Maple theory' });
@@ -227,6 +264,7 @@ test('the holder marks the page moved, and the new page then says where it start
   await expect(page.getByRole('heading', { name: 'Reconstructed by others' })).toHaveCount(0);
 
   await page.goto(editorProjectUrl);
+  await openTab(page, 'Handover and removal');
   await expect(handover(page)).toContainText('Offered to @reader.example. They started their page: Maple Desk (own account).');
   await namedButton(handover(page), 'Mark this page moved…').click();
   await expect(page.locator('#move-warning')).toBeFocused();
@@ -278,6 +316,7 @@ test('the holder can remove what stays behind, and finds the page under Moved', 
     $type: projectCollection, name: 'Maple Desk (own account)', movedFrom: oldUri, createdAt: '2026-12-05T10:00:00Z',
   }, reader);
   await page.goto(editorProjectUrl);
+  await openTab(page, 'Handover and removal');
   await namedButton(handover(page), 'Mark this page moved…').click();
   await handover(page).getByRole('checkbox', { name: 'Also remove from my account: 2 theory versions and 1 funding entry' }).check();
   await namedButton(handover(page), 'Mark this page moved').click();
@@ -305,6 +344,7 @@ test('withdrawing after their page exists asks first, and their editor then says
     $type: projectCollection, name: 'Maple Desk (own account)', movedFrom: oldUri, createdAt: '2026-12-05T10:00:00Z',
   }, reader);
   await page.goto(editorProjectUrl);
+  await openTab(page, 'Handover and removal');
   await namedButton(handover(page), 'Withdraw the offer').click();
   await expect(page.locator('#withdraw-warning')).toBeFocused();
   await expect(page.locator('#withdraw-warning')).toHaveText('@reader.example has already published a page from this one. If you withdraw, their page stays, but this page won’t link to it.');
@@ -354,6 +394,7 @@ test('Your projects tells the holder a page is waiting to be marked moved, and t
   await expect(page.getByRole('region', { name: 'Offered to you' })).toHaveCount(0);
   await waiting.getByRole('link', { name: `Mark ${mapleDesk.project.name} moved` }).click();
   await expect(page).toHaveURL(`${editorProjectUrl}#handover`);
+  await expect(tab(page, 'Handover and removal')).toHaveAttribute('aria-selected', 'true');
   await expect(handover(page).getByRole('heading', { name: 'Hand this page over' })).toBeFocused();
   await expect(handover(page)).toContainText('They started their page');
 });

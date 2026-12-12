@@ -7,9 +7,27 @@ const outcomes = ['', 'awarded', 'pending', 'rejected', 'withdrawn'];
 const outcomeNames = { '': 'Choose an outcome', awarded: 'Awarded', pending: 'Waiting for a decision', rejected: 'Not funded', withdrawn: 'Withdrawn' };
 const kinds = ['', 'grant', 'in-kind', 'prize', 'contract'];
 const kindNames = { '': 'Not stated', grant: 'Grant', 'in-kind': 'In kind', prize: 'Prize', contract: 'Contract' };
-const button = (label, onClick, { secondary = false, text = false } = {}) => el('button', {
+const button = (label, onClick, { secondary = false, text = false, approval = false } = {}) => el('button', {
   type: 'button', className: text ? 'text-button' : secondary ? 'button secondary small' : 'button small', onClick,
+  ...(approval && { 'data-approval': '' }),
 }, label);
+
+// A waiting draft entry, said as the project page would say it, so two
+// entries from one funder can be told apart. Its links stay off: following
+// one would leave the editor.
+export function draftRow(draft, actions = null) {
+  const record = { ...draft, funder: { name: draft.funder?.name || 'Funding entry', website: '' }, evidence: undefined };
+  const item = fundingItem({ record });
+  item.classList.add('funding-draft');
+  // The public page heads awarded entries "Awarded"; a draft row says it itself.
+  if (draft.outcome === 'awarded') item.querySelector('strong').after(el('p', { className: 'hint' }, outcomeNames.awarded));
+  // Whether it has evidence, which a page for a project you don't run needs.
+  let site = '';
+  try { site = new URL(draft.evidence).hostname.replace(/^www\./, ''); } catch { site = draft.evidence ? String(draft.evidence) : ''; }
+  item.append(el('p', { className: 'hint' }, site ? `Evidence: ${site}` : 'No evidence link yet.'));
+  if (actions) item.append(actions);
+  return item;
+}
 
 function fieldsFrom(record = {}) {
   return {
@@ -81,7 +99,7 @@ function readDrafts(key) {
   }
 }
 
-export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAgain, setDirty, publicUrl }) {
+export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAgain, setDirty, publicUrl, onStagedChange = () => {} }) {
   const did = signedIn.sub;
   const element = el('section', { className: 'editor-section funding-editor', id: 'funding', tabindex: '-1' });
   const storageKey = draftsKey(did, project().uri);
@@ -96,6 +114,7 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
   let status = '';
   let statusError = false;
   let statusLink = false;
+  let nextDraft = false; // After publishing one draft, offer the next one waiting.
   let fieldError = null; // { field, message }
   let focusAfterDraw = '';
   let holderName = '';
@@ -107,6 +126,7 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
     status = text;
     statusError = error;
     statusLink = withLink;
+    nextDraft = false;
   }
 
   // Unsaved form changes and waiting drafts both count as work to keep.
@@ -125,6 +145,7 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
       kept = false;
     }
     markDirty();
+    onStagedChange(staged.length);
   }
 
   function finishEditing() {
@@ -214,7 +235,9 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
       finishEditing();
       await refresh();
       setStatus(entry ? 'Funding entry updated.' : 'Funding entry published.', false, true);
-      focusAfterDraw = '.funding-status .notice';
+      // Go straight on to the next draft waiting, if there is one.
+      nextDraft = draftIndex !== undefined && staged.length > 0;
+      focusAfterDraw = nextDraft ? '.funding-next .text-button' : '.funding-status .notice';
     });
   }
 
@@ -370,50 +393,59 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
 
   function draw() {
     if (!ownsRoute()) return;
+    const next = nextDraft && staged[0];
+    // "Funding entry published. Next waiting: [funder] · Review" is one line.
+    const message = status ? notice(status, statusError) : null;
+    if (message && next) {
+      message.classList.add('funding-next');
+      message.append(` Next waiting: ${next.funder?.name || 'Funding entry'} · `,
+        button('Review', () => open({ draftIndex: 0, values: fieldsFrom(next) }), { text: true }));
+    }
     const statusSlot = el('div', { className: 'funding-status', 'aria-live': 'polite' },
-      status ? notice(status, statusError) : null,
-      status && statusLink && !statusError && el('p', {}, link(publicUrl(), 'See it on the project page')));
+      status && statusLink && !statusError && el('p', {}, link(publicUrl(), 'See it on the project page')), message);
     element.replaceChildren(...[el('h2', {}, 'Funding'),
       el('p', {}, unclaimed()
         ? 'Funding this project received or applied for, as the account that made this page states it. Each entry needs a link to public evidence.'
         : 'Funding this project received or applied for, as you state it.'),
-      el('p', { className: 'hint' }, 'Each entry is a public record in your account. It is published on its own when you approve it, not with the project review above.'),
+      el('p', { className: 'hint' }, 'Each entry is a public record in your account. It is published on its own when you approve it.'),
       statusSlot,
-      needsApproval && el('div', {},
+      needsApproval && el('div', { className: 'funding-approval' },
         el('p', {}, staged.length && kept
           ? `Your waiting ${staged.length === 1 ? 'draft entry is' : 'draft entries are'} kept on this device while you sign in again.`
           : 'Signing in again closes the draft in this tab.'),
-        el('div', { className: 'actions' }, button('Sign in again', loginAgain)))].filter(Boolean));
-    if (!needsApproval) {
-      if (entries === null && !statusError) element.append(el('p', { className: 'hint' }, 'Loading funding…'));
-      else {
-        // Waiting draft entries always show, above any open form.
-        if (staged.length) {
-          element.append(el('h3', {}, `From your draft (${staged.length})`),
-            el('p', { className: 'hint' }, kept
-              ? 'Kept on this device until you publish or discard each one.'
-              : 'This device can’t keep them. Publish or discard each one before you leave this page.'),
-            el('ul', { className: 'plain-links funding-list funding-drafts' }, staged.map((draft, index) => el('li', {},
-              el('strong', {}, draft.funder?.name || 'Funding entry'),
-              editing?.draftIndex === index ? el('p', { className: 'hint' }, 'Reviewing below.') : el('div', { className: 'funding-entry-actions' },
-                button('Review and publish', () => open({ draftIndex: index, values: fieldsFrom(draft) }), { text: true }),
-                button('Discard', () => {
-                  // Keep an open review pointing at the same draft.
-                  if (editing?.draftIndex > index) editing.draftIndex -= 1;
-                  setStaged(staged.filter((_, i) => i !== index));
-                  setStatus('Draft entry discarded.');
-                  focusAfterDraw = '.funding-status .notice';
-                  draw();
-                }, { text: true }))))));
-        }
-        if (editing) element.append(form());
-        else {
-          if (entries) element.append(...[list()].flat(2).filter(Boolean));
-          element.append(el('div', { className: 'actions' },
-            el('button', { type: 'button', className: 'button secondary small funding-add', onClick: () => open({ values: fieldsFrom() }) }, 'Add funding')));
-        }
+        el('div', { className: 'actions' }, button('Sign in again', loginAgain, { approval: true })))].filter(Boolean));
+    if (entries === null && !statusError) element.append(el('p', { className: 'hint' }, 'Loading funding…'));
+    else {
+      // Waiting draft entries always show, above any open form, and stay in
+      // view while the owner signs in again.
+      if (staged.length) {
+        element.append(el('h3', {}, `Waiting from your draft (${staged.length})`),
+          el('p', { className: 'hint' }, kept
+            ? 'Kept on this device until you publish or discard each one.'
+            : 'This device can’t keep them. Publish or discard each one before you leave this page.'),
+          el('ul', { className: 'plain-links funding-list funding-drafts' }, staged.map((draft, index) => draftRow(draft,
+            editing?.draftIndex === index ? el('p', { className: 'hint' }, 'Reviewing below.') : el('div', { className: 'funding-entry-actions' },
+              button('Review and publish', () => open({ draftIndex: index, values: fieldsFrom(draft) }), { text: true }),
+              button('Discard', () => {
+                keepTyped();
+                // Keep an open review pointing at the same draft.
+                if (editing?.draftIndex > index) editing.draftIndex -= 1;
+                setStaged(staged.filter((_, i) => i !== index));
+                setStatus('Draft entry discarded.');
+                focusAfterDraw = '.funding-status .notice';
+                draw();
+              }, { text: true }))))));
+      }
+      // The published entries stay in view under an open form, to check for a duplicate.
+      if (entries) element.append(...[list()].flat(2).filter(Boolean));
+      if (editing && !needsApproval) element.append(form());
+      else if (!needsApproval) {
+        element.append(el('div', { className: 'actions' },
+          el('button', { type: 'button', className: 'button secondary small funding-add', onClick: () => open({ values: fieldsFrom() }) }, 'Add funding')));
       }
     }
+    // While signing in again, everything but that button waits.
+    if (needsApproval) for (const control of element.querySelectorAll('button:not([data-approval])')) control.disabled = true;
     for (const control of element.querySelectorAll('button')) control.disabled ||= working;
     if (focusAfterDraw) {
       const target = element.querySelector(focusAfterDraw);
@@ -422,7 +454,18 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
     }
   }
 
+  // draw() rebuilds an open form from editing.values, so take in what was
+  // typed first when something else changes the section. Read the controls
+  // themselves: FormData skips them while the page has them disabled.
+  function keepTyped() {
+    const open = editing && element.querySelector('form.funding-form');
+    if (!open) return;
+    editing.values = Object.fromEntries(Object.keys(fieldsFrom()).map((name) =>
+      [name, String(open.elements.namedItem(name)?.value ?? editing.values[name] ?? '')]));
+  }
+
   function stage(drafts) {
+    keepTyped();
     // Importing the same draft twice doesn't double its entries.
     const seen = new Set(staged.map((entry) => JSON.stringify(entry)));
     setStaged([...staged, ...drafts.filter((entry) => !seen.has(JSON.stringify(entry)))]);
@@ -433,5 +476,5 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
 
   draw();
   void load();
-  return { element, stage };
+  return { element, stage, waiting: () => staged.length };
 }
