@@ -1,5 +1,5 @@
-import { el, link, notice } from './dom.js';
-import { accountName } from './account-names.js';
+import { el, link, notice, badge, button, buttonLink, collapse } from './dom.js';
+import { accountName, handleOf } from './account-names.js';
 import { contributorHidden, suppressedDids } from './moderation.js';
 import { projectPath, THEORY } from './projects.js';
 import { profilePath } from './profile.js';
@@ -37,6 +37,13 @@ function markSeen(did, events) {
   cachedCount = { did, count: 0, at: Date.now() };
 }
 
+// "Name (@handle)", or whichever of the two the account has.
+function madeBy(entry) {
+  const name = entry.displayName?.trim();
+  const handle = handleOf(entry);
+  return name && handle ? `${name} (${handle})` : accountName(entry);
+}
+
 // Every event, in three groups. Waiting for someone else never counts as new.
 export async function notificationsFor(api, did) {
   const own = await api.listProjects(did);
@@ -61,11 +68,11 @@ export async function notificationsFor(api, did) {
       || contributorHidden(entry.uri, did)) continue;
     events.push({
       group: 'named', key: `named:${entry.uri}`, at: updated(entry.record),
-      text: [link(projectPath(entry.did, entry.key), entry.record.name),
-        entry.record.unclaimed ? ` names you as a contributor. ${accountName(entry)} made that page; the project hasn’t claimed it.` : ' names you as a contributor.'],
+      text: [link(projectPath(entry.did, entry.key), entry.record.name), ' names you as a contributor.',
+        entry.record.unclaimed && [' ', badge(`Made by ${madeBy(entry)}`)]],
       // Confirm your part, unless you already have.
       step: confirmed.has(entry.uri) ? null
-        : link(confirmPath(entry.uri), `Confirm your part in ${entry.record.name}`, { className: 'button secondary small' }),
+        : buttonLink(confirmPath(entry.uri), `Confirm your part in ${entry.record.name}`, { kind: 'secondary', size: 'sm' }),
     });
   }
   // Other projects that list a reconstruction this account wrote.
@@ -105,15 +112,15 @@ export function forgetNotificationCount() {
 
 function eventItem(event, fresh) {
   return el('li', { className: 'notification' },
-    el('p', {}, fresh && el('strong', {}, 'New: '), event.text),
-    event.at > 0 && el('p', { className: 'hint' }, 'Page updated ', el('time', { datetime: new Date(event.at).toISOString() }, dates.format(new Date(event.at)))),
+    el('p', {}, fresh && [badge('New'), ' '], event.text),
+    event.at > 0 && el('p', { className: 'hint' }, el('time', { datetime: new Date(event.at).toISOString() }, dates.format(new Date(event.at)))),
     event.step);
 }
 
 function group(id, title, hint, events, fresh) {
   return events.length > 0 && el('section', { className: 'work-section', 'aria-labelledby': id },
     el('h2', { id }, title),
-    el('p', { className: 'hint' }, hint),
+    hint && el('p', { className: 'hint' }, hint),
     el('ul', { className: 'plain-links notification-list' }, events.map((event) => eventItem(event, fresh.has(event.key)))));
 }
 
@@ -121,16 +128,15 @@ export async function showNotifications(main, { api, did, ownsRoute, onSeen, sig
   document.title = 'Notifications · ItFtI';
   const title = el('h1', { tabindex: '-1' }, 'Notifications');
   const top = el('div', { className: 'heading-row' }, title,
-    el('button', { type: 'button', className: 'text-button', onClick: signOut }, 'Sign out'));
-  const intro = el('p', { className: 'lede' }, 'Handovers waiting for you or for someone else, and projects that name you or list your reconstruction.');
-  main.replaceChildren(top, intro, notice('Checking the project index…'));
+    button('Sign out', { kind: 'quiet', onClick: signOut }));
+  main.replaceChildren(top, notice('Loading…'));
   let events;
   try {
     events = await notificationsFor(api, did);
   } catch {
     if (!ownsRoute()) return;
-    const retry = el('button', { type: 'button', className: 'button secondary', onClick: () => showNotifications(main, { api, did, ownsRoute, onSeen, signOut, focusVisible: true }) }, 'Try again');
-    main.replaceChildren(top, intro,
+    const retry = button('Try again', { kind: 'secondary', onClick: () => showNotifications(main, { api, did, ownsRoute, onSeen, signOut, focusVisible: true }) });
+    main.replaceChildren(top,
       notice('The project index couldn’t be read, so nothing could be checked. Your projects are unchanged.', true), retry);
     retry.focus();
     return;
@@ -142,13 +148,15 @@ export async function showNotifications(main, { api, did, ownsRoute, onSeen, sig
   const fresh = new Set(events.filter(({ key }) => !seen.has(key)).map(({ key }) => key));
   const of = (name) => events.filter((event) => event.group === name);
   // replaceChildren would print a skipped part as "false", so leave those out.
-  main.replaceChildren(...[top, intro,
+  main.replaceChildren(...[top,
     events.length === 0 && el('p', {}, 'Nothing needs you right now.'),
-    group('step-title', 'Waiting for you', 'Start your page from one offered to you, or mark yours moved once they’ve started theirs.', of('step'), fresh),
-    group('others-title', 'Waiting for someone else', 'Nothing to do here until the other account does its part.', of('others'), fresh),
-    group('listed-title', 'Projects that list your reconstruction', 'Another project shows a theory of change you reconstructed on its page.', of('listed'), fresh),
-    group('named-title', 'Projects that name you', ['These projects list you as a contributor. They also show on ', link(profilePath(did), 'your profile'), '.'], of('named'), fresh),
-    el('p', { className: 'hint notifications-note' }, 'This list comes from the public project index, so a change can take a few minutes to show. What you’ve seen is kept on this device only. We don’t send emails.')].filter(Boolean));
+    group('step-title', 'Waiting for you', null, of('step'), fresh),
+    group('others-title', 'Waiting for someone else', 'Nothing to do yet.', of('others'), fresh),
+    group('listed-title', 'Projects that list your reconstruction', null, of('listed'), fresh),
+    group('named-title', 'Projects that name you', buttonLink(profilePath(did), 'Your profile', { kind: 'secondary', size: 'sm' }), of('named'), fresh),
+    el('div', { className: 'notifications-note' },
+      collapse('About this list', el('p', {}, 'This list comes from the public project index, so a change can take a few minutes to show.')),
+      el('p', { className: 'hint' }, 'Kept on this device only. We don’t send emails.'))].filter(Boolean));
   // Keep focus moving for everyone, but show the outline only to keyboard users.
   title.focus({ focusVisible });
   markSeen(did, events);

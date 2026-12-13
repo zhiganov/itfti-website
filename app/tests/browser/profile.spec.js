@@ -125,6 +125,8 @@ test('anonymous public viewing, refresh, missing record and safe text', async ({
   await expect(page.getByRole('heading', { name: 'Alex Example' })).toBeVisible();
   await expect(page.getByText(initial.summary)).toBeVisible();
   await expect(page.getByRole('link', { name: '@fictional.example.org' })).toHaveAttribute('href', `https://bsky.app/profile/${encodeURIComponent(DID)}`);
+  await expect(page.locator('.record-source')).toContainText('Not certified by ItFtI');
+  await page.getByText('About this record', { exact: true }).click();
   await page.getByRole('button', { name: 'Refresh from source' }).click();
   await expect(page.getByText(initial.summary)).toBeVisible();
   expect(state.writes()).toBe(0);
@@ -135,14 +137,15 @@ test('the owner gets an edit link and what the profile lacks; a missing profile 
   const state = await fixture(page, { signedIn: false });
   await page.goto(path);
   await expect(page.getByRole('heading', { name: 'Alex Example' })).toBeVisible();
-  await expect(page.getByText('Published by @fictional.example.org.', { exact: false })).toBeVisible();
   await expect(page.locator('.record-source time')).toHaveText('16 November 2026');
-  await expect(page.getByRole('link', { name: 'Edit your profile', exact: true })).toHaveCount(0);
+  await page.getByText('About this record', { exact: true }).click();
+  await expect(page.getByText('Published by @fictional.example.org.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Edit profile', exact: true })).toHaveCount(0);
   await expect(page.getByRole('complementary', { name: 'For you only' })).toHaveCount(0);
 
   await page.evaluate((did) => localStorage.setItem('itfti.signedInDid', did), DID);
   await page.reload();
-  await expect(page.getByRole('link', { name: 'Edit your profile', exact: true })).toHaveAttribute('href', '/edit');
+  await expect(page.getByRole('link', { name: 'Edit profile', exact: true })).toHaveAttribute('href', '/edit');
   const missing = page.getByRole('complementary', { name: 'For you only' });
   await expect(missing).toContainText('Only you see this.');
   await expect(missing.locator('.owner-add').getByRole('link')).toHaveText(['Add a support link', 'Add a project']);
@@ -156,12 +159,14 @@ test('on a missing profile, only its owner is offered to create one', async ({ p
   const state = await fixture(page, { published: false, signedIn: false });
   await page.goto(path);
   await expect(page.getByRole('heading', { name: 'No published impact profile' })).toBeVisible();
+  await expect(page.getByText('No profile published yet.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'View on Bluesky', exact: true })).toHaveAttribute('href', `https://bsky.app/profile/${encodeURIComponent(DID)}`);
   await expect(page.getByRole('link', { name: 'Find another profile', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Create your profile', exact: true })).toHaveCount(0);
   await page.evaluate((did) => localStorage.setItem('itfti.signedInDid', did), DID);
   await page.reload();
   const panel = page.getByRole('complementary', { name: 'For you only' });
-  await expect(panel).toContainText('Only you see this. You haven’t published an ItFtI profile yet. Visitors see this page until you do.');
+  await expect(panel).toContainText('Only you see this. Not published yet.');
   await expect(panel.getByRole('link', { name: 'Create your profile', exact: true })).toHaveAttribute('href', '/edit');
   await expect(page.getByRole('link', { name: 'Find another profile', exact: true })).toHaveCount(0);
   expect(state.writes()).toBe(0);
@@ -198,7 +203,7 @@ test('report labels, withdrawn and corrected reports, and the self-declared note
     { id: 'corrected', title: 'Corrected fictional report', url: 'https://example.org/corrected', revision: 'v3', provenance: 'peer-review', state: 'corrected' },
   ] });
   await page.goto(path);
-  await expect(page.getByText('Report bases are declared by the author; see each report for its review.')).toBeVisible();
+  await expect(page.getByText('Basis set by the author.', { exact: true })).toBeVisible();
   const items = page.locator('.reports > li');
   await expect(items.nth(0)).toContainText('independently evaluated · current · revision v2');
   await expect(items.nth(0).locator('.report-flag')).toHaveCount(0);
@@ -227,13 +232,14 @@ test('publish requires review and explicit approval; edits, source read-back and
   await expect(page.getByText('I maintain a fictional guide. <script>alert("example")</script>', { exact: true })).toBeVisible();
   await page.getByLabel('I approve this impact content for anyone to read.').check();
   await publish.click();
-  await expect(page.getByRole('status')).toContainText('Published and read back');
+  await expect(page.getByRole('status')).toHaveText('Published.');
+  await expect(page.locator('.editor-status').getByRole('link', { name: 'View public profile', exact: true })).toHaveAttribute('href', path);
   expect(state.writes()).toBe(1);
   await page.getByLabel('What are you working on?').fill('An updated fictional account.');
   await page.getByRole('button', { name: 'Review before publishing' }).click();
   await page.getByLabel('I approve this impact content for anyone to read.').check();
   await page.getByRole('button', { name: 'Publish these changes' }).click();
-  await expect(page.getByRole('status')).toContainText('Published and read back');
+  await expect(page.getByRole('status')).toHaveText('Published.');
   expect(state.record().createdAt).toBeTruthy();
   await page.getByRole('button', { name: 'Unpublish…', exact: true }).click();
   expect(state.writes()).toBe(2);
@@ -248,7 +254,8 @@ test('publish requires review and explicit approval; edits, source read-back and
 test('failed initial reads cannot become an empty-record overwrite', async ({ page }) => {
   const state = await fixture(page, { failRead: true });
   await page.goto('/edit');
-  await expect(page.getByRole('heading', { name: 'Your record could not be loaded' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Couldn’t load.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Review before publishing' })).toHaveCount(0);
   expect(state.writes()).toBe(0);
 });
@@ -318,7 +325,7 @@ test('agent draft instructions leave the open editor and its unsaved fields inta
   }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Use ItF in your agent' })).toHaveAttribute('href', 'https://itfti.org/itf#install');
+  await expect(page.getByRole('link', { name: 'Draft with your agent' })).toHaveAttribute('href', 'https://itfti.org/itf#install');
   await page.getByRole('link', { name: 'Create or edit your profile' }).press('Enter');
   const summary = page.getByLabel('What are you working on?');
   const areas = page.getByLabel('Areas of impact', { exact: true });
@@ -326,7 +333,8 @@ test('agent draft instructions leave the open editor and its unsaved fields inta
   await areas.fill('Repair & reuse');
 
   const popup = page.waitForEvent('popup');
-  await page.getByRole('link', { name: 'Prepare a draft with your agent (opens in a new tab)' }).press('Enter');
+  await page.getByText('Import an agent draft', { exact: true }).click();
+  await page.getByRole('link', { name: 'Draft with your agent (opens in a new tab)' }).press('Enter');
   const instructions = await popup;
   await expect(instructions).toHaveURL('https://itfti.org/itf#profile-draft');
   await instructions.close();
@@ -356,6 +364,7 @@ test('JSON import preserves source fields and publishes only after review and ap
   state.record().futureField = 'preserve this compatible field';
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/edit');
+  await page.getByText('Import an agent draft', { exact: true }).click();
   const importedSummary = 'An agent-prepared fictional summary for keyboard and mobile import.';
   await page.getByLabel('Agent-prepared JSON draft (optional)').setInputFiles(draftFile({
     summary: importedSummary,
@@ -378,7 +387,7 @@ test('JSON import preserves source fields and publishes only after review and ap
   await page.getByLabel('I approve this impact content for anyone to read.').focus();
   await page.keyboard.press('Space');
   await page.getByRole('button', { name: 'Publish these changes' }).press('Enter');
-  await expect(page.getByRole('status')).toContainText('Published and read back');
+  await expect(page.getByRole('status')).toHaveText('Published.');
   expect(state.record().createdAt).toBe(initial.createdAt);
   expect(state.record().futureField).toBe('preserve this compatible field');
   expect(state.record().areas).toEqual(['imported area']);
@@ -393,6 +402,7 @@ test('JSON import preserves source fields and publishes only after review and ap
 test('invalid imports keep the editor unchanged and unsafe URLs fail normal review', async ({ page }) => {
   const state = await fixture(page);
   await page.goto('/edit');
+  await page.getByText('Import an agent draft', { exact: true }).click();
   const summary = page.getByLabel('What are you working on?');
   const wrongVersion = { name: 'version.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'itf.profile-draft/0.2-local', changes: { summary: 'Wrong format' } })) };
   const oversized = { name: 'large.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'itf.profile-draft/0.1-local', changes: { summary: 'x'.repeat(48000) } })) };
@@ -420,6 +430,7 @@ test('cancelling an import or navigation preserves the current draft', async ({ 
   await page.getByRole('link', { name: 'Your profile', exact: true }).click();
   const summary = page.getByLabel('What are you working on?');
   await summary.fill('An unsaved fictional edit.');
+  await page.getByText('Import an agent draft', { exact: true }).click();
   const file = draftFile({ summary: 'The imported replacement.' });
   await page.getByLabel('Agent-prepared JSON draft (optional)').setInputFiles(file);
   page.once('dialog', (dialog) => dialog.dismiss());
@@ -440,6 +451,7 @@ test('cancelling an import or navigation preserves the current draft', async ({ 
 test('an imported candidate still stops on a source conflict without replay', async ({ page }) => {
   const state = await fixture(page, { failSave: true });
   await page.goto('/edit');
+  await page.getByText('Import an agent draft', { exact: true }).click();
   await page.getByLabel('Agent-prepared JSON draft (optional)').setInputFiles(draftFile({ summary: 'A fictional stale-source edit.' }));
   await page.getByRole('button', { name: 'Import draft', exact: true }).click();
   await page.getByRole('button', { name: 'Review before publishing' }).click();
@@ -454,6 +466,7 @@ test('review cannot collect disabled fields while a partial import is in flight'
   const state = await fixture(page);
   await delayFileText(page);
   await page.goto('/edit');
+  await page.getByText('Import an agent draft', { exact: true }).click();
   await page.getByLabel('Agent-prepared JSON draft (optional)').setInputFiles(draftFile({ summary: 'Only the summary changes.' }));
   await page.getByRole('button', { name: 'Import draft', exact: true }).click();
   const review = page.getByRole('button', { name: 'Review before publishing' });
@@ -476,6 +489,7 @@ test('a replacement editor stays enabled when an earlier import finishes', async
   await delayFileText(page);
   await page.goto('/');
   await page.getByRole('link', { name: 'Your profile', exact: true }).click();
+  await page.getByText('Import an agent draft', { exact: true }).click();
   await page.getByLabel('Agent-prepared JSON draft (optional)').setInputFiles(draftFile({ summary: 'Stale import result.' }));
   await page.getByRole('button', { name: 'Import draft', exact: true }).click();
   await expect(page.getByLabel('Agent-prepared JSON draft (optional)')).toBeDisabled();
@@ -508,9 +522,10 @@ test('account creation offers an official provider handoff and preserves the ret
   const directory = process.env.ITF_SCREENSHOTS;
   if (directory) await mkdir(directory, { recursive: true });
   await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Create an account', exact: true })).toHaveAttribute('href', '/edit#account-creation');
-  await page.getByRole('link', { name: 'Create an account', exact: true }).press('Enter');
-  const heading = page.getByRole('heading', { name: 'Need an account?', exact: true });
+  await expect(page.getByRole('link', { name: 'New? Create an account', exact: true })).toHaveAttribute('href', '/edit#account-creation');
+  await page.getByRole('link', { name: 'New? Create an account', exact: true }).press('Enter');
+  const heading = page.locator('#account-creation');
+  await expect(heading).toHaveText('Need an account?');
   await expect(heading).toBeFocused();
   await expect(page.getByRole('button', { name: 'Continue with Bluesky / ATProto' })).toBeVisible();
   await page.goBack();
@@ -553,12 +568,12 @@ test('the account guide heading shows a focus outline only after keyboard naviga
   const outlined = () => heading.evaluate((el) => document.activeElement === el && el.matches(':focus-visible'));
 
   await page.goto('/');
-  await page.getByRole('link', { name: 'Create an account', exact: true }).click();
+  await page.getByRole('link', { name: 'New? Create an account', exact: true }).click();
   await expect(heading).toBeFocused();
   expect(await outlined()).toBe(false);
 
   await page.goto('/');
-  await page.getByRole('link', { name: 'Create an account', exact: true }).focus();
+  await page.getByRole('link', { name: 'New? Create an account', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(heading).toBeFocused();
   expect(await outlined()).toBe(true);
@@ -612,7 +627,7 @@ test('desktop and mobile render the editor, review and public profile without ov
     await expect(page.getByLabel('What are you working on?')).toBeVisible();
     await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Code of Conduct', exact: true })).toBeVisible();
     await expect(page.getByRole('contentinfo').getByRole('link', { name: 'App licence', exact: true })).toBeVisible();
-    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'This site is powered by Netlify', exact: true })).toBeVisible();
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Hosted by Netlify', exact: true })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (directory) await page.screenshot({ path: `${directory}/editor-${name}.png`, fullPage: true });
@@ -642,8 +657,12 @@ test('policy links and distributed app licence are available without signing in'
   await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy & publication', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Privacy & publication', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Public indexing', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: 'If you connect an agent', exact: true })).toBeVisible();
-  const externalSignIn = page.getByRole('heading', { level: 2, name: 'If you sign in to another service through ItFtI', exact: true });
+  await expect(page.getByText('A small flag remembers if you use a keyboard.', { exact: false })).toBeVisible();
+  const agentSection = page.getByText('If you use an agent (MCP)', { exact: true });
+  await expect(page.getByRole('heading', { level: 3, name: 'If you connect an agent', exact: true })).toBeHidden();
+  await agentSection.click();
+  await expect(page.getByRole('heading', { level: 3, name: 'If you connect an agent', exact: true })).toBeVisible();
+  const externalSignIn = page.getByRole('heading', { level: 3, name: 'If you sign in to another service through ItFtI', exact: true });
   await expect(externalSignIn).toBeVisible();
   await expect(page.getByText('Your impact record is public. Your sign-in stays in this browser.', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'profile MCP setup guide', exact: true }))
@@ -684,12 +703,12 @@ test('policy links and distributed app licence are available without signing in'
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(() => { document.documentElement.style.zoom = '2'; });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('link', { name: 'Back to impact profiles', exact: true }).scrollIntoViewIfNeeded();
-  await expect(page.getByRole('link', { name: 'Back to impact profiles', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'All profiles', exact: true }).scrollIntoViewIfNeeded();
+  await expect(page.getByRole('link', { name: 'All profiles', exact: true })).toBeVisible();
   const footer = page.getByRole('contentinfo');
   await expect(footer.getByRole('link', { name: 'Code of Conduct', exact: true })).toHaveAttribute('href', 'https://github.com/zhiganov/itfti-website/blob/main/app/CODE_OF_CONDUCT.md');
   await expect(footer.getByRole('link', { name: 'App licence', exact: true })).toHaveAttribute('target', '_blank');
-  await expect(footer.getByRole('link', { name: 'This site is powered by Netlify', exact: true })).toHaveAttribute('href', 'https://www.netlify.com/');
+  await expect(footer.getByRole('link', { name: 'Hosted by Netlify', exact: true })).toHaveAttribute('href', 'https://www.netlify.com/');
   const response = await request.get('/licenses/itfti-profile-app.txt');
   expect(response.status()).toBe(200);
   expect(response.headers()['content-type']).toContain('text/plain');
@@ -794,8 +813,9 @@ test('an organisation profile saves to Certified’s records after its preview a
   const state = await fixture(page);
   await page.goto('/edit');
   const section = page.locator('#organisation');
-  await expect(section.getByText('Optional. Funders use these to check eligibility.', { exact: true })).toBeVisible();
-  await expect(section.getByText('Published on its own, not with your impact profile.', { exact: true })).toBeVisible();
+  await expect(section.getByRole('heading', { level: 2 })).toHaveText('Organisation Optional');
+  await expect(section.getByText('Funders use this to check eligibility.', { exact: true })).toBeVisible();
+  await expect(section.getByLabel('Legal name', { exact: true })).toHaveAttribute('aria-required', 'true');
   expect(await section.innerText()).not.toMatch(/\bfalse\b/);
   await section.getByLabel('Legal name', { exact: true }).fill('Alex Example Repairs CIC');
   await section.getByLabel('Type of organisation', { exact: true }).selectOption({ label: 'Social enterprise' });
@@ -877,7 +897,7 @@ test('an organisation profile needs a legal name and a real year, and without th
   expect(state.certifiedWrites).toEqual([]);
   await section.getByRole('button', { name: 'Sign in again', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Your impact profile', exact: true })).toBeVisible();
-  await expect(page.getByText('save an organisation profile', { exact: false })).toBeVisible();
+  await expect(page.getByText('Signed in before? Approve the new access.', { exact: true })).toBeVisible();
   // Coming back to the editor, the typed values return and the section has focus.
   await page.goto('/edit');
   await expect(page.locator('#organisation')).toBeFocused();

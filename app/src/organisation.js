@@ -62,8 +62,8 @@ export function organisationView(parts, did) {
     : ['founded\u00a0', el('time', { datetime: part.founded }, part.founded)]));
   return el('div', { className: 'organisation' },
     el('p', { className: 'organisation-line' }, 'Organisation: ', shown.map((part, index) => [index > 0 && '\u00a0· ', part])),
-    el('p', { className: 'organisation-source' }, 'From its organisation profile on ',
-      link(`https://certified.app/${did}`, 'Certified'), '. ItFtI doesn’t check it.'));
+    el('p', { className: 'organisation-source' }, 'From ',
+      link(`https://certified.app/${did}`, 'Certified'), '. Not checked by ItFtI.'));
 }
 
 // Fills slot when the account has a profile. Pass a read already started to

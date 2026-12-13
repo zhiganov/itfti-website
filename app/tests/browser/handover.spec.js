@@ -419,11 +419,12 @@ test('Notifications groups what needs the account by what it asks, and marks onl
   await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeFocused();
   const step = page.getByRole('region', { name: 'Waiting for you' });
   await expect(step.getByRole('listitem')).toHaveCount(1);
-  await expect(step).toContainText(`New: ${mapleDesk.project.name}, offered by ${holderName}.`);
-  await expect(step).toContainText('Page updated 6 December 2026');
+  await expect(step).toContainText(`New ${mapleDesk.project.name}, offered by ${holderName}.`);
+  await expect(step.locator('time')).toHaveText('6 December 2026');
   await expect(step.getByRole('link', { name: `Start your page from ${mapleDesk.project.name}` })).toHaveAttribute('href', startUrl);
   const named = page.getByRole('region', { name: 'Projects that name you' });
-  await expect(named).toContainText('New: Repair Café names you as a contributor.');
+  await expect(named).toContainText('New Repair Café names you as a contributor.');
+  await expect(named.getByRole('link', { name: 'Your profile', exact: true })).toHaveAttribute('href', /^\/profile\//);
   await expect(named.getByRole('link', { name: 'Confirm your part in Repair Café' })).toHaveAttribute('href', /^\/contributions\/new\?project=/);
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
   // An edit to a page already seen doesn't make it new again.
@@ -432,7 +433,7 @@ test('Notifications groups what needs the account by what it asks, and marks onl
   }, contributor);
   await page.reload();
   await expect(named).toContainText('Repair Café names you as a contributor.');
-  await expect(page.locator('main')).not.toContainText('New:');
+  await expect(page.locator('main .notification .badge')).toHaveCount(0);
   // Once they've started their page, the offer waits on the holder instead.
   account.store(projectCollection, newKey, {
     $type: projectCollection, name: 'Maple Desk (own account)', movedFrom: oldUri, createdAt: '2026-12-09T10:00:00Z',
@@ -454,10 +455,10 @@ test('the navigation counts what is new, and the holder sees offers still waitin
   // A write elsewhere in the app would clear the cached count; a new page load does too.
   await page.goto('/privacy');
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
-  await expect(nav.getByRole('link', { name: 'Notifications (1 new)' })).toBeVisible();
-  await nav.getByRole('link', { name: 'Notifications (1 new)' }).click();
+  await expect(nav.getByRole('link', { name: 'Notifications 1 new', exact: true })).toBeVisible();
+  await nav.getByRole('link', { name: 'Notifications 1 new', exact: true }).click();
   const step = page.getByRole('region', { name: 'Waiting for you' });
-  await expect(step).toContainText(`New: @reader.example started their page from ${mapleDesk.project.name}: Maple Desk (own account).`);
+  await expect(step).toContainText(`New @reader.example started their page from ${mapleDesk.project.name}: Maple Desk (own account).`);
   await expect(step.getByRole('link', { name: `Mark ${mapleDesk.project.name} moved` })).toHaveAttribute('href', `${editorProjectUrl}#handover`);
   await expect(nav.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
 });
@@ -478,7 +479,7 @@ test('Notifications lists projects that show your reconstruction, and the naviga
   }, contributor);
   await page.goto('/notifications');
   const listed = page.getByRole('region', { name: 'Projects that list your reconstruction' });
-  await expect(listed).toContainText('New: Repair Café lists your reconstruction “How the desk helps”.');
+  await expect(listed).toContainText('New Repair Café lists your reconstruction “How the desk helps”.');
   await expect(listed.getByRole('button')).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Notifications', exact: true })).toHaveAttribute('aria-current', 'page');
   await page.goto('/projects/edit');

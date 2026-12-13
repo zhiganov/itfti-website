@@ -72,6 +72,6 @@ export function field(label, name, value = '', { help, multiline, options, optio
 export function supportLinkField(label, value) {
   return field(label, 'supportProfile', value, {
     type: 'url', maxlength: '2048',
-    help: "A link to where you say what help you're looking for: funding, people, equipment or advice. ItF can write this page for you.",
+    help: 'Where you ask for funding, people or advice.',
   });
 }

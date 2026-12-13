@@ -1,5 +1,5 @@
 import { handleOf, NO_HANDLE } from './account-names.js';
-import { el, field, link, notice } from './dom.js';
+import { el, field, link, notice, badge, button, buttonLink } from './dom.js';
 import { normaliseArea, profilePath, validDid } from './profile.js';
 import { suppressedDids } from './moderation.js';
 import { PROJECT, projectPath, validRkey, validateProjectRecord } from './projects.js';
@@ -36,7 +36,7 @@ export function areaTags(areas = []) {
 
 export function areasField(value, suggestions) {
   const wrapper = field('Areas of impact', 'areas', value, {
-    multiline: true, rows: '3', help: 'One tag per line, up to eight. Tags are lowercased before publishing.',
+    multiline: true, rows: '3', help: 'One per line, up to 8.',
   });
   const input = wrapper.querySelector('textarea');
   const group = el('div', { role: 'group', 'aria-label': 'Suggested areas of impact', className: 'area-suggestions', hidden: true });
@@ -48,8 +48,8 @@ export function areasField(value, suggestions) {
       const options = entered.size < 8 ? tags.filter((tag) => !entered.has(tag)).slice(0, 6) : [];
       group.hidden = options.length === 0;
       group.replaceChildren(el('p', { className: 'hint' }, 'Suggested tags'),
-        el('div', { className: 'suggested-tags' }, options.map((tag) => el('button', {
-          type: 'button', className: 'text-button', onClick: () => {
+        el('div', { className: 'suggested-tags' }, options.map((tag) => button(tag, {
+          kind: 'quiet', size: 'sm', onClick: () => {
             if (input.matches(':disabled')) return;
             const text = input.value.trimEnd();
             input.value = text ? `${text}\n${tag}` : tag;
@@ -57,7 +57,7 @@ export function areasField(value, suggestions) {
             input.setSelectionRange(input.value.length, input.value.length);
             input.dispatchEvent(new Event('input', { bubbles: true }));
           },
-        }, tag))));
+        }))));
     }
     input.addEventListener('input', drawSuggestions);
     drawSuggestions();
@@ -66,13 +66,22 @@ export function areasField(value, suggestions) {
 }
 
 // One paged list on an area page, read from the public index.
+// "Name (@handle)": an account as the index names it, or whichever of the two it has.
+export function accountLabel(entry) {
+  const name = typeof entry.displayName === 'string' ? entry.displayName.trim() : '';
+  const handle = handleOf(entry);
+  return name && handle ? `${name} (${handle})` : handle || name || NO_HANDLE;
+}
+
 export function indexedList(main, { title, fetchPage, entries, rowsFor, loading, empty, unavailable, more: moreText }) {
   const list = el('ul', { className: 'plain-links area-results project-list' });
   const status = el('div', { 'aria-live': 'polite' });
   const cursors = new Set();
   let cursor = null;
   let busy = false;
-  const more = el('button', { className: 'button secondary', type: 'button', hidden: true, onClick: load }, moreText);
+  const more = button(moreText, { kind: 'secondary', onClick: load });
+  // daisyUI's .btn display beats the hidden attribute, so its row is hidden instead.
+  const moreRow = el('div', { hidden: true }, more);
   let shown = 0;
 
   async function load() {
@@ -96,12 +105,12 @@ export function indexedList(main, { title, fetchPage, entries, rowsFor, loading,
       more.textContent = moreText;
       if (rows.length) focusTarget = rows[0].querySelector('a');
       else if (!cursor) focusTarget = list.lastElementChild?.querySelector('a');
-      more.hidden = !cursor;
+      moreRow.hidden = !cursor;
     } catch {
       if (!main.isConnected) return;
       status.replaceChildren(notice(unavailable, true));
       more.textContent = 'Try again';
-      more.hidden = false;
+      moreRow.hidden = false;
     } finally {
       busy = false;
       more.disabled = false;
@@ -111,7 +120,7 @@ export function indexedList(main, { title, fetchPage, entries, rowsFor, loading,
     }
   }
 
-  return { section: el('section', { className: 'work-section' }, el('h2', {}, title), list, status, more), load };
+  return { section: el('section', { className: 'work-section' }, el('h2', {}, title), list, status, moreRow), load };
 }
 
 function projectRows(seen) {
@@ -125,9 +134,8 @@ function projectRows(seen) {
       try { record = validateProjectRecord(PROJECT, entry.record); } catch { continue; }
       if (record.movedTo) continue;
       seen.add(uri);
-      const holder = handleOf(entry) || entry.displayName?.trim() || NO_HANDLE;
       rows.push(projectListItem(projectPath(entry.did, entry.key), record,
-        el('p', { className: 'hint' }, record.unclaimed ? `Page made by ${holder}, not by the project` : `Published by ${holder}`)));
+        el('p', { className: 'hint' }, `By ${accountLabel(entry)}`, record.unclaimed && [' ', badge('Not by the project')])));
     }
     return rows;
   };
@@ -153,7 +161,7 @@ export function publicArea(main, api, path) {
   document.title = tag ? `${tag} · ItFtI` : 'Areas of impact · ItFtI';
   main.classList.add('area-page');
   if (!tag) {
-    main.append(el('h1', {}, 'This area address is incomplete'), link('/', 'Back to impact profiles'));
+    main.append(el('h1', {}, 'This area address is incomplete'), buttonLink('/', 'All profiles', { kind: 'secondary' }));
     return;
   }
 
@@ -162,24 +170,24 @@ export function publicArea(main, api, path) {
     fetchPage: (cursor) => api.projectsByArea(tag, cursor),
     entries: (page) => page.projects,
     rowsFor: projectRows(new Set()),
-    loading: 'Loading projects…',
+    loading: 'Loading…',
     empty: 'No published projects use this area yet.',
-    unavailable: 'The project index is unavailable. Try again.',
-    more: 'Load more projects',
+    unavailable: 'Couldn’t load.',
+    more: 'More',
   });
   const profiles = indexedList(main, {
     title: 'Published profiles',
     fetchPage: (cursor) => api.profilesByArea(tag, cursor),
     entries: (page) => page.profiles,
     rowsFor: profileRows(new Set()),
-    loading: 'Loading profiles…',
+    loading: 'Loading…',
     empty: 'No published profiles use this area yet.',
-    unavailable: 'The profile index is unavailable. Try again.',
-    more: 'Load more profiles',
+    unavailable: 'Couldn’t load.',
+    more: 'More',
   });
 
   main.append(el('h1', {}, tag), projects.section, profiles.section,
-    link('/', 'Back to impact profiles', { className: 'next-link' }));
+    buttonLink('/', 'All profiles', { kind: 'secondary', className: 'next-link' }));
   void projects.load();
   void profiles.load();
 }

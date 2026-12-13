@@ -23,7 +23,7 @@ const editors = [
   { url: '/edit', label: 'How people can support your work', href: profileSupport, preview: 'Review your public profile' },
   { url: editorProjectUrl, label: 'How people can support this project', href: projectSupport, preview: 'Preview your project' },
 ];
-const supportHint = "A link to where you say what help you're looking for: funding, people, equipment or advice. ItF can write this page for you.";
+const supportHint = 'Where you ask for funding, people or advice.';
 const screenshotDir = process.env.ITF_AREA_SCREENSHOTS;
 const areasInput = page => page.getByLabel('Areas of impact', { exact: true });
 const tags = page => page.getByRole('list', { name: 'Areas of impact', exact: true });
@@ -87,7 +87,7 @@ export const contributorHidden = () => false;`,
   await expect(first).toHaveAttribute('href', profilePath(owner));
   await expect(page.getByText('Hidden repair group', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Repair Library', exact: true })).toHaveCount(0);
-  const more = button(page, 'Load more profiles');
+  const more = button(page, 'More');
   await expect(more).toBeVisible();
   await more.click();
   await expect(page.getByRole('link', { name: 'Repair Library', exact: true })).toHaveAttribute('href', profilePath(nextDid));
@@ -102,7 +102,7 @@ test('an area without matching profiles shows the empty state', async ({ page, m
   await page.goto(areaPath(area));
   await expect(heading(page, area)).toBeVisible();
   await expect(page.getByText('No published profiles use this area yet.', { exact: true })).toBeVisible();
-  await expect(button(page, 'Load more profiles')).toBeHidden();
+  await expect(button(page, 'More')).toBeHidden();
   expect(state.searchRequests).toEqual([{ area, cursor: null }]);
 });
 
@@ -114,8 +114,8 @@ test('an unavailable index can be retried from the area page', async ({ page, mo
   await page.goto(areaPath(repairArea));
   await expect(heading(page, repairArea)).toBeVisible();
   const alert = page.getByRole('alert');
-  await expect(alert).toHaveText('The profile index is unavailable. Try again.');
-  await expect(page.getByRole('link', { name: 'Back to impact profiles', exact: true })).toHaveAttribute('href', '/');
+  await expect(alert).toHaveText('Couldn’t load.');
+  await expect(page.getByRole('link', { name: 'All profiles', exact: true })).toHaveAttribute('href', '/');
   unavailable = false;
   await button(page, 'Try again').click();
   await expect(page.getByRole('link', { name: state.indexedProfile.displayName, exact: true })).toBeVisible();
@@ -137,7 +137,7 @@ test('empty, whitespace and malformed area paths never search the index', async 
   for (const url of ['/area', '/area/', '/area/%20%09%C2%A0', '/area/repair/reuse', malformed]) {
     await page.goto(url);
     await expect(heading(page, 'This area address is incomplete')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Back to impact profiles', exact: true })).toHaveAttribute('href', '/');
+    await expect(page.getByRole('link', { name: 'All profiles', exact: true })).toHaveAttribute('href', '/');
     expect(state.searchRequests, url).toEqual([]);
     expect(state.projectRequests, url).toEqual([]);
   }
@@ -246,15 +246,17 @@ export const contributorHidden = () => false;`,
   await expect(toolLibrary.getByRole('link')).toHaveAttribute('href', `/project/${encodeURIComponent(noProfileDid)}/3mwcj3b6uak2h`);
   await expect(toolLibrary).toContainText('· paused');
   await expect(toolLibrary.locator('.project-list-summary')).toHaveText('Lend tools.');
-  await expect(toolLibrary).toContainText('Page made by @tool-library.example, not by the project');
-  await expect(projects.locator('li').first()).toContainText('Published by @maple-desk.example');
+  await expect(toolLibrary).toContainText('By @tool-library.example');
+  await expect(toolLibrary.locator('.badge')).toHaveText('Not by the project');
+  await expect(projects.locator('li').first()).toContainText('By Maple Desk volunteers (@maple-desk.example)');
+  await expect(projects.locator('li').first().locator('.badge')).toHaveCount(0);
   for (const name of ['Hidden project', 'Moved project']) await expect(page.getByText(name)).toHaveCount(0);
   await expect(projects.locator('li')).toHaveCount(2);
   await expect(page.getByText('No published profiles use this area yet.', { exact: true })).toBeVisible();
-  await button(page, 'Load more projects').click();
+  await button(page, 'More').click();
   await expect(projects.getByRole('link', { name: 'Repair Café', exact: true })).toBeVisible();
   await expect(projects.locator('li')).toHaveCount(3);
-  await expect(button(page, 'Load more projects')).toBeHidden();
+  await expect(button(page, 'More')).toBeHidden();
   expect(state.projectRequests).toEqual([{ area: repairArea, cursor: null }, { area: repairArea, cursor: 'next' }]);
 });
 
@@ -262,12 +264,12 @@ test('an area without projects says so, and a project index failure leaves profi
   let unavailable = true;
   const state = await mockAreas({ searchProjects: ({ area }, first) => unavailable ? null : { projects: area === repairArea ? [first] : [], cursor: null } });
   await page.goto(areaPath(repairArea));
-  await expect(page.getByRole('alert')).toHaveText('The project index is unavailable. Try again.');
+  await expect(page.getByRole('alert')).toHaveText('Couldn’t load.');
   await expect(page.getByRole('link', { name: state.indexedProfile.displayName, exact: true })).toBeVisible();
   unavailable = false;
   await button(page, 'Try again').click();
   await expect(page.getByRole('link', { name: 'Maple Desk', exact: true })).toBeVisible();
   await page.goto(areaPath('wildflower walks'));
   await expect(page.getByText('No published projects use this area yet.', { exact: true })).toBeVisible();
-  await expect(button(page, 'Load more projects')).toBeHidden();
+  await expect(button(page, 'More')).toBeHidden();
 });
