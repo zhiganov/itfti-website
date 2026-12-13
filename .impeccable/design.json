@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-11T10:35:45.138451Z",
+  "generatedAt": "2026-12-13T10:38:54Z",
   "title": "Design System: ItFtI",
   "extensions": {
     "colorMeta": {
@@ -243,6 +243,38 @@
       "description": "The provenance colophon that closes every project page.",
       "html": "<section class=\"ds-source\"><h2>About this record</h2><p>Published by the account that runs this project. Claims and linked reports belong to their authors; ItFtI does not certify them.</p><p>Updated <time datetime=\"2026-12-04\">4 December 2026</time>.</p><a href=\"#\">Read the source record</a><p class=\"ds-uri\">at://did:web:example/org.itfti.project/3mwcj</p><button class=\"ds-text-btn\" type=\"button\">Refresh from source</button></section>",
       "css": ".ds-source { color: var(--red, #890405); background: var(--paper, #f7f5f2); font: 400 1rem/1.6 var(--body, 'Libre Franklin', system-ui, sans-serif); max-width: 850px; padding-top: 24px; border-top: 2px solid var(--red, #890405); } .ds-source h2 { font: 700 1.75rem/1.15 var(--display, 'Zilla Slab', Rockwell, 'Roboto Slab', serif); margin: 0 0 16px; } .ds-source p { margin: 0; } .ds-source p + p { margin-top: 1rem; } .ds-source > a { display: inline-block; margin-top: 16px; color: inherit; text-decoration-thickness: 2px; text-underline-offset: .22em; } .ds-uri { font-size: .8125rem; overflow-wrap: anywhere; margin-top: 16px !important; } .ds-text-btn { display: block; margin-top: 12px; font: inherit; color: var(--red, #890405); background: none; border: 0; padding: 10px 0; min-height: 44px; cursor: pointer; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .22em; } .ds-text-btn:hover, .ds-source > a:hover { color: #5e0203; } .ds-text-btn:focus-visible, .ds-source > a:focus-visible { outline: 3px solid var(--red, #890405); outline-offset: 5px; }"
+    },
+    {
+      "name": "Owner Panel",
+      "kind": "custom",
+      "refersTo": "context-panel",
+      "description": "Viewer-aware prompts and offer panels: an 8px top rule, 68ch measure, no bottom rule; only the page's holder sees it.",
+      "html": "<aside class=\"ds-owner\" aria-label=\"For you only\"><p><strong>Only you see this.</strong></p><p>Your page doesn't have yet:</p><ul><li><a href=\"#\">Add funding</a></li><li><a href=\"#\">Link a report</a></li></ul><p>Visitors don't see empty sections.</p><p class=\"ds-hint\">Signed in on this device as @example.org.</p></aside>",
+      "css": ".ds-owner { border-top: 8px solid var(--red, #890405); padding-top: 20px; max-width: 68ch; color: var(--red, #890405); font: 400 1rem/1.6 var(--body, 'Libre Franklin', system-ui, sans-serif); } .ds-owner > * + * { margin-top: 12px; } .ds-owner ul { margin: 8px 0 0; padding-inline-start: 1.25em; } .ds-owner a { color: var(--red, #890405); text-decoration-thickness: 2px; text-underline-offset: .22em; } .ds-owner a:hover { color: #5e0203; } .ds-owner a:focus-visible { outline: 3px solid var(--red, #890405); outline-offset: 5px; } .ds-hint { font-size: .875rem; }"
+    },
+    {
+      "name": "Waiting Draft",
+      "kind": "custom",
+      "refersTo": "draft-box",
+      "description": "Work not yet published, inside a 2px dashed rule (The Line Form Rule): a waiting theory, funding drafts, an import's results.",
+      "html": "<div class=\"ds-waiting\"><p><strong>Waiting:</strong> Theory of change, from your draft</p><div class=\"ds-actions\"><button class=\"ds-slab\" type=\"button\">Review and publish</button><button class=\"ds-text-btn\" type=\"button\">Discard</button></div></div>",
+      "css": ".ds-waiting { padding: 16px 20px; border: 2px dashed var(--red, #890405); max-width: 68ch; color: var(--red, #890405); font: 400 1rem/1.6 var(--body, 'Libre Franklin', system-ui, sans-serif); } .ds-actions { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 12px; } .ds-slab { border: 3px solid var(--red, #890405); background: var(--red, #890405); color: #f7f5f2; padding: 12px 22px; font: 700 1.25rem/1.2 var(--display, 'Zilla Slab', Georgia, serif); border-radius: 0; cursor: pointer; } .ds-slab:hover { background: #5e0203; border-color: #5e0203; } .ds-slab:focus-visible, .ds-text-btn:focus-visible { outline: 3px solid var(--red, #890405); outline-offset: 5px; } .ds-text-btn { font: inherit; color: var(--red, #890405); background: none; border: 0; padding: 10px 0; min-height: 44px; cursor: pointer; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .22em; } .ds-text-btn:hover { color: #5e0203; }"
+    },
+    {
+      "name": "Disabled Slab Button",
+      "kind": "button",
+      "refersTo": "button-disabled",
+      "description": "A control that can't be used now stays in full ink; a dashed border says \"not now\", never a faded tint.",
+      "html": "<button class=\"ds-slab-off\" type=\"button\" disabled>Publish theory of change</button>",
+      "css": ".ds-slab-off { border: 3px dashed var(--red, #890405); background: #f7f5f2; color: var(--red, #890405); padding: 12px 22px; font: 700 1.25rem/1.2 var(--display, 'Zilla Slab', Georgia, serif); border-radius: 0; cursor: not-allowed; }"
+    },
+    {
+      "name": "Cited Record Line",
+      "kind": "custom",
+      "refersTo": "cited-record",
+      "description": "Under an evidence link that cites a public ATProto record: what the record is, by whom, when; a post's first line quoted with a 2px rule.",
+      "html": "<div class=\"ds-cite\"><a href=\"#\">Evidence</a><span class=\"ds-cite-line\">Bluesky post by @example.org&nbsp;· <time class=\"ds-date\" datetime=\"2026-12-04\">4 December 2026</time></span><q class=\"ds-cite-quote\">We opened the first community workshop today.</q></div>",
+      "css": ".ds-cite { color: var(--red, #890405); font: 400 1rem/1.6 var(--body, 'Libre Franklin', system-ui, sans-serif); max-width: 68ch; } .ds-cite a { color: var(--red, #890405); font-weight: 700; text-decoration-thickness: 2px; text-underline-offset: .22em; } .ds-cite a:hover { color: #5e0203; } .ds-cite a:focus-visible { outline: 3px solid var(--red, #890405); outline-offset: 5px; } .ds-cite-line { display: block; font-size: .875rem; overflow-wrap: anywhere; } .ds-date { white-space: nowrap; } .ds-cite-quote { display: block; margin-top: 4px; padding-left: 14px; border-left: 2px solid var(--red, #890405); font-size: .875rem; quotes: none; }"
     }
   ],
   "narrative": {

@@ -14,6 +14,15 @@
         ],
         "createdAt": "2026-11-27T16:55:24.029Z",
         "reason": "Not accent stripes: 8px dividers between the two halves of fully framed two-sided panels (.example, .sides), which DESIGN.md allows"
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "app/src/styles.css"
+        ],
+        "createdAt": "2026-12-13T10:37:47.404Z",
+        "reason": "Claude, 2026-12-13: false positive. styles.css sets border-radius: 0 on every button (line 28) and nowhere else; the flagged 4px tab border is DESIGN.md's Line Form rule on square corners."
       }
     ]
   },
