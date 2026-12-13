@@ -32,4 +32,4 @@ The record lexicons and the platform's design docs grew up in `impact-to-funding
 
 ## Open
 
-- Whether to publish the lexicons on the network under itfti.org (`com.atproto.lexicon.schema`). The app's AGENTS.md says it isn't a launch prerequisite; this move doesn't decide it.
+- ~~Whether to publish the lexicons on the network under itfti.org.~~ Decided 2026-12-13: yes, in #155.

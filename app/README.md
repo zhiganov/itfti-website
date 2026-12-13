@@ -256,10 +256,8 @@ record is provisioned by this code. For a new host:
    returns JSON, deep links return the app, and the security headers apply.
    A different host is refused for sign-in.
 6. Verify control of `itfti.org` before adopting `org.itfti.profile`.
-   The app bundles its schema for validation. If network Lexicon publication
-   is chosen, publish it to an approved ATProto account and point
-   `_lexicon.itfti.org` at that DID. A static schema file alone is not
-   network publication. See the [official guide](https://atproto.com/guides/publishing-lexicons).
+   The app bundles its schemas for validation. They're also published on the
+   network (#155, decided 2026-12-13): see [Publishing the lexicons](#publishing-the-lexicons).
 7. Follow [OPERATIONS.md](OPERATIONS.md) for takedown requests and hiding a
    profile. `src/moderation.js` provides host-level suppression by DID; it
    cannot change a user's source record.
@@ -283,3 +281,40 @@ exception remains recorded, with the upstream fix tracked in #23. New
 publication or deletion checks still need the account owner's approval.
 Hosted-MCP coverage is recorded separately in the server verification record.
 The broader mentor and community-module work in ItF #7 remains separate.
+
+## Publishing the lexicons
+
+ItF's lexicons are published on the network, as the
+[official guide](https://atproto.com/guides/publishing-lexicons) describes:
+one `com.atproto.lexicon.schema` record per lexicon, keyed by its NSID, in a
+schema account that the DNS TXT record `_lexicon.itfti.org` points at. Group
+hosts need this: a member's PDS grants an app a space type such as
+`org.itfti.work` only once it can read the type's schema.
+
+`scripts/publish-lexicons.mjs` lists what goes up (`PUBLISH`): the six
+lexicons the app uses, plus `org.itfti.work` from `draft/`. Add a draft there
+once an app uses it.
+
+- `npm run lexicons` checks: it reads `_lexicon.itfti.org` and the published
+  records, and says for each lexicon whether it's new, unchanged, changed or
+  blocked. It writes nothing.
+- `npm run lexicons -- --publish --handle <schema account>` publishes, with
+  the account's app password in `ITFTI_LEXICON_APP_PASSWORD`. Add
+  `--pds <url>` if the account isn't on bsky.social. It refuses an account
+  that `_lexicon.itfti.org` doesn't point at.
+
+Once published, a lexicon may only grow: new optional fields, looser limits,
+more known values. The script blocks a change that removes a field, adds a
+required one, changes a type, tightens a limit or drops an allowed value,
+since records already written under the old version would break.
+
+### First publication
+
+1. Create an account used only for schemas, such as `lexicons.itfti.org`.
+   Nobody posts from it.
+2. Make an app password for it.
+3. Run `ITFTI_LEXICON_APP_PASSWORD=… npm run lexicons -- --publish --handle lexicons.itfti.org`.
+   It prints the DID.
+4. Add a DNS TXT record at `_lexicon.itfti.org` with the value `did=<that DID>`.
+5. Run `npm run lexicons` again: every lexicon should read `unchanged`.
+
