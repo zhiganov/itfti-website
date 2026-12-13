@@ -164,12 +164,15 @@ export async function mockProjectRequests(page, { project = {}, theories = true,
 // A signed-in session for project pages, or none. scope is what the token
 // was granted; delegation answers getDelegationToken at the member's server.
 export async function mockSession(page, { did = 'did:web:mira.example', scope = 'atproto', signedIn = true } = {}) {
+  // Space writes at the member's own server go through /__test__/space, so a
+  // test can read and refuse them.
   await page.route('**/src/auth.js', (route) => route.fulfill({
     contentType: 'text/javascript',
     body: `const session = {
       sub: ${JSON.stringify(did)},
-      async fetchHandler(path) {
+      async fetchHandler(path, init = {}) {
         if (path.includes('getDelegationToken')) return new Response(JSON.stringify({ token: 'fixture-delegation' }), { headers: { 'content-type': 'application/json' } });
+        if (path.startsWith('/xrpc/com.atproto.space.')) return fetch('/__test__/space?method=' + path.split('.').pop(), init);
         return new Response('{"error":"Unexpected"}', { status: 400 });
       },
       async signOut() {},
@@ -182,4 +185,19 @@ export async function mockSession(page, { did = 'did:web:mira.example', scope = 
       onDeleted() { return () => {}; },
     };`,
   }));
+}
+
+// The member's space writes: each is kept, and refused when fail is set.
+export async function mockSpaceWrites(page, { fail = false } = {}) {
+  const writes = [];
+  await page.route('**/__test__/space?*', async (route) => {
+    const method = new URL(route.request().url()).searchParams.get('method');
+    const body = route.request().postDataJSON();
+    writes.push({ method, ...body });
+    if (fail) return route.fulfill({ status: 500, json: { error: 'InternalServerError' } });
+    if (method === 'deleteRecord') return route.fulfill({ json: {} });
+    const rkey = body.rkey || '3n4newnewnew2';
+    return route.fulfill({ json: { uri: `${body.space}/${body.repo}/${body.collection}/${rkey}`, cid: 'bafynew' } });
+  });
+  return writes;
 }

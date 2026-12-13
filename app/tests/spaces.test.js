@@ -116,10 +116,60 @@ test('a non-member is told so, a missing scope asks for approval, anything else 
 
 test('shared items read as lines; incomplete records are left out', () => {
   const base = { repo: ALICE, uri: 'u' };
-  assert.deepEqual(sharedItem({ ...base, collection: 'org.itfti.contribution', value: { role: 'one editing pass', kind: 'docs', status: 'done', createdAt: '2026-12-13T10:00:00.000Z' } }),
-    { repo: ALICE, uri: 'u', label: 'Contribution by', date: '2026-12-13T10:00:00.000Z', body: 'one editing pass', details: 'Docs, done' });
+  const { item, ...line } = sharedItem({ ...base, collection: 'org.itfti.contribution', value: { role: 'one editing pass', kind: 'docs', status: 'done', createdAt: '2026-12-13T10:00:00.000Z' } });
+  assert.deepEqual(line, { repo: ALICE, uri: 'u', label: 'Contribution by', date: '2026-12-13T10:00:00.000Z', body: 'one editing pass', details: 'Docs, done' });
+  assert.equal(item.uri, 'u');
   assert.equal(sharedItem({ ...base, collection: 'org.itfti.need', value: { summary: 'a venue', status: 'open' } }).details, '', 'open needs carry no status');
   assert.equal(sharedItem({ ...base, collection: 'org.itfti.need', value: { summary: 'a venue', status: 'met' } }).details, 'met');
   assert.equal(sharedItem({ ...base, collection: 'org.itfti.contribution', value: { kind: 'docs' } }), null);
   assert.equal(sharedItem({ ...base, collection: 'org.itfti.decision', value: {} }), null);
+});
+
+import { checkSharedRecord, contributionRecord, createSharedItem, defaultUntil, deleteSharedItem, expired, needRecord, updateSharedItem } from '../src/spaces.js';
+
+const NOW = new Date('2026-12-13T12:00:00.000Z');
+
+test('records for a contribution and a need, checked against the lexicons', async () => {
+  const contribution = contributionRecord({ role: '  fixed the form ', kind: 'code', status: 'ongoing' }, NOW);
+  assert.deepEqual(contribution, { $type: 'org.itfti.contribution', role: 'fixed the form', kind: 'code', status: 'ongoing', createdAt: NOW.toISOString() });
+  await checkSharedRecord('org.itfti.contribution', contribution);
+  const need = needRecord({ summary: 'a projector', until: '2027-01-31' }, NOW);
+  assert.equal(need.validUntil, '2027-01-31T23:59:59.000Z');
+  assert.equal(need.status, 'open');
+  await checkSharedRecord('org.itfti.need', need);
+  assert.equal(defaultUntil(NOW), '2027-03-14', 'a need lasts about three months unless set');
+  assert.equal(needRecord({ summary: 'x', until: 'not a date' }, NOW).validUntil, '2027-03-14T23:59:59.000Z');
+  await assert.rejects(checkSharedRecord('org.itfti.need', needRecord({ summary: '   ' }, NOW)), (error) => error.code === 'Invalid');
+  await assert.rejects(checkSharedRecord('org.itfti.contribution', contributionRecord({ role: 'x'.repeat(200), kind: 'code', status: 'done' }, NOW)), (error) => error.code === 'Invalid');
+  await assert.rejects(checkSharedRecord('org.itfti.decision', { $type: 'org.itfti.decision' }), (error) => error.code === 'Failed');
+});
+
+test('expired needs are past their Until', () => {
+  assert.equal(expired({ validUntil: '2026-12-01T00:00:00.000Z' }, NOW.getTime()), true);
+  assert.equal(expired({ validUntil: '2027-01-01T00:00:00.000Z' }, NOW.getTime()), false);
+  assert.equal(expired({}, NOW.getTime()), false);
+  assert.equal(sharedItem({ repo: ALICE, uri: 'u', collection: 'org.itfti.need', value: { summary: 'old', status: 'open', validUntil: '2020-01-01T00:00:00.000Z' } }), null);
+});
+
+test('writes go to the member’s own server, in the group’s space, for their own items only', async () => {
+  const calls = [];
+  const memberCall = async (path, init) => {
+    const body = JSON.parse(init.body);
+    calls.push([path, body]);
+    if (path.endsWith('deleteRecord')) return json({});
+    return json({ uri: `${body.space}/${body.repo}/${body.collection}/${body.rkey || '3n4new'}`, cid: 'bafy' });
+  };
+  const record = needRecord({ summary: 'a projector', until: '2027-01-31' }, NOW);
+  const made = await createSharedItem({ groupDid: GROUP, did: ALICE, memberCall, collection: 'org.itfti.need', record });
+  assert.equal(made.uri, `${SPACE}/${ALICE}/org.itfti.need/3n4new`);
+  assert.deepEqual(calls[0], ['/xrpc/com.atproto.space.createRecord', { space: SPACE, repo: ALICE, collection: 'org.itfti.need', record }]);
+  const met = await updateSharedItem({ groupDid: GROUP, did: ALICE, memberCall, item: made, record: { ...record, status: 'met' } });
+  assert.equal(met.value.status, 'met');
+  assert.equal(calls[1][0], '/xrpc/com.atproto.space.putRecord');
+  assert.equal(calls[1][1].rkey, '3n4new');
+  await deleteSharedItem({ groupDid: GROUP, did: ALICE, memberCall, item: made });
+  assert.deepEqual(calls[2], ['/xrpc/com.atproto.space.deleteRecord', { space: SPACE, repo: ALICE, collection: 'org.itfti.need', rkey: '3n4new' }]);
+  await assert.rejects(deleteSharedItem({ groupDid: GROUP, did: BOB, memberCall, item: made }), (error) => error.code === 'Failed');
+  const refused = async () => json({ error: 'InsufficientScope' }, 403);
+  await assert.rejects(createSharedItem({ groupDid: GROUP, did: ALICE, memberCall: refused, collection: 'org.itfti.need', record }), (error) => error.code === 'NoPermission');
 });

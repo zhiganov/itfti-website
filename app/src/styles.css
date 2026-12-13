@@ -403,6 +403,14 @@ nav a[aria-current="page"] { text-decoration-thickness: 4px; }
 .hypercerts-list .record-preview-detail { max-width: 68ch; }
 .hypercerts-list .hypercerts-source { margin: 4px 0 0; }
 
+/* Shared work on a group's project page (#117): lines as in What others
+   say; the member's own items carry small text controls right under them. */
+.shared-work-list > li + li { margin-top: 14px; }
+.shared-work-list .shared-work-line { margin: 0; }
+.shared-work-list .shared-work-own { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 4px 0 0; }
+.shared-work-list li > .actions { margin-top: 8px; }
+.shared-work-form { margin-top: 20px; }
+
 /* An account's organisation profile (#136): hint size, grouped with the
    byline above it, the gap to the summary after the group. */
 .organisation p { margin: 0; font-size: .875rem; line-height: 1.6; overflow-wrap: anywhere; }
