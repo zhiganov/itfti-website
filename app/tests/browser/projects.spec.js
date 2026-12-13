@@ -386,6 +386,28 @@ test('funding evidence that is a record says what it is, and a missing record sa
   await expect(awarded.nth(1)).toContainText('This record couldn’t be loaded. It may have been deleted.');
 });
 
+test('an open dataset cited as a report or as a theory’s evidence says what it is', async ({ page }) => {
+  const dataset = `at://${contributor}/cx.vmx.matadisco/3ldata`;
+  const record = { $type: 'cx.vmx.matadisco', resource: 'https://data.example.org/dataset/9.jsonld', publishedAt: '2024-08-20T16:00:36Z',
+    'ing.dasl.ckan': { title: 'Library visits by branch', organization: 'Riverside Council', license: 'CC-BY-4.0', url: 'https://data.example.org/dataset/library-visits' } };
+  const links = structuredClone(mapleDesk.theory.links);
+  links[0].evidence = [{ title: 'Branch visit counts', url: dataset }];
+  await mockProjectRequests(page, {
+    project: { reports: [{ id: 'visits', title: 'Visit data', url: dataset, revision: '1', provenance: 'self-report', state: 'current' }] },
+    theory: { links },
+    cited: { [`${contributor}/cx.vmx.matadisco/3ldata`]: record },
+  });
+  await page.goto(projectUrl);
+  const report = page.locator('.reports li').first();
+  await expect(report.getByRole('link', { name: 'Visit data', exact: true })).toHaveAttribute('href', 'https://data.example.org/dataset/library-visits');
+  await expect(report.locator('.record-preview')).toHaveText('Dataset: Library visits by branch · Riverside Council · CC-BY-4.0 · 20 August 2024');
+  const stated = statedTheory(page);
+  await stated.getByText(/Every link in words/).click();
+  await claims(page).getByRole('listitem').first().locator('summary').click();
+  const evidence = stated.getByRole('link', { name: 'Branch visit counts', exact: true });
+  await expect(evidence).toHaveAttribute('href', 'https://data.example.org/dataset/library-visits');
+});
+
 test('a report that is a record keeps its title on the link and says what the record is below it', async ({ page }) => {
   const post = `at://${contributor}/app.bsky.feed.post/3lpost`;
   await mockProjectRequests(page, {

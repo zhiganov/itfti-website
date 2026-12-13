@@ -15,8 +15,12 @@ const EVENT = 'community.lexicon.calendar.event';
 const PULL = 'sh.tangled.repo.pull';
 const DOCUMENT = 'site.standard.document';
 const PUBLICATION = 'site.standard.publication';
+// An open dataset, as Matadisco describes it (#138); CKAN portals add their
+// own block with title, publisher and licence.
+const MATADISCO = 'cx.vmx.matadisco';
+const CKAN = 'ing.dasl.ckan';
 // Only records ItFtI can say something about count as evidence.
-const KNOWN = new Set([POST, EVENT, PULL, DOCUMENT]);
+const KNOWN = new Set([POST, EVENT, PULL, DOCUMENT, MATADISCO]);
 
 // The record a pasted web link names, or null if it names none we know.
 // The account can be a handle; it is resolved to a DID before saving.
@@ -127,6 +131,18 @@ export async function describeRecord(uri, api) {
     const place = Array.isArray(record.locations) ? record.locations.map((entry) => plain(entry?.name, 80)).find(Boolean) : '';
     const online = typeof record.mode === 'string' && record.mode.endsWith('#virtual');
     return { line: `Event: ${plain(record.name, 120) || 'untitled'}`, date: iso(record.startsAt), after: place || (online ? 'Online' : ''), href: recordWebUrl(uri) };
+  }
+  if (ref.collection === MATADISCO) {
+    // A dataset says what was measured, not what the project caused.
+    const ckan = record[CKAN] && typeof record[CKAN] === 'object' ? record[CKAN] : {};
+    const previewText = record.preview?.mimeType === 'text/plain' ? record.preview.data : '';
+    const title = plain(ckan.title, 120) || plain(previewText, 120) || 'untitled';
+    const details = [plain(ckan.organization, 80), plain(ckan.license, 40)].filter(Boolean);
+    let href = recordWebUrl(uri);
+    for (const candidate of [ckan.url, record.resource]) {
+      try { href = httpsUrl(candidate); break; } catch { /* Try the next, or keep the record viewer. */ }
+    }
+    return { line: [`Dataset: ${title}`, ...details].join('\u00a0· '), date: iso(record.publishedAt), href };
   }
   return { line: '', href: recordWebUrl(uri) };
 }

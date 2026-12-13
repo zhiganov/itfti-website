@@ -319,6 +319,8 @@ On a claimed page a hint under the heading says "Stated by the project." Outcome
 #### Cited records
 Funding evidence and report links can cite a public ATProto record (#130). The link keeps its own text ("Evidence", the report title) and its own style. Once the page has loaded, the record is described under it:
 - **One hint-size line, weight 400**, on its own line: "Bluesky post by @handle", "Pull request on Tangled by @handle: [title]", "Post on [publication]: [title]" or "Event: [name]". Then " · " and the date, as in Record dates, kept on one line. An event adds " · [place, or Online]". A no-break space goes before each dot, so a line never starts with one.
+- **An open dataset** (a Matadisco record, #138) reads "Dataset: [title] · [publisher] · [licence]", then the date. The title, publisher and licence come from the record's CKAN block where it has one. The link goes to the dataset's own page. A dataset shows what was measured, never what the project caused.
+- **In a theory link's evidence,** when any item is a cited record, the items are listed one per line under "Evidence:", so no separator starts a line.
 - **A Bluesky post's first line** follows as a quotation (`q`): the 2px ink rule on its left, 14px in, hint size, cut at a word boundary. Nothing else frames it.
 - **The account** is its @handle, then its display name, then "Unnamed account". A DID is never shown in its place.
 - **A record that can't be read** keeps its link and says on the same hint line: "This record couldn't be loaded. It may have been deleted."

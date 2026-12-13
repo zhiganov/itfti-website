@@ -57,17 +57,23 @@ function supportLine(record) {
 }
 
 // A source links only to a plain HTTPS address; anything else stays as its title.
+// A theory's evidence: a web page, or a cited record (a dataset, a post…)
+// that previewRecords describes once the page has loaded (#138).
 function sourceLink({ title, url }) {
   if (!url) return title;
-  try { return link(httpsUrl(url), title); } catch { return title; }
+  return evidenceLink(url, title);
 }
 
 function linkDetails(entry) {
   return [
     entry.mechanism && el('p', {}, el('span', { className: 'toc-detail-label' }, 'How: '), entry.mechanism),
     entry.assumptions.length > 0 && el('p', {}, el('span', { className: 'toc-detail-label' }, 'Assumes: '), entry.assumptions.join('; ')),
-    entry.evidence.length > 0 && el('p', {}, el('span', { className: 'toc-detail-label' }, 'Evidence: '),
-      entry.evidence.map((source, index) => [index > 0 && ', ', sourceLink(source)])),
+    // Cited records get a preview line, so they're listed one per line.
+    entry.evidence.length > 0 && (entry.evidence.some(({ url }) => typeof url === 'string' && url.startsWith('at://'))
+      ? el('div', { className: 'toc-evidence' }, el('span', { className: 'toc-detail-label' }, 'Evidence:'),
+        el('ul', { className: 'plain-links' }, entry.evidence.map((source) => el('li', {}, sourceLink(source)))))
+      : el('p', {}, el('span', { className: 'toc-detail-label' }, 'Evidence: '),
+        entry.evidence.map((source, index) => [index > 0 && ', ', sourceLink(source)]))),
     ...entry.notes.map(({ label, note }) => el('p', {}, el('span', { className: 'toc-detail-label' }, `${label}: `), note)),
   ];
 }
@@ -628,6 +634,7 @@ export async function publicProject(main, api, path) {
       main.replaceChildren(...[el('h1', {}, project.name),
         holder && unclaimedNotice(project, holder, !!selected), link(projectPath(did, key), 'Back to the project'),
         theorySection(selected, holder, { version: true, projectName: project.name, pageUrl: projectPath(did, key) })].filter(Boolean));
+      await previewRecords(main, api);
       return;
     }
     const contributors = el('div');

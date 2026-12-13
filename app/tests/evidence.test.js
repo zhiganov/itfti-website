@@ -11,6 +11,10 @@ const records = new Map([
   [`${alice}/community.lexicon.calendar.event/3levent`, { name: 'Repair café', startsAt: '2026-05-09T10:00:00Z', mode: 'community.lexicon.calendar.event#virtual' }],
   [`${alice}/xyz.example.thing/3lother`, { anything: true }],
   [`${alice}/app.bsky.feed.like/3llike`, { subject: {} }],
+  [`${alice}/cx.vmx.matadisco/3ldata`, { resource: 'https://data.example.org/dataset/9.jsonld', publishedAt: '2024-08-20T16:00:36Z',
+    'ing.dasl.ckan': { title: 'Library visits by branch', organization: 'Riverside Council ', license: 'CC-BY-4.0', url: 'https://data.example.org/dataset/library-visits' } }],
+  [`${alice}/cx.vmx.matadisco/3lscene`, { resource: 'https://stac.example.org/item/1.json', publishedAt: '2026-01-02T00:00:00Z',
+    preview: { mimeType: 'text/plain', data: 'Satellite scene, tile 31UFS' } }],
   [`${alice}/app.bsky.feed.post/3llong`, { text: `${'word '.repeat(40)}end`, createdAt: '2026-03-03T10:00:00Z' }],
 ]);
 let identity = (did) => ({ did, handle: 'alice.example', displayName: 'Alice' });
@@ -41,6 +45,7 @@ test('evidence is saved as a web link or the address of a record that exists', a
   assert.equal(await toEvidence('https://example.org/report', api), 'https://example.org/report');
   assert.equal(await toEvidence('https://bsky.app/profile/alice.example/post/3lpost', api), `at://${alice}/app.bsky.feed.post/3lpost`);
   assert.equal(await toEvidence(`at://alice.example/sh.tangled.repo.pull/3lpull`, api), `at://${alice}/sh.tangled.repo.pull/3lpull`);
+  assert.equal(await toEvidence(`at://${alice}/cx.vmx.matadisco/3ldata`, api), `at://${alice}/cx.vmx.matadisco/3ldata`);
   for (const missing of [
     'https://bsky.app/profile/alice.example/post/3lgone',
     'https://bsky.app/profile/nobody.example/post/3lpost',
@@ -71,6 +76,15 @@ test('previews say what each known record is, and nothing more', async () => {
   assert.equal(other.line, '');
   assert.equal(other.href, `https://pdsls.dev/at://${alice}/xyz.example.thing/3lother`);
   assert.equal(await describeRecord(`at://${alice}/app.bsky.feed.post/3lgone`, api), null);
+  // A dataset: title, publisher and licence from its CKAN block, linking to the dataset's page.
+  const data = await describeRecord(`at://${alice}/cx.vmx.matadisco/3ldata`, api);
+  assert.equal(data.line, 'Dataset: Library visits by branch\u00a0· Riverside Council\u00a0· CC-BY-4.0');
+  assert.equal(longDate(data.date), '20 August 2024');
+  assert.equal(data.href, 'https://data.example.org/dataset/library-visits');
+  // Without a CKAN block: its text preview as the title, its resource as the link.
+  const scene = await describeRecord(`at://${alice}/cx.vmx.matadisco/3lscene`, api);
+  assert.equal(scene.line, 'Dataset: Satellite scene, tile 31UFS');
+  assert.equal(scene.href, 'https://stac.example.org/item/1.json');
   const long = await describeRecord(`at://${alice}/app.bsky.feed.post/3llong`, api);
   assert.ok(long.detail.endsWith('word…'), long.detail);
 });
