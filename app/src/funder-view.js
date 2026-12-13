@@ -1,9 +1,9 @@
 import { handleOf, NO_HANDLE } from './account-names.js';
-import { el, link } from './dom.js';
+import { el, link, badge, buttonGroup, buttonLink, collapse } from './dom.js';
 import { atRecord, validDid } from './profile.js';
 import { suppressedDids } from './moderation.js';
 import { FUNDER_PREFIX, projectPath, validRkey } from './projects.js';
-import { indexedList } from './area-view.js';
+import { accountLabel, indexedList } from './area-view.js';
 import { summaryFirstLine } from './project-view.js';
 import { evidenceLink, previewRecords } from './evidence.js';
 
@@ -51,7 +51,7 @@ function entryRows(seen) {
         summary && el('p', { className: 'project-list-summary' }, summary),
         details.length > 0 && el('p', { className: 'hint' }, `Funding: ${details.join(' · ')}`),
         unclaimed
-          ? el('p', {}, `${holder} made ${name}’s page and says it had this funding. ${name} hasn’t confirmed it.`)
+          ? el('p', {}, `Stated by ${accountLabel(entry)}`, ' ', badge('Not confirmed by the project'))
           : el('p', { className: 'hint' }, `Stated by ${holder}, which runs the project.`),
         evidence && el('p', {}, evidenceLink(evidence, ['Evidence', el('span', { className: 'sr-only' }, ` for ${name}`)]))));
     }
@@ -73,9 +73,9 @@ export function publicFunder(main, api, path) {
   }
   document.title = `${host} · ItFtI`;
   const heading = el('h1', {}, host);
-  const website = link(`https://${host}`, `Website: ${host}`);
+  const website = buttonLink(`https://${host}`, 'Website', { kind: 'secondary', size: 'sm' });
   const projects = indexedList(main, {
-    title: 'Projects that say this funder supported them',
+    title: 'Projects it funded, as they say',
     fetchPage: async (cursor) => {
       const page = await api.fundingByFunder(host, cursor);
       if (page.name && heading.textContent === host) {
@@ -89,20 +89,21 @@ export function publicFunder(main, api, path) {
     },
     entries: (page) => page.entries,
     rowsFor: entryRows(new Set()),
-    loading: 'Loading projects…',
+    loading: 'Loading…',
     empty: 'No project has said this funder supported it yet.',
-    unavailable: 'The funding index is unavailable. Try again.',
-    more: 'Load more projects',
+    unavailable: 'Couldn’t load.',
+    more: 'More',
   });
   main.append(heading,
-    el('p', { className: 'lede' }, 'ItFtI built this page from what projects say. The funder didn’t write it.'),
+    el('p', { className: 'lede alert alert-info alert-soft' }, 'From what projects say. Not written by the funder.'),
     el('p', {}, website),
     projects.section,
     el('section', { className: 'work-section funder-next' },
-      el('h2', {}, 'Is something missing or wrong?'),
-      el('p', {}, 'Are you this funder? ', link(PUBLISH_FUNDER_FILE, 'Publish a funder file'), ' to say what you fund.'),
-      el('p', {}, 'If a statement here is wrong, ', link(REPORT, 'report it'), '.'),
-      el('p', {}, 'Did one of your projects have this funder’s support? Add it under Funding in ', link(YOUR_PROJECTS, 'your projects'), '.')),
+      collapse('Something missing or wrong?',
+        buttonGroup(
+          buttonLink(PUBLISH_FUNDER_FILE, 'Publish a funder file', { kind: 'secondary', size: 'sm' }),
+          buttonLink(REPORT, 'Report a mistake', { kind: 'secondary', size: 'sm' }),
+          buttonLink(YOUR_PROJECTS, 'Add funding to your project', { kind: 'secondary', size: 'sm' })))),
     link('/', 'Browse impact profiles', { className: 'next-link' }));
   void projects.load();
 }

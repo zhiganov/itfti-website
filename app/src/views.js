@@ -42,7 +42,7 @@ export function recordView(record) {
     ),
     reports.length > 0 && el('section', { className: 'work-section' },
       el('h2', {}, 'Reports & learning'),
-      el('p', { className: 'hint reports-note' }, 'Report bases are declared by the author; see each report for its review.'),
+      el('p', { className: 'hint reports-note' }, 'Basis set by the author.'),
       el('ul', { className: 'reports' }, reports.map(reportView)),
     ),
     (record.supportProfile || record.badge) && el('section', { className: 'work-section' },

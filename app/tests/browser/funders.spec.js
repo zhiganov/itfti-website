@@ -44,9 +44,9 @@ export const contributorHidden = () => false;`,
   await page.goto('/funder/www.Riverside-Trust.example');
   await expect(page.getByRole('heading', { level: 1, name: 'Riverside Trust', exact: true })).toBeVisible();
   await expect(page).toHaveTitle('Riverside Trust · ItFtI');
-  await expect(page.getByText('ItFtI built this page from what projects say. The funder didn’t write it.', { exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Website: riverside-trust.example', exact: true })).toHaveAttribute('href', 'https://www.riverside-trust.example');
-  const list = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Projects that say this funder supported them', exact: true }) });
+  await expect(page.getByText('From what projects say. Not written by the funder.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Website', exact: true })).toHaveAttribute('href', 'https://www.riverside-trust.example');
+  const list = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Projects it funded, as they say', exact: true }) });
   const first = list.locator('li').first();
   await expect(first.getByRole('link', { name: 'Maple Desk', exact: true })).toHaveAttribute('href', `/project/${encodeURIComponent(holder)}/3mwcj3b6uak2f`);
   await expect(first).toContainText('· active');
@@ -54,15 +54,18 @@ export const contributorHidden = () => false;`,
   await expect(first).toContainText('Funding: Open Tools Fund · 2025 · grant');
   await expect(first).toContainText('Stated by @maple-desk.example, which runs the project.');
   await expect(first.getByRole('link', { name: 'Evidence for Maple Desk', exact: true })).toHaveAttribute('href', 'https://riverside-trust.example/grants/maple-desk');
-  await expect(list.locator('li').nth(1)).toContainText('@tool-library.example made Tool Library’s page and says it had this funding. Tool Library hasn’t confirmed it.');
+  await expect(list.locator('li').nth(1)).toContainText('Stated by @tool-library.example');
+  await expect(list.locator('li').nth(1).locator('.badge')).toHaveText('Not confirmed by the project');
   for (const name of ['Hidden project', 'Bad key', 'Unclaimed without evidence', 'Not awarded']) await expect(page.getByText(name)).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Publish a funder file', exact: true })).toBeHidden();
+  await page.getByText('Something missing or wrong?', { exact: true }).click();
   await expect(page.getByRole('link', { name: 'Publish a funder file', exact: true })).toHaveAttribute('href', 'https://itfti.org/fti/publish');
-  await expect(page.getByRole('link', { name: 'report it', exact: true })).toHaveAttribute('href', /^mailto:/);
-  await expect(page.getByRole('link', { name: 'your projects', exact: true })).toHaveAttribute('href', '/projects/edit');
-  await page.getByRole('button', { name: 'Load more projects', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Report a mistake', exact: true })).toHaveAttribute('href', /^mailto:/);
+  await expect(page.getByRole('link', { name: 'Add funding to your project', exact: true })).toHaveAttribute('href', '/projects/edit');
+  await page.getByRole('button', { name: 'More', exact: true }).click();
   await expect(list.locator('li')).toHaveCount(3);
   await expect(list.locator('li').nth(2)).toContainText('Funding: Small Grants · 2023');
-  await expect(page.getByRole('button', { name: 'Load more projects', exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'More', exact: true })).toBeHidden();
   expect(requests).toEqual([{ path: '/api/funders/riverside-trust.example', cursor: null }, { path: '/api/funders/riverside-trust.example', cursor: 'next' }]);
 });
 
@@ -71,11 +74,11 @@ test('an unknown funder says so, a failing index can be retried, and a bad addre
   const requests = await mockFunders(page, () => failing ? null : { funder: null, entries: [], cursor: null });
   await page.goto('/funder/hillside.example');
   await expect(page.getByRole('heading', { level: 1, name: 'hillside.example', exact: true })).toBeVisible();
-  await expect(page.getByRole('alert')).toHaveText('The funding index is unavailable. Try again.');
+  await expect(page.getByRole('alert')).toHaveText('Couldn’t load.');
   failing = false;
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect(page.getByText('No project has said this funder supported it yet.', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Load more projects', exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'More', exact: true })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeHidden();
   const count = requests.length;
   for (const url of ['/funder', '/funder/', '/funder/not_a_host', '/funder/a/b']) {

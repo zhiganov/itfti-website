@@ -429,7 +429,7 @@ test('a project page run by its holder shows the holder’s organisation profile
   await mockProjectRequests(page, { cited: organisation });
   await page.goto(projectUrl);
   await expect(page.locator('.organisation-line')).toHaveText('Organisation: Maple Desk CIC · social enterprise · founded 2019');
-  await expect(page.locator('.organisation-source')).toHaveText('From its organisation profile on Certified. ItFtI doesn’t check it.');
+  await expect(page.locator('.organisation-source')).toHaveText('From Certified. Not checked by ItFtI.');
   await expect(page.locator('.organisation-source').getByRole('link', { name: 'Certified', exact: true }))
     .toHaveAttribute('href', `https://certified.app/${owner}`);
   await expect(page.locator('.organisation-line time')).toHaveAttribute('datetime', '2019');
@@ -453,7 +453,7 @@ test('a profile page shows the account’s organisation profile in the name colu
   } });
   await page.goto(`/profile/${encodeURIComponent(owner)}`);
   await expect(page.locator('.identity .organisation-line')).toHaveText('Organisation: Maple Desk CIC · cooperative');
-  await expect(page.locator('.identity .organisation-source')).toContainText('ItFtI doesn’t check it.');
+  await expect(page.locator('.identity .organisation-source')).toContainText('Not checked by ItFtI.');
 });
 
 test('what others say on Hypercerts follows Funding, each with its source, and is absent when there is nothing', async ({ page }) => {

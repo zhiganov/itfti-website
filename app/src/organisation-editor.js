@@ -1,4 +1,4 @@
-import { el, field, notice } from './dom.js';
+import { el, field, notice, badge, button } from './dom.js';
 import { NO_HANDLE } from './account-names.js';
 import { newProjectKey } from './api.js';
 import { ORGANIZATION, TYPE_WORDS, organisationView } from './organisation.js';
@@ -260,16 +260,15 @@ export function createOrganisationEditor({ api, signedIn, identity, loginAgain }
   }
 
   function draw() {
-    const heading = [el('h2', {}, 'Organisation'),
-      el('p', { className: 'hint' }, 'Optional. Funders use these to check eligibility.'),
-      el('p', { className: 'hint' }, 'Published on its own, not with your impact profile.')];
+    const heading = [el('h2', {}, 'Organisation ', badge('Optional')),
+      el('p', { className: 'hint' }, 'Funders use this to check eligibility.')];
     if (loadFailed) {
-      element.replaceChildren(...heading, el('p', { className: 'hint', role: 'status' }, 'Your organisation profile could not be loaded. ',
-        el('button', { type: 'button', className: 'text-button', onClick: () => { void load(); } }, 'Try again')));
+      element.replaceChildren(...heading, el('p', { className: 'hint', role: 'status' }, 'Couldn’t load. ',
+        button('Try again', { kind: 'quiet', size: 'sm', onClick: () => { void load(); } })));
       return;
     }
     if (!state) {
-      element.replaceChildren(...heading, el('p', { className: 'hint' }, 'Loading your organisation profile…'));
+      element.replaceChildren(...heading, el('p', { className: 'hint' }, 'Loading…'));
       return;
     }
     const known = Object.keys(TYPE_LABELS);
@@ -290,7 +289,11 @@ export function createOrganisationEditor({ api, signedIn, identity, loginAgain }
     // Without the approval nothing can be saved, so only Sign in again is live.
     el('fieldset', { disabled: working || needsApproval },
       el('legend', { className: 'sr-only' }, 'Organisation profile'),
-      control('Legal name', 'legalName', { maxlength: '256', help: 'Needed to save the others.' }),
+      // The badge is for the eye; the field is named without it, and
+      // aria-required says the same to screen readers.
+      control([el('span', { id: 'organisation-legalName-label' }, 'Legal name'), ' ', badge('Required', { 'aria-hidden': 'true' })], 'legalName', {
+        maxlength: '256', 'aria-required': 'true', 'aria-labelledby': 'organisation-legalName-label',
+      }),
       control('Type of organisation', 'type', { options: types, optionLabel: (value) => (value ? TYPE_LABELS[value] || value : 'Not given') }),
       control('Founded', 'founded', { inputmode: 'numeric', maxlength: '4' }),
       control('Where it’s based', 'country', { options: ['', ...countries().map(({ code }) => code)],
@@ -301,20 +304,20 @@ export function createOrganisationEditor({ api, signedIn, identity, loginAgain }
       !state.profile && el('p', { className: 'hint organisation-also' }, `Also creates your public name on Certified: ${publicName(values.legalName.trim()) || NO_HANDLE}.`),
       el('label', { className: 'checkbox-label' }, approve, 'I approve this organisation profile for anyone to read.'),
       fieldError?.field === 'approve' && el('p', { className: 'field-error', id: 'organisation-approve-error' }, fieldError.message),
-      el('div', { className: 'actions' }, el('button', { type: 'submit', className: 'button secondary' }, 'Save organisation profile'))));
+      el('div', { className: 'actions' }, button('Save organisation profile', { type: 'submit', kind: 'secondary' }))));
     const removal = state.org && !needsApproval && (removing
       ? el('div', { className: 'organisation-remove' },
         el('p', {}, 'Remove your organisation profile from your account? It stops showing on ItFtI and on Certified.'),
         el('div', { className: 'actions' },
-          el('button', { type: 'button', className: 'button', disabled: working, onClick: () => { void remove(); } }, 'Remove organisation profile'),
-          el('button', { type: 'button', className: 'button secondary', disabled: working, onClick: () => {
+          button('Remove organisation profile', { kind: 'danger', className: 'organisation-remove-confirm', disabled: working, onClick: () => { void remove(); } }),
+          button('Keep it', { kind: 'secondary', disabled: working, onClick: () => {
             removing = false; focusAfterDraw = '.organisation-remove-start'; draw();
-          } }, 'Keep it')))
-      : el('button', { type: 'button', className: 'text-button organisation-remove-start', disabled: working, onClick: () => {
-        removing = true; focusAfterDraw = '.organisation-remove .button'; draw();
-      } }, 'Remove organisation profile'));
+          } })))
+      : button('Remove organisation profile', { kind: 'quiet', className: 'organisation-remove-start', disabled: working, onClick: () => {
+        removing = true; focusAfterDraw = '.organisation-remove-confirm'; draw();
+      } }));
     element.replaceChildren(...[...heading, statusSlot,
-      needsApproval && el('div', { className: 'actions organisation-approval' }, el('button', { type: 'button', className: 'button', onClick: signInAgain }, 'Sign in again')),
+      needsApproval && el('div', { className: 'actions organisation-approval' }, button('Sign in again', { onClick: signInAgain })),
       form, removal].filter(Boolean));
     if (focusAfterDraw) {
       const target = focusAfterDraw === '#organisation' ? element : element.querySelector(focusAfterDraw);
