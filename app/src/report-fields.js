@@ -1,4 +1,4 @@
-import { el, field } from './dom.js';
+import { button, el, field } from './dom.js';
 import { PROVENANCE, REPORT_STATES, provenanceLabel, stateLabel } from './profile.js';
 import { EVIDENCE_HINT } from './evidence.js';
 
@@ -43,13 +43,13 @@ export function reportEditor(report, index, remove, { records = false, error = '
       field('Report basis', prefix + 'provenance', report.provenance || 'self-report', { options: PROVENANCE, optionLabel: provenanceLabel }),
       field('Report status', prefix + 'state', report.state || 'current', { options: REPORT_STATES, optionLabel: stateLabel }),
     ),
-    el('p', { className: 'hint' }, 'Describe the report’s actual review basis. Linking it here adds no review or certification.'),
+    el('p', { className: 'hint' }, 'Linking adds no review.'),
     el('details', {},
       el('summary', {}, 'Period, publication date and status link'),
       field('Period (optional)', prefix + 'period', report.period, { maxlength: '64' }),
       field('Publication timestamp (optional)', prefix + 'published', report.published, { placeholder: '2026-11-16T12:00:00Z' }),
       field('Status URL (optional)', prefix + 'statusUrl', report.statusUrl, { type: 'url', maxlength: '2048' }),
     ),
-    el('button', { type: 'button', className: 'text-button', onClick: remove }, `Remove report ${index + 1}`),
+    button(`Remove report ${index + 1}`, { kind: 'quiet', size: 'sm', onClick: remove }),
   );
 }
