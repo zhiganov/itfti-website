@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import mapleDesk from '../fixtures/maple-desk.json' with { type: 'json' };
-import { contributor, mockProjectRequests, owner, projectKey, projectUrl, earlierKeys, inferredTheoryKey, movedKey, recentKey, theoryCollection, projectCollection, fundingCollection } from '../fixtures/project-requests.js';
+import { contributor, mockProjectRequests, mockSession, owner, projectKey, projectUrl, earlierKeys, inferredTheoryKey, movedKey, recentKey, theoryCollection, projectCollection, fundingCollection } from '../fixtures/project-requests.js';
 
 const mermaidModule = /\/(?:\.vite\/deps\/mermaid\.js|assets\/mermaid\.core-[^/]+\.js)(?:\?|$)/;
 const claims = (page) => page.getByRole('list', { name: 'Theory of change in words' });
@@ -622,3 +622,84 @@ test('without a method, an assessment says it doesn’t say how it was made', as
   await expect(page.getByRole('region', { name: 'About this reconstruction' })).toContainText('It doesn’t say how it was made.');
 });
 
+
+test.describe('shared work on a group’s project page', () => {
+  const SCOPE = 'atproto space:org.itfti.work?authority=*&collection=org.itfti.contribution&collection=org.itfti.need';
+  const items = [
+    { repo: 'did:web:mira.example', collection: 'org.itfti.contribution', rkey: '3n4kmolnoss2f',
+      value: { role: 'one editing pass on the meeting guide', kind: 'docs', status: 'done', createdAt: '2026-12-13T10:00:00.000Z' } },
+    { repo: 'did:web:reader.example', collection: 'org.itfti.need', rkey: '3n4kmolotwc2f',
+      value: { summary: 'someone to test the booking form', status: 'open', createdAt: '2026-12-12T10:00:00.000Z' } },
+    { repo: 'did:web:reader.example', collection: 'org.itfti.need', rkey: '3n4kmolotwc2g',
+      value: { summary: 'a venue for the January meeting', status: 'met', createdAt: '2026-12-02T10:00:00.000Z' } },
+  ];
+  const section = (page) => page.locator('.shared-work-section');
+
+  test('a signed-out visitor is told who can see it and how', async ({ page }) => {
+    await mockSession(page, { signedIn: false });
+    await mockProjectRequests(page, { group: { member: true, items } });
+    await page.goto(projectUrl);
+    await expect(section(page).getByRole('heading', { name: 'Shared work' })).toBeVisible();
+    await expect(section(page)).toContainText('This project is run by a group. Its members share work here that only they can see. Sign in if you’re a member.');
+    await expect(section(page).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', `/edit?return=${encodeURIComponent(projectUrl)}`);
+    await section(page).getByRole('link', { name: 'Sign in' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  });
+
+  test('a member sees members’ contributions and needs, newest first, read with signed requests', async ({ page }) => {
+    const requests = [];
+    await mockSession(page, { scope: SCOPE });
+    await mockProjectRequests(page, { group: { member: true, items, requests } });
+    await page.goto(projectUrl);
+    await expect(section(page).locator('.hint')).toHaveText('Only this group’s members can see this. Each item stays in its author’s own account.');
+    const lines = section(page).locator('.shared-work-line');
+    await expect(lines).toHaveText([
+      'Contribution by @mira.example · 13 December 2026: one editing pass on the meeting guide (Docs, done)',
+      'Need posted by @reader.example · 12 December 2026: someone to test the booking form',
+      'Need posted by @reader.example · 2 December 2026: a venue for the January meeting (met)',
+    ].map((line) => line.replaceAll(' · ', ' · ')));
+    const credential = requests.find((entry) => entry.method === 'authorizeSpaceSync');
+    expect(credential.body.delegationToken).toBe('fixture-delegation');
+    expect(credential.body.credentialKey).toMatch(/^did:key:zDn/);
+    const reads = requests.filter((entry) => entry.method === 'listRecords');
+    expect(reads.length).toBeGreaterThan(0);
+    for (const read of reads) {
+      expect(read.authorization).toBe('Atproto-Space-Credential fixture-credential');
+      expect(read.audience).toBe(read.repo);
+      expect(read.signed).toBe(true);
+    }
+  });
+
+  test('a member with nothing shared sees so', async ({ page }) => {
+    await mockSession(page, { scope: SCOPE });
+    await mockProjectRequests(page, { group: { member: true, items: [] } });
+    await page.goto(projectUrl);
+    await expect(section(page)).toContainText('Nothing shared yet.');
+  });
+
+  test('a signed-in non-member is told only members can see it', async ({ page }) => {
+    await mockSession(page, { scope: SCOPE });
+    await mockProjectRequests(page, { group: { member: false, items } });
+    await page.goto(projectUrl);
+    await expect(section(page)).toContainText('Only members of this group can see its shared work.');
+    await expect(section(page).locator('.shared-work-line')).toHaveCount(0);
+  });
+
+  test('a session from before shared work asks to sign in again, back to the page', async ({ page }) => {
+    await mockSession(page, { scope: 'atproto repo:org.itfti.profile' });
+    await mockProjectRequests(page, { group: { member: true, items } });
+    await page.goto(projectUrl);
+    await expect(section(page)).toContainText('To see the shared work, sign in again and allow it.');
+    await section(page).getByRole('button', { name: 'Sign in again' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  });
+
+  test('a project held by a person shows no shared work', async ({ page }) => {
+    await mockSession(page, { scope: SCOPE });
+    await mockProjectRequests(page);
+    await page.goto(projectUrl);
+    await expect(page.getByRole('heading', { name: 'Maple Desk' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await expect(section(page)).toHaveCount(0);
+  });
+});

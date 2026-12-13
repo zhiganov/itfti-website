@@ -4,6 +4,7 @@ import { httpsUrl, profilePath, validDid } from './profile.js';
 import { linkedText, reportView } from './views.js';
 import { evidenceLink, previewRecords } from './evidence.js';
 import { showHypercerts } from './hypercerts.js';
+import { showSharedWork } from './shared-work.js';
 import { organisationView, quickly, readOrganisation, showOrganisation } from './organisation.js';
 import { contributorHidden, suppressedDids } from './moderation.js';
 import {
@@ -583,7 +584,7 @@ export async function showProfileProjects(main, api, did, { hasProfile = true, r
   await draw();
 }
 
-export async function publicProject(main, api, path) {
+export async function publicProject(main, api, path, options = {}) {
   document.title = 'Project · ItFtI';
   main.classList.add('project-page');
   const route = parseProjectPath(path);
@@ -638,6 +639,8 @@ export async function publicProject(main, api, path) {
       return;
     }
     const contributors = el('div');
+    // Members' shared work, when a group holds the page (#117).
+    const sharedWork = el('div');
     const funding = el('div', {}, el('p', { className: 'hint' }, 'Reading funding…'));
     // What people using Hypercerts apps say about the page, after Funding (#140).
     const othersSay = el('div');
@@ -649,7 +652,7 @@ export async function publicProject(main, api, path) {
     const disclosure = holder && unclaimedNotice(project, holder, false);
     const refresh = () => {
       main.replaceChildren();
-      void publicProject(main, api, path);
+      void publicProject(main, api, path, options);
     };
     const offered = project.offeredTo && signedInHint() === project.offeredTo
       && offerPrompt(project, projectUri, (holder || await projectPageHolder(api, did)).name);
@@ -662,7 +665,7 @@ export async function publicProject(main, api, path) {
     const missing = el('div');
     main.replaceChildren(...[el('h1', {}, project.name), disclosure || projectByline(did, publisher, project, own ? editPath : ''), organisation,
       own && disclosure && el('p', { className: 'hint project-byline' }, link(editPath, 'Edit this page', { className: 'owner-edit' })),
-      offered, ...projectDetails(project, holder), own && missing, funding, othersSay, contributors, theory, readings,
+      offered, ...projectDetails(project, holder), own && missing, funding, othersSay, contributors, sharedWork, theory, readings,
       projectSource(project, projectUri, result.source, refresh, publisher || holder?.label)].filter(Boolean));
     // Funding decides the first gap, so the panel waits for it, and is drawn again after a retry.
     const fillMissing = (count) => {
@@ -682,6 +685,7 @@ export async function publicProject(main, api, path) {
       project.contributors?.length && showContributors(contributors, api, project, projectUri),
       fundingShown,
       showHypercerts(othersSay, api, projectUri),
+      showSharedWork(sharedWork, api, did, { path, onSignInAgain: options.signInAgain }),
       organisationRead && organisationEarly === undefined && showOrganisation(organisation, api, did, organisationRead),
       (project.movedFrom ? verifiedOrigin(api, project, projectUri) : Promise.resolve(null)).then(origin => {
         if (main.isConnected) showOrigin(main, origin);

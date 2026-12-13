@@ -51,6 +51,12 @@ let activeUrl = window.location.pathname + window.location.search + window.locat
 const relaxedStyles = (path) => path.startsWith('/project/') || path.startsWith('/projects/');
 const AUTH_RETURN_KEY = 'itfti:oauth-project-return';
 
+// A project page (/project/<did>/<key>) to come back to after signing in, as
+// from its Shared work section (#117).
+function projectPageReturn(path) {
+  return typeof path === 'string' && /^\/project\/did(?:%3A|:)[A-Za-z0-9%._:-]+\/[A-Za-z0-9._:~-]{1,512}$/.test(path) ? path : null;
+}
+
 function projectEditRoute(path) {
   if (path === PROJECTS_PATH) return { list: true };
   if (!path.startsWith(`${PROJECTS_PATH}/`)) return null;
@@ -232,7 +238,7 @@ async function publicProfile(main, did, version) {
 
 function loginView(main, message = '', { returnTo, account = '' } = {}) {
   document.title = 'Sign in — ItFtI';
-  main.replaceChildren(el('h1', {}, returnTo?.startsWith('/projects') ? 'Your projects' : 'Your impact profile'),
+  main.replaceChildren(el('h1', {}, returnTo?.startsWith('/projects') ? 'Your projects' : returnTo?.startsWith('/project/') ? 'Sign in' : 'Your impact profile'),
     el('p', { className: 'lede' }, 'Sign in with the account that will hold your record.'),
     el('p', {}, 'You’ll approve access on your account provider’s own page. ItFtI never asks for your password.'),
     el('p', {}, 'The app asks to write profile, project, theory-of-change, funding and contribution records, and your organisation profile on Certified. If you signed in before, approve the new access to use projects, add funding, confirm your part in a project or save an organisation profile.'),
@@ -315,13 +321,18 @@ async function editor(main, version) {
       returnTo = sessionStorage.getItem(AUTH_RETURN_KEY);
       sessionStorage.removeItem(AUTH_RETURN_KEY);
     } catch { /* The profile remains the default destination. */ }
-    if (session && returnTo && projectEditRoute(returnTo)) {
+    if (session && returnTo && (projectEditRoute(returnTo) || projectPageReturn(returnTo))) {
       navigate(returnTo, { replace: true });
       return;
     }
     replacePath('/edit');
   }
-  if (!session) { loginView(main); return; }
+  if (!session) {
+    let asked = null;
+    try { asked = projectPageReturn(new URLSearchParams(window.location.search).get('return')); } catch { /* No return path. */ }
+    loginView(main, '', asked ? { returnTo: asked } : {});
+    return;
+  }
   const signedIn = session;
   let statusText = '';
   let statusError = false;
@@ -764,7 +775,10 @@ function render() {
   else if (path === NOTIFICATIONS_PATH) void notificationsPage(main, version);
   else if (path === `${CONTRIBUTIONS_PATH}/new`) void contributionPage(main, version);
   else if (projectRoute) void projectEditor(main, path, projectRoute, version);
-  else if (path.startsWith('/project/')) void publicProject(main, api, path);
+  else if (path.startsWith('/project/')) void publicProject(main, api, path, {
+    // Shared work asks for a new approval in place, coming back to the page.
+    signInAgain: (signedIn) => loginView(main, '', { returnTo: path, account: signedIn?.sub || '' }),
+  });
   else if (path === '/area' || path.startsWith(AREA_PREFIX)) publicArea(main, api, path);
   else if (path === '/funder' || path.startsWith(FUNDER_PREFIX)) publicFunder(main, api, path);
   else if (path.startsWith('/profile/')) {

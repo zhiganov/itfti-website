@@ -467,6 +467,7 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
 
   return {
     resolveDid, readRecord, readIdentity, searchAccounts, publish, unpublish,
+    readDidDocument: didDocument, pdsOf: pdsFor,
     listAreas, profilesByArea, projectsByArea, projectsWhere, fundingByFunder,
     // Any public record, such as one cited as evidence (#130).
     readRecordAt: readProjectRecord,
