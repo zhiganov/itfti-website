@@ -341,6 +341,12 @@ A section right after Funding, "What others say about this project" (#140). It h
 - **The page holder's own records,** hidden accounts, comments and declined acknowledgements are left out.
 - **With nothing to show, or when the API can't be read,** there is no section at all.
 
+
+#### Shared work
+A section after Contributors on a project page held by an Atmosphere group (#117): the contributions and needs members keep in the group's `org.itfti.work` space, which only members can read. The page holder counts as a group when its server's own identity names an `AtgrpGroupHost`; for any other holder there's no section at all. Few words, buttons for actions (asked 2026-12-13: less text in the UI). The section is a region named "For members only" for screen readers.
+- **States:** signed out: "Members only." and a secondary "Sign in" button that returns to the page. Not a member: "Members only." Signed in before the space permission existed: an "Allow access" button that signs in again. A member with nothing: "Nothing shared yet." An error: "Couldn't load." and a "Try again" button.
+- **The list:** a hint, "**Members only** · each item stays in its author's account", then lines in What others say's pattern with short dates: "Contribution by @handle · 13 Dec 2026: role (Kind, status)" or "Need by @handle · date: summary", with "(met)" or "(withdrawn)" for needs that aren't open. A no-break space before each dot; handles use non-breaking hyphens; newest first; long text cut at a word.
+- **Retry:** "Try again" is disabled while it loads. Focus goes to the heading when the retry works, and to the error line (an alert) when it fails again.
 #### Unclaimed attribution
 On an unclaimed page the funding hint is replaced by a full sentence at body size: "[Holder] says [project] received or applied for this funding. [Project] hasn't confirmed it. Each entry links to its evidence." Provenance is said in full, never shortened into a hint. Only entries with an evidence link show. The editor's preview uses the same sentence.
 

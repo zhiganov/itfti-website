@@ -86,6 +86,8 @@ export async function mockAreaRequests(page, {
     }
     // Project pages ask Hypercerts' public API what others say (#140); here it's unreachable.
     if (url.origin === 'https://api.hypercerts.dev') return route.abort();
+    // A project page asks the holder's server whether it's a group host (#117).
+    if (url.pathname === '/.well-known/did.json' && url.hostname.startsWith('pds.')) return route.abort();
     account.unexpected.push(`${request.method()} ${url.origin}${url.pathname}`);
     return route.abort();
   });

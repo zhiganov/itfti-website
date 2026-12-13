@@ -41,7 +41,7 @@ const entry = (did, collection, rkey, value, contentId = cid) => ({
   uri: `at://${did}/${collection}/${rkey}`, cid: contentId, value,
 });
 
-export async function mockProjectRequests(page, { project = {}, theories = true, siteOrigin, editedReading = false, funding = [], theory = {}, parts = [], cited = {}, hypercerts = null } = {}) {
+export async function mockProjectRequests(page, { project = {}, theories = true, siteOrigin, editedReading = false, funding = [], theory = {}, parts = [], cited = {}, hypercerts = null, group = null } = {}) {
   // Extra fields for every theory version served, such as method.
   const withTheory = (record) => ({ ...record, ...theory });
   const seen = [];
@@ -56,8 +56,30 @@ export async function mockProjectRequests(page, { project = {}, theories = true,
     const url = new URL(request.url());
     if (url.origin === siteOrigin) return route.continue();
     seen.push({ method: request.method(), path: url.pathname, collection: url.searchParams.get('collection'), cid: url.searchParams.get('cid') });
-    if (request.method() !== 'GET') return route.abort();
     const query = url.searchParams;
+    // A group's shared work (#117): the holder's server is a group host, and
+    // its org.itfti.work space answers members with a credential.
+    if (group && url.origin === 'https://pds.example.org') {
+      if (url.pathname === '/.well-known/did.json') {
+        return route.fulfill({ json: { id: 'did:web:pds.example.org', service: [{ id: '#atgrp', type: 'AtgrpGroupHost', serviceEndpoint: 'https://pds.example.org' }] } });
+      }
+      if (url.pathname.endsWith('.authorizeSpaceSync')) {
+        group.requests?.push({ method: 'authorizeSpaceSync', body: request.postDataJSON() });
+        if (!group.member) return route.fulfill({ status: 400, json: { error: 'SpaceNotFound', message: 'space not found' } });
+        return route.fulfill({ json: { credential: 'fixture-credential' } });
+      }
+      if (url.pathname.endsWith('.listWriters') || (url.pathname.endsWith('.listRecords') && query.get('space'))) {
+        const headers = request.headers();
+        group.requests?.push({ method: url.pathname.split('.').pop(), repo: query.get('repo'), audience: headers['atproto-space-audience'], authorization: headers.authorization, signed: Boolean(headers.signature) });
+        if (url.pathname.endsWith('.listWriters')) {
+          return route.fulfill({ json: { repos: [...new Set((group.items || []).map(({ repo }) => repo))].map((repo) => ({ $type: 'com.atproto.space.defs#repoWrite', repo })) } });
+        }
+        const collection = query.get('collection');
+        return route.fulfill({ json: { records: (group.items || []).filter((item) => item.repo === query.get('repo') && item.collection === collection)
+          .map(({ rkey, value }) => ({ collection, rkey, cid: 'bafyshared', value: { $type: collection, ...value } })) } });
+      }
+    }
+    if (request.method() !== 'GET') return route.abort();
     // Hypercerts' public API: lists by subject. Unset, it's unreachable.
     if (url.origin === 'https://api.hypercerts.dev') {
       if (!hypercerts) return route.abort();
@@ -137,4 +159,27 @@ export async function mockProjectRequests(page, { project = {}, theories = true,
     await route.fulfill({ status, json: data });
   });
   return seen;
+}
+
+// A signed-in session for project pages, or none. scope is what the token
+// was granted; delegation answers getDelegationToken at the member's server.
+export async function mockSession(page, { did = 'did:web:mira.example', scope = 'atproto', signedIn = true } = {}) {
+  await page.route('**/src/auth.js', (route) => route.fulfill({
+    contentType: 'text/javascript',
+    body: `const session = {
+      sub: ${JSON.stringify(did)},
+      async fetchHandler(path) {
+        if (path.includes('getDelegationToken')) return new Response(JSON.stringify({ token: 'fixture-delegation' }), { headers: { 'content-type': 'application/json' } });
+        return new Response('{"error":"Unexpected"}', { status: 400 });
+      },
+      async signOut() {},
+      async getTokenInfo() { return { sub: ${JSON.stringify(did)}, expired: false, scope: ${JSON.stringify(scope)} }; },
+    };
+    export const auth = {
+      async init() { return ${signedIn ? 'session' : 'null'}; },
+      async signIn() { throw new Error('Synthetic test: no live OAuth'); },
+      async signOut() {},
+      onDeleted() { return () => {}; },
+    };`,
+  }));
 }
