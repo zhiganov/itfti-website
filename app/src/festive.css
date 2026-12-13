@@ -1,0 +1,95 @@
+/* The Christmas layer. Decoration only: pseudo-elements, so nothing reaches
+   screen readers, nothing takes a click, nothing moves the layout, and no file
+   or data: URL is loaded (the site's CSP allows neither for images).
+   Switched on by the `festive` class on <html>, set in one line in main.js.
+   To remove it: delete that line, or this file and its @import in app.css. */
+html.festive {
+  --festive-pine: #24583b;
+  --festive-snow: #b7c2c9;
+  --festive-gold: #e3b94f;
+}
+
+/* Gentle snowfall over the header of a project page, behind its words. */
+html.festive body:has(.project-page) .site-header { position: relative; isolation: isolate; }
+html.festive body:has(.project-page) .site-header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: .85;
+  background-image:
+    radial-gradient(circle at 18% 22%, var(--festive-snow) 0 1.6px, transparent 2.4px),
+    radial-gradient(circle at 64% 58%, var(--festive-snow) 0 2.2px, transparent 3px),
+    radial-gradient(circle at 40% 80%, var(--festive-snow) 0 1.2px, transparent 2px),
+    radial-gradient(circle at 85% 35%, var(--festive-snow) 0 1.8px, transparent 2.6px),
+    radial-gradient(circle at 30% 60%, var(--festive-snow) 0 1px, transparent 1.8px);
+  background-size: 140px 140px, 210px 170px, 90px 110px, 173px 97px, 61px 73px;
+  animation: festive-snow 22s linear infinite;
+}
+@keyframes festive-snow {
+  to { background-position: 0 140px, 210px 340px, -90px 220px, 173px 194px, -61px 146px; }
+}
+
+/* A holly sprig where the title's rule ends: two pine leaves, three berries. */
+html.festive .project-page > h1 { position: relative; }
+html.festive .project-page > h1::after,
+html.festive .project-page > h1::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+html.festive .project-page > h1::after {
+  right: 6px;
+  bottom: -15px;
+  width: 56px;
+  height: 28px;
+  background: var(--festive-pine);
+  clip-path: polygon(48.2% 71.4%, 39.3% 42.9%, 32.1% 50%, 25% 25%, 17.9% 35.7%, 3.6% 21.4%, 10.7% 46.4%, 19.6% 50%, 23.2% 71.4%,
+    32.1% 64.3%, 39.3% 82.1%, 48.2% 78.6%, 51.8% 78.6%, 60.7% 82.1%, 67.9% 64.3%, 76.8% 71.4%, 80.4% 50%, 89.3% 46.4%,
+    96.4% 21.4%, 82.1% 35.7%, 75% 25%, 67.9% 50%, 60.7% 42.9%, 51.8% 71.4%);
+}
+html.festive .project-page > h1::before {
+  z-index: 1;
+  right: 25px;
+  bottom: -12px;
+  width: 18px;
+  height: 14px;
+  background:
+    radial-gradient(circle at 50% 30%, var(--color-ink, #890405) 0 3.4px, transparent 4px),
+    radial-gradient(circle at 20% 75%, var(--color-ink, #890405) 0 3.4px, transparent 4px),
+    radial-gradient(circle at 80% 75%, var(--color-ink, #890405) 0 3.4px, transparent 4px);
+}
+
+/* A small gold star on the corner of the page's primary slab. It is placed
+   over the border, so the button keeps its size. */
+html.festive .project-page .btn-primary:not(.btn-outline) { position: relative; overflow: visible; }
+html.festive .project-page .btn-primary:not(.btn-outline)::after {
+  content: "";
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+  background: var(--festive-gold);
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+
+/* The section rules get a sprig of pine at their start, sparingly: only the
+   theory of change, the page's centrepiece. */
+html.festive .project-page .toc-section { position: relative; }
+html.festive .project-page .toc-section::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 0;
+  width: 64px;
+  height: 8px;
+  pointer-events: none;
+  background: repeating-linear-gradient(135deg, var(--festive-pine) 0 4px, transparent 4px 8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.festive body:has(.project-page) .site-header::before { animation: none; }
+}

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import tailwindcss from '@tailwindcss/vite';
 import { clientMetadata, DEFAULT_ORIGIN } from './src/config.js';
 import { readFileSync } from 'node:fs';
 
@@ -27,7 +28,7 @@ export default defineConfig({
   define: { 'import.meta.env.VITE_APP_ORIGIN': JSON.stringify(origin) },
   server: { port: 4175, strictPort: true },
   preview: { port: 4175, strictPort: true },
-  plugins: [{
+  plugins: [tailwindcss(), {
     name: 'itfti-public-metadata',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
