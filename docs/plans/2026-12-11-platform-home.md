@@ -32,4 +32,4 @@ The record lexicons and the platform's design docs grew up in `impact-to-funding
 
 ## Open
 
-- ~~Whether to publish the lexicons on the network under itfti.org.~~ Decided 2026-12-13: yes, in #155.
+- ~~Whether to publish the lexicons on the network under itfti.org.~~ Decided 2026-12-13: yes, in #155, and published the same day to the itfti.org account (7 lexicons).

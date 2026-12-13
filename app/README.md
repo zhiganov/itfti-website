@@ -286,8 +286,9 @@ The broader mentor and community-module work in ItF #7 remains separate.
 
 ItF's lexicons are published on the network, as the
 [official guide](https://atproto.com/guides/publishing-lexicons) describes:
-one `com.atproto.lexicon.schema` record per lexicon, keyed by its NSID, in a
-schema account that the DNS TXT record `_lexicon.itfti.org` points at. Group
+one `com.atproto.lexicon.schema` record per lexicon, keyed by its NSID, in the
+itfti.org account (`did:plc:yxthgv5wnngoxlyebxdnthoe`), which the DNS TXT
+record `_lexicon.itfti.org` points at. First published 2026-12-13. Group
 hosts need this: a member's PDS grants an app a space type such as
 `org.itfti.work` only once it can read the type's schema.
 
@@ -298,7 +299,7 @@ once an app uses it.
 - `npm run lexicons` checks: it reads `_lexicon.itfti.org` and the published
   records, and says for each lexicon whether it's new, unchanged, changed or
   blocked. It writes nothing.
-- `npm run lexicons -- --publish --handle <schema account>` publishes, with
+- `npm run lexicons -- --publish --handle itfti.org` publishes, with
   the account's app password in `ITFTI_LEXICON_APP_PASSWORD`. Add
   `--pds <url>` if the account isn't on bsky.social. It refuses an account
   that `_lexicon.itfti.org` doesn't point at.
@@ -308,13 +309,12 @@ more known values. The script blocks a change that removes a field, adds a
 required one, changes a type, tightens a limit or drops an allowed value,
 since records already written under the old version would break.
 
-### First publication
+### Publishing a change
 
-1. Create an account used only for schemas, such as `lexicons.itfti.org`.
-   Nobody posts from it.
-2. Make an app password for it.
-3. Run `ITFTI_LEXICON_APP_PASSWORD=… npm run lexicons -- --publish --handle lexicons.itfti.org`.
-   It prints the DID.
-4. Add a DNS TXT record at `_lexicon.itfti.org` with the value `did=<that DID>`.
-5. Run `npm run lexicons` again: every lexicon should read `unchanged`.
+1. Change the lexicon in `lexicons/` (or `lexicons/draft/`), and run
+   `npm run lexicons` to see whether it reads `changed` or `blocked`.
+2. Make an app password for the itfti.org account.
+3. Run `npm run lexicons -- --publish --handle itfti.org` with that password in
+   `ITFTI_LEXICON_APP_PASSWORD`, from your own terminal.
+4. Run `npm run lexicons` again: every lexicon should read `unchanged`.
 
