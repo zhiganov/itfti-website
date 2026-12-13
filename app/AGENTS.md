@@ -7,10 +7,11 @@ ATProto recommends publishing Lexicons on the network; it does not require that
 step for every application record. This app bundles its schema for validation.
 Verify the actual PDS write/read behavior before claiming interoperability.
 
-Do not make a new schema-hosting account, network schema record or authority
-TXT record a launch prerequisite without a concrete protocol, provider or
-product requirement. If network publication is chosen, get approval for the
-separate account/DNS writes. A static JSON schema is not network publication.
+Network publication was chosen on 2026-12-13 (#155): a schema account that
+`_lexicon.itfti.org` points at holds the lexicons listed in
+`scripts/publish-lexicons.mjs`. Publish only with that script, which refuses
+breaking changes. Creating the account, its app password and the TXT record
+are Artem's steps, not an agent's.
 
 Source: https://atproto.com/guides/publishing-lexicons
 
