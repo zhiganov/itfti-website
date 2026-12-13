@@ -1,5 +1,5 @@
 import { hasFundingScope, newProjectKey } from './api.js';
-import { el, field, link, notice } from './dom.js';
+import { badge, button as uiButton, el, field, link, notice } from './dom.js';
 import { FUNDING, fundingForProject, projectPageHolder, sortFunding, validateProjectRecord } from './projects.js';
 import { fundingAttribution, fundingItem, fundingLabel } from './project-view.js';
 import { EVIDENCE_HINT, NOT_FOUND, previewRecords, recordLine, toEvidence } from './evidence.js';
@@ -8,10 +8,10 @@ const outcomes = ['', 'awarded', 'pending', 'rejected', 'withdrawn'];
 const outcomeNames = { '': 'Choose an outcome', awarded: 'Awarded', pending: 'Waiting for a decision', rejected: 'Not funded', withdrawn: 'Withdrawn' };
 const kinds = ['', 'grant', 'in-kind', 'prize', 'contract'];
 const kindNames = { '': 'Not stated', grant: 'Grant', 'in-kind': 'In kind', prize: 'Prize', contract: 'Contract' };
-const button = (label, onClick, { secondary = false, text = false, approval = false } = {}) => el('button', {
-  type: 'button', className: text ? 'text-button' : secondary ? 'button secondary small' : 'button small', onClick,
+const button = (label, onClick, { secondary = false, text = false, approval = false, className } = {}) => uiButton(label, {
+  kind: text ? 'quiet' : secondary ? 'secondary' : 'primary', size: 'sm', onClick, className,
   ...(approval && { 'data-approval': '' }),
-}, label);
+});
 
 // A waiting draft entry, said as the project page would say it, so two
 // entries from one funder can be told apart. Its links stay off: following
@@ -105,6 +105,8 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
   const element = el('section', { className: 'editor-section funding-editor', id: 'funding', tabindex: '-1' });
   const storageKey = draftsKey(did, project().uri);
   let entries = null;
+  // Reading the account's funding failed, so offer to read it again.
+  let loadFailed = false;
   let staged = readDrafts(storageKey);
   let formDirty = false;
   let kept = true;
@@ -160,6 +162,7 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
   }
 
   async function load() {
+    loadFailed = false;
     if (unclaimed()) holderName = (await projectPageHolder(api, did)).name;
     try {
       const listed = fundingForProject(await api.listFunding(did), project().uri);
@@ -167,7 +170,8 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
       entries = sortFunding(listed);
     } catch {
       entries = null;
-      setStatus('Funding could not be loaded from your account.', true);
+      loadFailed = true;
+      setStatus('Couldn’t load funding.', true);
     }
     draw();
   }
@@ -243,7 +247,7 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
       setStatus(entry ? 'Funding entry updated.' : 'Funding entry published.', false, true);
       // Go straight on to the next draft waiting, if there is one.
       nextDraft = draftIndex !== undefined && staged.length > 0;
-      focusAfterDraw = nextDraft ? '.funding-next .text-button' : '.funding-status .notice';
+      focusAfterDraw = nextDraft ? '.funding-next button' : '.funding-status .notice';
     });
   }
 
@@ -300,6 +304,15 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
         described.push(`funding-${name}-error`);
       }
       if (described.length) input.setAttribute('aria-describedby', described.join(' '));
+      // Required fields carry a visible mark. Assistive tech hears the
+      // required attribute, so the mark itself stays silent.
+      if (props.required) {
+        const label = wrapper.querySelector('label');
+        const row = el('div', { className: 'flex flex-wrap items-center gap-2 mb-2' });
+        label.classList.add('mb-0');
+        label.replaceWith(row);
+        row.append(label, badge('Required', { 'aria-hidden': 'true' }));
+      }
       return wrapper;
     };
     const outcomeNote = el('p', { className: 'hint', id: 'funding-outcome-note' });
@@ -315,8 +328,7 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
     const evidenceRequired = unclaimed();
     const evidence = control('Evidence link', 'evidence', {
       type: 'text', inputmode: 'url', spellcheck: 'false', autocomplete: 'off', maxlength: '2048', required: evidenceRequired,
-      help: evidenceRequired ? `Required, because you don’t run this project. The funder’s announcement or grants database entry. ${EVIDENCE_HINT}`
-        : `Optional. The funder’s announcement or grants database entry. ${EVIDENCE_HINT}`,
+      help: `Announcement or grants database link. ${EVIDENCE_HINT}`,
     });
     // Check a link when the field is left, not only at publishing, and say
     // what the record is, as the project page will.
@@ -375,11 +387,9 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
     el('h3', { tabindex: '-1' }, title),
     el('fieldset', {},
       el('legend', { className: 'sr-only' }, title),
-      el('p', { className: 'hint' }, evidenceRequired
-        ? 'The funder, its website, the outcome and an evidence link are required. Everything else is optional.'
-        : 'The funder, its website and the outcome are required. Everything else is optional.'),
+      evidenceRequired && el('p', { className: 'hint' }, 'The funder, its website, the outcome and an evidence link are required. Everything else is optional.'),
       control('Funder', 'funderName', { required: true, maxlength: '1200' }),
-      control("Funder's website", 'website', { type: 'url', required: true, maxlength: '2048', help: 'The funder’s own site. Entries with the same site belong to the same funder.' }),
+      control("Funder's website", 'website', { type: 'url', required: true, maxlength: '2048', help: 'Groups entries by funder.' }),
       outcome,
       control('Programme or call', 'programme', { maxlength: '1200' }),
       control('Year', 'year', { inputmode: 'numeric', maxlength: '4', help: 'The year of the decision, or of the application if there is no decision yet.' }),
@@ -396,7 +406,7 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
       el('label', { className: 'checkbox-label' }, approve, 'I approve this entry for anyone to read.'),
       errorFor('approve') && el('p', { className: 'field-error', id: 'funding-approve-error' }, errorFor('approve')),
       el('div', { className: 'actions' },
-        el('button', { type: 'submit', className: 'button' }, editing.entry ? 'Publish changes' : 'Publish funding'),
+        uiButton(editing.entry ? 'Publish changes' : 'Publish funding', { type: 'submit', size: 'sm' }),
         button('Cancel', () => {
           const target = editing.entry ? `#funding-edit-${keyOf(editing.entry)}` : '.funding-add';
           finishEditing();
@@ -419,18 +429,18 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
             draw();
           }, { secondary: true })))
       : el('div', { className: 'funding-entry-actions' },
-        el('button', { type: 'button', className: 'text-button', id: `funding-edit-${keyOf(entry)}`,
-          onClick: () => open({ entry, values: fieldsFrom(entry.record) }) }, 'Edit', el('span', { className: 'sr-only' }, ` ${label}`)),
-        el('button', { type: 'button', className: 'text-button', onClick: () => {
+        uiButton(['Edit', el('span', { className: 'sr-only' }, ` ${label}`)], { kind: 'quiet', size: 'sm', id: `funding-edit-${keyOf(entry)}`,
+          onClick: () => open({ entry, values: fieldsFrom(entry.record) }) }),
+        uiButton(['Remove', el('span', { className: 'sr-only' }, ` ${label}`)], { kind: 'quiet', size: 'sm', onClick: () => {
           removing = entry;
-          focusAfterDraw = '.funding-editor .actions .button';
+          focusAfterDraw = '.funding-editor .actions .btn';
           draw();
-        } }, 'Remove', el('span', { className: 'sr-only' }, ` ${label}`))));
+        } })));
     return item;
   }
 
   function list() {
-    if (!entries.length) return el('p', {}, 'No funding published for this project yet.');
+    if (!entries.length) return el('p', {}, 'No funding yet.');
     const awarded = entries.filter(({ record }) => record.outcome === 'awarded');
     const other = entries.filter(({ record }) => record.outcome !== 'awarded');
     return [
@@ -454,25 +464,28 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
     const statusSlot = el('div', { className: 'funding-status', 'aria-live': 'polite' },
       status && statusLink && !statusError && el('p', {}, link(publicUrl(), 'See it on the project page')), message);
     element.replaceChildren(...[el('h2', {}, 'Funding'),
-      el('p', {}, unclaimed()
-        ? 'Funding this project received or applied for, as the account that made this page states it. Each entry needs a link to public evidence.'
-        : 'Funding this project received or applied for, as you state it.'),
-      el('p', { className: 'hint' }, 'Each entry is a public record in your account. It is published on its own when you approve it.'),
+      unclaimed() && el('p', {}, 'Funding this project received or applied for, as the account that made this page states it. Each entry needs a link to public evidence.'),
+      el('p', { className: 'hint' }, 'Each entry is public once approved.'),
       statusSlot,
+      loadFailed && !working && el('div', { className: 'actions' }, button('Try again', () => {
+        setStatus();
+        draw();
+        element.focus();
+        void load();
+      }, { secondary: true })),
       needsApproval && el('div', { className: 'funding-approval' },
         el('p', {}, staged.length && kept
           ? `Your waiting ${staged.length === 1 ? 'draft entry is' : 'draft entries are'} kept on this device while you sign in again.`
           : 'Signing in again closes the draft in this tab.'),
         el('div', { className: 'actions' }, button('Sign in again', loginAgain, { approval: true })))].filter(Boolean));
-    if (entries === null && !statusError) element.append(el('p', { className: 'hint' }, 'Loading funding…'));
+    if (entries === null && !statusError) element.append(el('p', { className: 'hint' }, 'Loading…'));
     else {
       // Waiting draft entries always show, above any open form, and stay in
       // view while the owner signs in again.
       if (staged.length) {
         element.append(el('h3', {}, `Waiting from your draft (${staged.length})`),
-          el('p', { className: 'hint' }, kept
-            ? 'Kept on this device until you publish or discard each one.'
-            : 'This device can’t keep them. Publish or discard each one before you leave this page.'),
+          kept ? el('p', {}, badge('On this device'))
+            : el('p', { className: 'hint' }, 'This device can’t keep them. Publish or discard each one before you leave this page.'),
           el('ul', { className: 'plain-links funding-list funding-drafts' }, staged.map((draft, index) => draftRow(draft,
             editing?.draftIndex === index ? el('p', { className: 'hint' }, 'Reviewing below.') : el('div', { className: 'funding-entry-actions' },
               button('Review and publish', () => open({ draftIndex: index, values: fieldsFrom(draft) }), { text: true }),
@@ -491,7 +504,7 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
       if (editing && !needsApproval) element.append(form());
       else if (!needsApproval) {
         element.append(el('div', { className: 'actions' },
-          el('button', { type: 'button', className: 'button secondary small funding-add', onClick: () => open({ values: fieldsFrom() }) }, 'Add funding')));
+          button('Add funding', () => open({ values: fieldsFrom() }), { secondary: true, className: 'funding-add' })));
       }
     }
     // While signing in again, everything but that button waits.

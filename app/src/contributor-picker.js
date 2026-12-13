@@ -1,4 +1,4 @@
-import { el } from './dom.js';
+import { button, el } from './dom.js';
 import { accountAvatar, accountField, validHandle } from './account-search.js';
 import { accountName, handleOf } from './account-names.js';
 import { validDid } from './profile.js';
@@ -63,7 +63,7 @@ export function contributorPicker(value, { api }) {
         el('span', {},
           el('span', { className: 'contributor-name' }, nameOf(entry)), ' ',
           detail && el('span', { className: entry.state === 'error' ? 'field-error' : 'hint', dir: entry.state === 'ok' ? 'ltr' : 'auto' }, detail))),
-      el('button', { type: 'button', className: 'text-button', 'aria-label': `Remove ${nameOf(entry)}`, onClick: () => remove(entry) }, 'Remove'));
+      button('Remove', { kind: 'quiet', size: 'sm', 'aria-label': `Remove ${nameOf(entry)}`, onClick: () => remove(entry) }));
   }
 
   function draw() {
@@ -127,7 +127,7 @@ export function contributorPicker(value, { api }) {
 
   const search = accountField({
     label: 'Add a contributor', name: 'contributor-search',
-    help: 'Only name people who agreed to be listed. Type a name or handle; choosing someone adds them.',
+    help: 'Only people who agreed. Type a name or handle.',
     search: api.searchAccounts, onChoose: (handle, actor) => add(handle, actor),
   });
   // Enter adds what was typed instead of submitting the whole form.
@@ -148,6 +148,6 @@ export function contributorPicker(value, { api }) {
   return el('fieldset', { className: 'contributor-picker' },
     el('legend', {}, 'Contributors'),
     hidden, list, search.element,
-    el('button', { type: 'button', className: 'button secondary small', onClick: () => add(search.input.value) }, 'Add'),
+    button('Add', { kind: 'secondary', size: 'sm', onClick: () => add(search.input.value) }),
     status);
 }
