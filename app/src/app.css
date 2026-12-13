@@ -1,22 +1,22 @@
-/* Spike for itfti-website#158: Tailwind CSS 4 and daisyUI 5 on the project page.
-   The old stylesheet sits in the lowest layer, so the rest of the app looks as
-   before, and Tailwind and daisyUI classes win wherever the project page uses them.
-   No preflight and no daisyUI reset: both would restyle every other page. */
+/* itfti-website#158: Tailwind CSS 4 and daisyUI 5 across the app.
+   styles.css keeps layout and type (DESIGN.md) in the lowest layer; buttons,
+   badges, alerts, collapsing sections and dialogs come from daisyUI, themed
+   below. No preflight and no daisyUI reset: styles.css is the base. */
 @layer legacy, theme, base, components, utilities;
 
 @import "./styles.css" layer(legacy);
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 
-/* Only the files that carry the new classes are scanned. Scanning the whole app
-   would turn words such as "label" or "footer" in other files into daisyUI
-   components that Mermaid's SVG and the site footer would pick up. */
-@source "./project-view.js";
+/* The app's own modules are scanned. Only the daisyUI components listed below
+   are built, so words such as "label" or "footer" in the code don't turn into
+   components that Mermaid's SVG or the site footer would pick up. */
+@source "./*.js";
 
-/* Only the components the project page uses; no reset, no noise texture. */
+/* Only the components the app uses; no reset, no noise texture. */
 @plugin "daisyui" {
   themes: itfti --default;
-  include: rootcolor, button, badge, alert, collapse, list, card;
+  include: rootcolor, button, badge, alert, collapse, join, modal, loading;
   logs: false;
 }
 
@@ -68,16 +68,21 @@
    daisyUI 5 puts its components in nested layers inside Tailwind's utilities
    layer, so overrides go in that layer too (a components layer would lose). */
 @layer utilities {
-  .project-page .btn {
+  .btn {
     font-family: var(--font-display);
     font-weight: 700;
     text-decoration: none;
     transition: background-color .25s cubic-bezier(0.16, 1, 0.3, 1), color .25s cubic-bezier(0.16, 1, 0.3, 1);
   }
-  .project-page .btn-primary:hover { --btn-bg: var(--color-ink-hover); --btn-border: var(--color-ink-hover); }
-  .project-page .btn-outline:hover { --btn-fg: var(--color-paper); }
+  .btn-primary:hover { --btn-bg: var(--color-ink-hover); --btn-border: var(--color-ink-hover); }
+  .btn-outline:hover { --btn-fg: var(--color-paper); }
   /* daisyUI collapse titles are padded for cards; here they are a link row. */
-  .project-page .collapse > .collapse-title { min-height: 44px; }
+  .collapse > .collapse-title { min-height: 44px; }
+  .btn-ghost { text-decoration: underline; text-underline-offset: .22em; text-decoration-thickness: 2px; }
+  .badge { font-family: var(--font-body); font-weight: 600; white-space: normal; height: auto; min-height: var(--size); }
 }
+
+/* A row of buttons that wraps on small screens. */
+.button-group { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 
 @import "./festive.css";
