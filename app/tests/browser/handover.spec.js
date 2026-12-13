@@ -122,8 +122,9 @@ test('the offered account sees the offer on the public page, and nobody else doe
   await page.evaluate((did) => localStorage.setItem('itfti.signedInDid', did), reader);
   await page.reload();
   const prompt = page.getByRole('complementary', { name: 'Offered to you' });
-  await expect(prompt).toContainText(`${holderName} offered this page to your account.`);
-  await expect(prompt.getByRole('link', { name: 'Start your page from this one' })).toHaveAttribute('href', startUrl);
+  await expect(prompt).toContainText(`${holderName} offered you this page.`);
+  await expect(prompt).toContainText(`Don’t want it? Tell ${holderName}.`);
+  await expect(prompt.getByRole('link', { name: 'Start your page from it' })).toHaveAttribute('href', startUrl);
 });
 
 test('the offered account starts its own page, then adopts the theory from its tab and brings funding across', async ({ page, mockAccount }) => {
@@ -291,10 +292,10 @@ test('the holder marks the page moved, and the new page then says where it start
   await page.goto(`/project/${encodeURIComponent(owner)}/${projectKey}`);
   await expect(page.getByRole('heading', { level: 1, name: 'This page moved' })).toBeVisible();
   await page.goto(newPublic);
-  await expect(page.locator('.record-origin')).toHaveText(`This page started from ${mapleDesk.project.name}, a page ${holderName} made. That page now links here.`);
+  await expect(page.locator('.record-origin')).toHaveText(`Moved here from ${mapleDesk.project.name} (${holderName}).`);
   await expect(page.locator('.record-source > h2 + p + .record-origin')).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Reconstructed by others' })).toBeVisible();
-  await expect(page.getByText('Reconstructed by @maple-desk.example')).toBeVisible();
+  await expect(page.getByText('Reconstructed by @maple-desk.example', { exact: true })).toBeVisible();
 });
 
 test('the holder isn’t offered a page that doesn’t start from theirs', async ({ page, mockAccount }) => {

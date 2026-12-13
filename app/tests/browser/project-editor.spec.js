@@ -95,7 +95,7 @@ async function expectMaplePreview(page, direction) {
   const diagram = page.getByRole('region', { name: 'Theory of change diagram' });
   await expect(page.getByRole('heading', { name: mapleDraft.project.name, exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: mapleDraft.theoryOfChange.title, exact: true })).toBeVisible();
-  await page.getByText('Every link in words (7)', { exact: true }).click();
+  await page.getByText('All links as text (7)', { exact: true }).click();
   await expect(claims.getByRole('listitem')).toHaveCount(7);
   await expect(diagram.locator('svg')).toBeVisible();
   await expect(diagram).toHaveAttribute('data-direction', direction);
@@ -410,9 +410,9 @@ test('the unclaimed draft publishes the page, then its reconstruction after its 
   expect(account.writes[1].body.record).toMatchObject({ view: 'inferred', project: { uri: stored.uri, cid: stored.cid } });
   await publicLink(page).click();
   await expect(disclosure.getByText(attribution)).toBeVisible();
-  await expect(disclosure).toContainText(`If you run ${alderDraft.project.name} and want this page claimed, changed or removed, email hello@citizeninfra.org.`);
-  await expect(disclosure.getByRole('link', { name: 'hello@citizeninfra.org', exact: true }))
-    .toHaveAttribute('href', 'mailto:hello@citizeninfra.org');
+  await expect(disclosure).toContainText(`Run ${alderDraft.project.name}? Ask for this page to be handed to you.`);
+  await expect(disclosure.getByRole('link', { name: 'Email us at hello@citizeninfra.org', exact: true }))
+    .toHaveAttribute('href', new RegExp(`^mailto:hello@citizeninfra\\.org\\?subject=${encodeURIComponent(`${alderDraft.project.name} on ItFtI`)}`));
   await expect(disclosure.getByRole('link', { name: /Bluesky/ })).toHaveCount(0);
   await expect(outsideHeading).toBeVisible();
   await expect(page.locator('main').getByText('false', { exact: true })).toHaveCount(0);
@@ -437,7 +437,7 @@ test('the unclaimed draft publishes the page, then its reconstruction after its 
   expectWrites(account, ['createRecord', projectCollection], ['createRecord', theoryCollection], ['putRecord', projectCollection]);
   expect(account.getRecord(projectCollection, key).value.unclaimed).toBeUndefined();
   await publicLink(page).click();
-  await expect(page.getByRole('complementary', { name: 'For you only' }).filter({ hasText: 'theory of change' })).toContainText('You haven’t published a theory of change for this project yet.');
+  await expect(page.getByRole('complementary', { name: 'For you only' }).filter({ hasText: 'theory of change' })).toContainText('No theory of change yet.');
   await expect(disclosure).toHaveCount(0);
 });
 
@@ -852,7 +852,7 @@ test('on a page for a project the account doesn\'t run, funding needs an evidenc
   await expect(page.getByLabel('Evidence link', { exact: true })).toHaveAttribute('required', '');
   await expect(section.locator('.funding-preview')).toContainText('and an evidence link to see the entry');
   await page.getByLabel('Evidence link', { exact: true }).fill('https://riverside-trust.example/grants/maple-desk');
-  await expect(section.locator('.funding-preview')).toContainText('Fictional Neighbours Network says Maple Desk received or applied for this funding. Maple Desk hasn’t confirmed it.');
+  await expect(section.locator('.funding-preview')).toContainText('Stated by Fictional Neighbours Network. Not confirmed by Maple Desk.');
   await expect(section.locator('.funding-preview')).toContainText('Riverside Trust');
   await section.getByRole('checkbox', { name: 'I approve this entry for anyone to read.', exact: true }).check();
   await section.getByRole('button', { name: 'Publish funding', exact: true }).click();

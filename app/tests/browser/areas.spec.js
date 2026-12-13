@@ -41,7 +41,7 @@ async function expectNoOverflow(page, width) {
 test('public project and profile show support links and route old tags to their normalised area', async ({ page, mockAreas }) => {
   const state = await mockAreas();
   await page.goto(projectUrl);
-  await expect(page.getByRole('link', { name: 'How to support this project', exact: true })).toHaveAttribute('href', projectSupport);
+  await expect(page.getByRole('link', { name: 'Support this project', exact: true })).toHaveAttribute('href', projectSupport);
   const projectTag = tags(page).getByRole('link', { name: /^repair & reuse$/i });
   await expect(projectTag).toHaveAttribute('href', areaPath(repairArea));
   const freshDocument = page.waitForRequest(request => request.isNavigationRequest()

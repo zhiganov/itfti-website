@@ -1,4 +1,4 @@
-import { el } from './dom.js';
+import { button, el } from './dom.js';
 import { shortNodeLabel, tocToMermaid } from './toc-mermaid.mjs';
 
 let renderer;
@@ -81,16 +81,16 @@ export function theoryDiagram(record) {
   const scroller = el('div', { className: 'toc-diagram', role: 'region', 'aria-label': 'Theory of change diagram', tabindex: '0', hidden: true });
   const status = el('p', { className: 'hint', role: 'status' });
   const scrollHint = el('span', { hidden: true }, ' Scroll sideways to see the whole diagram.');
-  const showEnd = el('button', { type: 'button', className: 'text-button', hidden: true, onClick: () => {
+  const showEnd = button('Show the end', { kind: 'quiet', size: 'sm', hidden: true, onClick: () => {
     const impact = scroller.querySelector('g.node.impact');
     if (!impact) return;
     impact.scrollIntoView({ block: 'center', inline: 'center' });
     impact.focus({ preventScroll: true });
     const source = record.nodes[Number(/flowchart-n(\d+)-/.exec(impact.id)?.[1])];
     if (source) select(impact, source, { scroll: false });
-  } }, 'Show the end');
+  } });
   const guide = el('div', { className: 'toc-guide' },
-    el('p', {}, 'Read it from what the project does to the change it hopes for. Tap or tab to a box to read it in full.', scrollHint),
+    el('p', {}, 'Tap a box to read it in full.', scrollHint),
     impacts.length > 0 && el('p', {}, el('strong', {}, 'Where it ends: '), impacts.map(shortNodeLabel).join('; '), '. ', showEnd));
   const detail = el('p', { className: 'toc-node-detail', 'aria-live': 'polite' });
   const figure = el('figure', { className: 'toc-figure' }, legend(record), guide, scroller, detail, status);
@@ -126,7 +126,7 @@ export function theoryDiagram(record) {
       diagram.removeAttribute('style');
       diagram.setAttribute('width', Math.ceil(width));
       const description = diagram.querySelector('desc');
-      if (description) description.textContent = 'A theory of change. Open “Every link in words”, after the diagram, to read each link.';
+      if (description) description.textContent = 'A theory of change. Open “All links as text”, after the diagram, to read each link.';
       // Full labels on demand: a tooltip, and the label and note below the
       // diagram on tap, click, Enter or Space.
       for (const node of diagram.querySelectorAll('g.node')) {

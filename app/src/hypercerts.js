@@ -1,4 +1,4 @@
-import { el, link } from './dom.js';
+import { badge, button, el, link } from './dom.js';
 import { boundedFetch } from './transport.js';
 import { atRecord, httpsUrl, recordWebUrl, validDid } from './profile.js';
 import { handleOf, NO_HANDLE } from './account-names.js';
@@ -137,17 +137,17 @@ export async function showHypercerts(slot, api, subjectUri, fetcher = boundedFet
   if (!slot.isConnected) return 0;
   // The newest few first; the rest on request, so the page isn't buried.
   const list = el('ul', { className: 'plain-links hypercerts-list' }, items.slice(0, SHOWN_FIRST).map((item) => itemView(item, names)));
-  const more = items.length > SHOWN_FIRST && el('button', { type: 'button', className: 'button secondary small', onClick: () => {
+  const more = items.length > SHOWN_FIRST && button(`Show all ${items.length}`, { kind: 'secondary', size: 'sm', onClick: () => {
     const rest = items.slice(SHOWN_FIRST).map((item) => itemView(item, names));
     list.append(...rest);
     more.remove();
     const first = rest[0].querySelector('a, p');
     first.setAttribute('tabindex', '-1');
     first.focus();
-  } }, `Show all ${items.length}`);
+  } });
   slot.replaceChildren(el('section', { className: 'work-section hypercerts-section' },
-    el('h2', {}, 'What others say about this project'),
-    el('p', { className: 'hint' }, 'Published on Hypercerts by the accounts named. ItFtI doesn’t check them.'),
+    el('h2', {}, 'What others say'),
+    el('p', {}, badge('Not checked by ItFtI')),
     list, more && el('div', { className: 'actions' }, more)));
   return items.length;
 }

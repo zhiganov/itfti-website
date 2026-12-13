@@ -144,10 +144,10 @@ test('the owner gets an edit link and what the profile lacks; a missing profile 
   await page.reload();
   await expect(page.getByRole('link', { name: 'Edit your profile', exact: true })).toHaveAttribute('href', '/edit');
   const missing = page.getByRole('complementary', { name: 'For you only' });
-  await expect(missing).toContainText('Only you see this. Your profile doesn’t have yet:');
-  await expect(missing.getByRole('listitem')).toHaveText(['Add a support link', 'Add a project']);
+  await expect(missing).toContainText('Only you see this.');
+  await expect(missing.locator('.owner-add').getByRole('link')).toHaveText(['Add a support link', 'Add a project']);
   await expect(missing.getByRole('link', { name: 'Add a project', exact: true })).toHaveAttribute('href', '/projects/edit/new');
-  await expect(missing).toContainText('Signed in on this device as @fictional.example.org.');
+  await expect(missing).toContainText('You: @fictional.example.org');
   expect(state.writes()).toBe(0);
   expect(state.errors).toEqual([]);
 });
