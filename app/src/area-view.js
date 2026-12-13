@@ -161,7 +161,7 @@ export function publicArea(main, api, path) {
   document.title = tag ? `${tag} · ItFtI` : 'Areas of impact · ItFtI';
   main.classList.add('area-page');
   if (!tag) {
-    main.append(el('h1', {}, 'This area address is incomplete'), buttonLink('/', 'All profiles', { kind: 'secondary' }));
+    main.append(el('h1', {}, 'Area not found'), buttonLink('/', 'All profiles', { kind: 'secondary' }));
     return;
   }
 

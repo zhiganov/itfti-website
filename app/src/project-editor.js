@@ -20,6 +20,7 @@ export const projectEditorPath = (key) => `${PROJECTS_PATH}/${key ? encodeURICom
 
 const button = (label, onClick, secondary = false) => uiButton(label, { kind: secondary ? 'secondary' : 'primary', onClick });
 const quietButton = (label, onClick, props = {}) => uiButton(label, { kind: 'quiet', size: 'sm', onClick, ...props });
+const dangerButton = (label, onClick, props = {}) => uiButton(label, { kind: 'danger', size: 'sm', onClick, ...props });
 const srOnly = (text) => el('span', { className: 'sr-only' }, text);
 const actions = (...children) => el('div', { className: 'actions' }, children);
 const heading = (title, signOut) => el('div', { className: 'heading-row' },
@@ -57,7 +58,7 @@ export async function listEditableProjects(main, { api, signedIn, ownsRoute, rel
             record.offeredTo && !waitingKeys.has(key) && [' ', badge('Offered', { className: 'project-list-status' })],
             waitingKeys.has(key) && [' ', badge('Ready to move', { className: 'project-list-status' })])))
           : el('p', {}, 'You haven’t published a project yet.')),
-      !handovers && el('p', { className: 'hint' }, 'Handover offers couldn’t be checked just now.'),
+      !handovers && el('p', { className: 'hint' }, 'Couldn’t check handovers.'),
       moved.length > 0 && el('section', { className: 'work-section' }, el('h2', {}, 'Moved'),
         el('p', { className: 'hint' }, 'Each old page links to the new one.'),
         el('ul', { className: 'plain-links' }, moved.map(({ key, record }) =>
@@ -198,7 +199,7 @@ function theoryGuide(mode, project) {
     el('ol', {},
       el('li', {}, link(`${ITF_INSTALL_URL}#install`, 'Install ItF', NEW_TAB), ' in Claude, Codex or another agent.'),
       el('li', {}, 'Ask it:', el('p', { className: 'theory-guide-ask' }, ask)),
-      el('li', {}, 'Paste the JSON it gives you into the box below, or choose the file. You review the theory before anything is published.')));
+      el('li', {}, 'Import what it gives you. You review it first.')));
 }
 
 function draftImport({ pasted, open, onToggle, onImport, onPasteChange }) {
@@ -435,7 +436,7 @@ export async function editProject(main, context, key) {
       let target;
       try { target = await api.resolveDid(input); } catch (error) {
         setStatus();
-        accountError = `${error.message} Or type their name and choose them from the list.`;
+        accountError = `${error.message} Or pick a name from the list.`;
         return;
       }
       if (target === did) {
@@ -717,10 +718,10 @@ export async function editProject(main, context, key) {
       }
       const writeProject = projectChanged(loaded?.record, project);
       if (!writeProject) throw new Error('Make a change before publishing.');
-      const [contributors, holder] = await Promise.all([
-        project.contributors?.length ? contributorSection(api, project.contributors, project.unclaimed, loaded?.uri || '') : null,
-        project.unclaimed && projectPageHolder(api, did),
-      ]);
+      const holder = project.unclaimed ? await projectPageHolder(api, did) : null;
+      const contributors = project.contributors?.length
+        ? await contributorSection(api, project.contributors, project.unclaimed, loaded?.uri || '', holder?.label || holder?.name)
+        : null;
       if (!ownsRoute()) return;
       // Versions the page shows now and won't after this change.
       const hidden = loaded ? versionsFor().filter(({ record }) =>
@@ -962,7 +963,7 @@ export async function editProject(main, context, key) {
           removal === entry ? el('div', {},
             el('p', {}, 'Delete this version from your account?'),
             actions(button('Delete this version', () => removeVersion(entry)), button('Keep this version', () => changeRemoval(null), true)))
-            : quietButton('Remove version', () => changeRemoval(entry)))))
+            : dangerButton('Remove version', () => changeRemoval(entry)))))
         : el('p', {}, unclaimed ? 'No reconstruction has been published.' : 'No stated theory of change has been published.'));
   }
 
@@ -1015,14 +1016,14 @@ export async function editProject(main, context, key) {
         el('p', { className: 'hint' }, outside ? `${holderName} wrote it from outside the project, as their view of how it works. ` : '',
           link(projectPath(offered.did, offered.key, theory.key), 'Read it (opens in a new tab)', NEW_TAB)),
         fields.unclaimed
-          ? theoryOption('adopt', 'Publish it as your reconstruction', 'A new version in your account. Your page shows it as your reconstruction, which the project hasn’t confirmed.')
-          : theoryOption('adopt', 'Publish it as your project’s theory of change', 'A new version in your account. Your page says the project stands behind it.'),
-        view && !fields.unclaimed && theoryOption('reading', `Keep it as ${holderName}’s reconstruction`, 'It stays in their account. Your page lists it under Reconstructed by others once the move is complete.'),
+          ? theoryOption('adopt', 'Publish it as your reconstruction', 'Shows as your reconstruction.')
+          : theoryOption('adopt', 'Publish it as your project’s theory of change', 'Shows as the project’s own.'),
+        view && !fields.unclaimed && theoryOption('reading', `Keep it as ${holderName}’s reconstruction`, `Stays in ${holderName}’s account.`),
         theoryOption('leave', 'Leave it out', 'You can add a theory of change later.'),
-        !outside && !fields.unclaimed && el('p', { className: 'hint' }, 'It was the project’s own theory, so you can publish it as yours or leave it out.')),
+      ),
       funding.length > 0 && el('p', {}, funding.length === 1
-        ? 'One funding entry is copied as a draft. Once your page is published, it waits under Funding, kept on this device, until you review it.'
-        : `${funding.length} funding entries are copied as drafts. Once your page is published, they wait under Funding, kept on this device, until you review each one.`),
+        ? '1 funding draft: review it under Funding after publishing.'
+        : `${funding.length} funding drafts: review them under Funding after publishing.`),
       readings.length > 0 && collapse(`Also copied (${readings.length})`,
         el('p', {}, readings.length === 1
           ? 'Also copied: a theory of change another account reconstructed, which this page lists.'
@@ -1037,7 +1038,7 @@ export async function editProject(main, context, key) {
     const texts = {
       complete: () => [el('p', {}, 'Started from ', old, ` by ${holderName}. That page now links here.`)],
       waiting: () => [el('p', {}, `${holderName} still needs to mark `, old, ' moved.'),
-        el('p', { className: 'hint' }, 'It shows on their Notifications and Your projects pages. Until then, both pages are public.')],
+        el('p', { className: 'hint' }, 'Until then, both pages are public.')],
       withdrawn: () => [el('p', {}, `${holderName} withdrew the offer of `, old, '. Your page stands on its own.')],
     };
     return el('div', { className: 'review-note origin-note', role: 'status' }, texts[state]());
@@ -1082,7 +1083,7 @@ export async function editProject(main, context, key) {
               [leftBehind.theories.length && `${leftBehind.theories.length} theory ${leftBehind.theories.length === 1 ? 'version' : 'versions'}`,
                 leftBehind.funding.length && `${leftBehind.funding.length} funding ${leftBehind.funding.length === 1 ? 'entry' : 'entries'}`].filter(Boolean).join(' and '),
             ]),
-            leftCount > 0 && el('p', { className: 'hint' }, 'If you keep them, they stay in your account but no longer show anywhere. Reconstructions their page keeps are never removed.'),
+            leftCount > 0 && el('p', { className: 'hint' }, 'Kept items stay in your account, hidden.'),
             actions(button('Mark this page moved', () => markMoved(remove.checked)), button('Not yet', () => { collect(); confirmMove = false; draw(); main.querySelector('#handover .actions button')?.focus(); }, true)),
           ] : actions(button('Mark this page moved…', prepareMove)),
           !confirmMove && !confirmWithdraw && quietButton('Withdraw offer', withdrawOffer, { className: 'withdraw-offer' }));
@@ -1100,7 +1101,7 @@ export async function editProject(main, context, key) {
     } },
     (handoverField = accountField({
       label: 'Their Bluesky account', name: 'handover-account', value: offerInput,
-      help: 'Type a name or handle, such as name.bsky.social, and choose from the list.',
+      help: 'Name or handle, such as name.bsky.social',
       search: api.searchAccounts, onChoose: findAccount,
     })).element,
     uiButton('Find account', { type: 'submit', kind: 'secondary' }));
@@ -1127,7 +1128,7 @@ export async function editProject(main, context, key) {
       quietButton(['Remove', srOnly(` ${label}`)], onRemove));
     return el('section', { className: 'editor-section left-behind', id: 'left-behind' },
       el('h2', { tabindex: '-1' }, 'Left in your account'),
-      el('p', { className: 'hint' }, 'These no longer show anywhere. Reconstructions the new page keeps aren’t listed.'),
+      el('p', { className: 'hint' }, 'Hidden everywhere. You can remove them.'),
       el('ul', { className: 'plain-links' },
         theories.map((entry) => row(`Theory of change: ${entry.record.title}`, () => removeLeftBehind('theories', entry))),
         funding.map((entry) => row(`Funding: ${entry.record.funder.name}${entry.record.year ? `, ${entry.record.year}` : ''}`,
@@ -1203,12 +1204,11 @@ export async function editProject(main, context, key) {
     return [
       el('div', { className: 'review-note project-preview-intro' },
         el('p', {}, badge('Preview')),
-        stillWaiting() && el('p', {}, 'This publishes the project details only. Your theory of change and funding drafts publish from their own tabs.'),
+        stillWaiting() && el('p', {}, 'Details only. Other drafts publish from their tabs.'),
         candidate.hidden > 0 && el('p', {}, `This hides ${candidate.hidden === 1 ? '1 theory version' : `${candidate.hidden} theory versions`}.`),
-        offered && !loaded && el('p', {}, `It starts from ${offered.record.name} by ${offered.holderName}. After you publish, they mark that page moved.`),
-        quietButton('Back to editing', backToEditing)),
+        offered && !loaded && el('p', {}, `It starts from ${offered.record.name} by ${offered.holderName}. After you publish, they mark that page moved.`)),
       el('article', { className: 'project-preview' }, el('h2', { className: 'preview-project-name' }, project.name),
-        holder && unclaimedNotice(project, holder, !!theory),
+        holder && unclaimedNotice(project, holder, !!theory, key ? projectPath(did, key) : ''),
         projectDetails(project, holder), contributors, theorySection(theory, holder, { projectName: project.name })),
       el('section', { className: 'publication-confirmation' }, el('h2', {}, 'Ready to make this public?'),
         el('p', {}, 'Other services may keep copies of public records.'),
@@ -1231,10 +1231,9 @@ export async function editProject(main, context, key) {
     publishButton.disabled = true;
     return [
       el('div', { className: 'review-note project-preview-intro' },
-        el('p', {}, badge('Preview')),
-        quietButton('Back to editing', backToEditing)),
+        el('p', {}, badge('Preview'))),
       el('article', { className: 'project-preview' }, el('h2', { className: 'preview-project-name' }, loaded.record.name),
-        holder && unclaimedNotice(loaded.record, holder, true),
+        holder && unclaimedNotice(loaded.record, holder, true, key ? projectPath(did, key) : ''),
         theorySection(theory, holder, { projectName: loaded.record.name })),
       el('section', { className: 'publication-confirmation' }, el('h2', {}, 'Ready to make this public?'),
         el('p', {}, 'Other services may keep copies of public records.'),

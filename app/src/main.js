@@ -180,7 +180,7 @@ function home(main, version) {
       navigate(profilePath(did));
     } catch (error) {
       result.replaceChildren();
-      if (version === routeVersion) lookup.showError(`${error.message} Or type their name and choose them from the list.`);
+      if (version === routeVersion) lookup.showError(`${error.message} Or pick a name from the list.`);
     } finally { open.disabled = false; }
   } }, lookup.element, open);
   main.append(el('section', { className: 'lookup-section' },
@@ -192,7 +192,7 @@ async function publicProfile(main, did, version) {
   document.title = 'Impact profile — ItFtI';
   main.classList.add('profile-page');
   if (!validDid(did)) {
-    main.append(el('h1', {}, 'This profile address is incomplete'), el('p', {}, 'Open a profile using its Bluesky handle or DID.'), link('/', 'Find a profile'));
+    main.append(el('h1', {}, 'This profile address is incomplete'), buttonLink('/', 'Find a profile'));
     return;
   }
   if (suppressedDids.has(did)) {
@@ -276,7 +276,7 @@ function loginView(main, message = '', { returnTo, account = '', signedOut = fal
   const form = el('form', { className: 'sign-in', onSubmit: async (event) => {
     event.preventDefault();
     const typed = String(new FormData(form).get('account') || '').trim().replace(/^@+/, '');
-    const handleHelp = 'Enter your full handle, such as name.bsky.social, or type your name and choose it from the list.';
+    const handleHelp = 'Use your full handle, such as name.bsky.social.';
     if (!validHandle(typed.toLowerCase()) && !validDid(typed)) {
       accountInput.showError(handleHelp);
       return;
@@ -426,7 +426,7 @@ async function editor(main, version) {
       candidate = null;
       deleting = false;
       dirty = true;
-      statusText = 'Draft imported into this tab. Check the fields, then review before publishing.';
+      statusText = 'Draft imported. Check it, then review.';
     } catch (error) {
       statusText = error.message;
       statusError = true;
@@ -697,8 +697,8 @@ async function contributionPage(main, version) {
   if (!await hasContributionScope(signedIn)) {
     if (!ownsRoute()) return;
     main.replaceChildren(el('h1', {}, 'Your part'),
-      el('p', {}, 'Confirming your part needs a new approval. Your profile and projects keep working with your current access.'),
-      el('div', { className: 'actions' }, button('Sign in again', { onClick: loginAgain })));
+      el('p', {}, 'This needs a new approval.'),
+      el('div', { className: 'actions' }, button('Allow access', { onClick: loginAgain })));
     return;
   }
   await confirmPart(main, {

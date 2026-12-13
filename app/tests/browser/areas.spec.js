@@ -136,7 +136,7 @@ test('empty, whitespace and malformed area paths never search the index', async 
 
   for (const url of ['/area', '/area/', '/area/%20%09%C2%A0', '/area/repair/reuse', malformed]) {
     await page.goto(url);
-    await expect(heading(page, 'This area address is incomplete')).toBeVisible();
+    await expect(heading(page, 'Area not found')).toBeVisible();
     await expect(page.getByRole('link', { name: 'All profiles', exact: true })).toHaveAttribute('href', '/');
     expect(state.searchRequests, url).toEqual([]);
     expect(state.projectRequests, url).toEqual([]);

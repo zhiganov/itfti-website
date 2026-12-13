@@ -84,7 +84,7 @@ export function projectForm(fields, { api, suggestions, onInput, onSubmit, chang
         el('p', { id: 'unclaimed-help', className: 'hint' }, handover
           // A page usually moves to the project's own account, but can also
           // move between two accounts that don't run it.
-          ? 'Leave this unticked if your account runs the project. Tick it if you don’t run it either: the page then stays unclaimed.'
+          ? 'Tick if you don’t run it either.'
           : 'The page says you made it, and your theory shows as a reconstruction. Funding needs evidence links.')),
       field('Summary', 'summary', fields.summary, { multiline: true, rows: '4', maxlength: '3000', help: 'Up to 300 characters.' }),
       areasField(fields.areas, suggestions),

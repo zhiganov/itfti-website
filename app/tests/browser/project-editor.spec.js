@@ -262,7 +262,8 @@ test('at 390px a Maple file publishes the project, then its theory from its own 
   // The project preview shows only the project. The theory has its own approval.
   await expect(page.getByRole('heading', { name: mapleDraft.project.name, exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: mapleDraft.theoryOfChange.title, exact: true })).toHaveCount(0);
-  await expect(namedButton(page.locator('.project-preview-intro'), 'Back to editing')).toBeVisible();
+  await expect(namedButton(page.locator('.project-preview-intro'), 'Back to editing')).toHaveCount(0);
+  await expect(namedButton(page.locator('.publication-confirmation'), 'Back to editing')).toBeVisible();
   await expectNoOverflow(page, 390);
   expect(account.writes).toEqual([]);
 
@@ -846,7 +847,7 @@ test('on a page for a project the account doesn\'t run, funding needs an evidenc
   await page.goto(editorProjectUrl);
   await openTab(page, 'Funding');
   const section = fundingSection(page);
-  await expect(section).toContainText('Each entry needs a link to public evidence.');
+  await expect(section).toContainText('Each entry needs public evidence.');
   await section.getByRole('button', { name: 'Add funding', exact: true }).click();
   await fillFunding(page);
   await expect(page.getByLabel('Evidence link', { exact: true })).toHaveAttribute('required', '');
@@ -1029,7 +1030,7 @@ test('a reconstruction waiting for a project the account now runs says so in its
   // Each tab publishes only its own record: the details still publish.
   await unclaimedBox(page).uncheck();
   await review(page);
-  await expect(page.locator('.project-preview-intro')).toContainText('This publishes the project details only. Your theory of change and funding drafts publish from their own tabs.');
+  await expect(page.locator('.project-preview-intro')).toContainText('Details only. Other drafts publish from their tabs.');
   await approveAndPublish(page, 'Publish changes');
   await expect(page.getByRole('status').first()).toHaveText('Published. Waiting: your theory of change');
   expectWrites(account, ['putRecord', projectCollection]);

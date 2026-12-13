@@ -137,7 +137,7 @@ export async function showNotifications(main, { api, did, ownsRoute, onSeen, sig
     if (!ownsRoute()) return;
     const retry = button('Try again', { kind: 'secondary', onClick: () => showNotifications(main, { api, did, ownsRoute, onSeen, signOut, focusVisible: true }) });
     main.replaceChildren(top,
-      notice('The project index couldn’t be read, so nothing could be checked. Your projects are unchanged.', true), retry);
+      notice('Couldn’t load. Your projects are unchanged.', true), retry);
     retry.focus();
     return;
   }

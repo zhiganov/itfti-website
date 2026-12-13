@@ -130,7 +130,7 @@ export async function confirmPart(main, { api, signedIn, ownsRoute, loginAgain, 
       }
     }
     main.replaceChildren(heading(title, signOut),
-      el('p', {}, 'You published your part in ', projectLink, '.'),
+      el('p', {}, badge('Published'), ' ', projectLink),
       asPublished(part.record),
       asking
         ? el('div', { className: 'remove-part', role: 'group', 'aria-labelledby': questionId },
@@ -178,7 +178,7 @@ export async function confirmPart(main, { api, signedIn, ownsRoute, loginAgain, 
     function draw() {
       previewSlot.replaceChildren(values.role.trim()
         ? asPublished({ role: values.role.trim(), kind: values.kind, status: values.status, summary: values.summary.trim(), periodStart: monthStart(values.from), periodEnd: monthStart(values.until), project: { name: project.name, uri: project.uri } })
-        : el('p', { className: 'hint' }, 'Say what you did to see it here.'));
+        : '');
     }
 
     // An error sits under its field, tied to it, and focus moves there.
@@ -258,7 +258,7 @@ export async function confirmPart(main, { api, signedIn, ownsRoute, loginAgain, 
   const existing = parts.find(({ record }) => partProject(record) === project.uri);
   // A page ItFtI doesn't show you on, or one that moved, takes no new part.
   if (!existing && placement === 'hidden') {
-    main.replaceChildren(heading(title, signOut), notice(`ItFtI doesn’t show you on ${project.name}, so there’s nothing to confirm here.`));
+    main.replaceChildren(heading(title, signOut), notice(`Nothing to confirm on ${project.name}.`));
     return;
   }
   if (!existing && placement === 'moved') {

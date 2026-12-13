@@ -135,12 +135,12 @@ test('the offered account starts its own page, then adopts the theory from its t
 
   const panel = page.getByRole('region', { name: `Starting from ${mapleDesk.project.name}` });
   await expect(panel).toBeFocused();
-  await expect(panel).toContainText('One funding entry is copied as a draft.');
+  await expect(panel).toContainText('1 funding draft: review it under Funding after publishing.');
   await expect(panel.getByRole('link', { name: 'Read it (opens in a new tab)' })).toHaveAttribute('href', `/project/${encodeURIComponent(owner)}/${projectKey}/toc/${recentKey}`);
   await expect(page.getByLabel('Project name', { exact: true })).toHaveValue(mapleDesk.project.name);
   // The old page was the project's own, so the new one is too, unless ticked.
   await expect(page.getByRole('checkbox', { name: "I don't run this project" })).not.toBeChecked();
-  await expect(page.getByText('Leave this unticked if your account runs the project.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Tick if you don’t run it either.', { exact: false })).toBeVisible();
   await expect(panel.getByRole('radio', { name: /Publish it as your project’s theory of change/ })).toBeChecked();
   // A stated theory can't become someone else's outside reading.
   await expect(panel.getByRole('radio', { name: /Keep it as/ })).toHaveCount(0);

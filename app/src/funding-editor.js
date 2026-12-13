@@ -464,7 +464,7 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
     const statusSlot = el('div', { className: 'funding-status', 'aria-live': 'polite' },
       status && statusLink && !statusError && el('p', {}, link(publicUrl(), 'See it on the project page')), message);
     element.replaceChildren(...[el('h2', {}, 'Funding'),
-      unclaimed() && el('p', {}, 'Funding this project received or applied for, as the account that made this page states it. Each entry needs a link to public evidence.'),
+      unclaimed() && el('p', {}, 'Each entry needs public evidence.'),
       el('p', { className: 'hint' }, 'Each entry is public once approved.'),
       statusSlot,
       loadFailed && !working && el('div', { className: 'actions' }, button('Try again', () => {

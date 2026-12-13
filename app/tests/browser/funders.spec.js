@@ -52,7 +52,7 @@ export const contributorHidden = () => false;`,
   await expect(first).toContainText('· active');
   await expect(first.locator('.project-list-summary')).toHaveText('Residents help each other understand council forms.');
   await expect(first).toContainText('Funding: Open Tools Fund · 2025 · grant');
-  await expect(first).toContainText('Stated by @maple-desk.example, which runs the project.');
+  await expect(first).toContainText('Stated by @maple-desk.example.');
   await expect(first.getByRole('link', { name: 'Evidence for Maple Desk', exact: true })).toHaveAttribute('href', 'https://riverside-trust.example/grants/maple-desk');
   await expect(list.locator('li').nth(1)).toContainText('Stated by @tool-library.example');
   await expect(list.locator('li').nth(1).locator('.badge')).toHaveText('Not confirmed by the project');

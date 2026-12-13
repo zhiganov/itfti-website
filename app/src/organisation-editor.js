@@ -252,7 +252,7 @@ export function createOrganisationEditor({ api, signedIn, identity, loginAgain }
   // The line as it will read on this account's pages, and what else saving does.
   function preview(current) {
     const legalName = current.legalName.trim();
-    if (!legalName) return el('p', { className: 'hint' }, 'Give the legal name to see the line.');
+    if (!legalName) return el('p', { className: 'hint' }, 'Add a legal name to preview.');
     const country = countries().find((entry) => entry.code === current.country)?.name || '';
     const types = current.type ? [TYPE_WORDS[current.type] || current.type] : [];
     const parts = [legalName, types.join(', '), country, /^\d{4}$/.test(current.founded.trim()) && { founded: current.founded.trim() }].filter(Boolean);

@@ -113,8 +113,8 @@ test('a part for a project that doesn’t name them shows under Other contributi
 test('an earlier sign-in is asked to approve contributions first', async ({ page, mockAccount }) => {
   await named(page, mockAccount, { scope: noContributionScope });
   await page.goto(confirmUrl);
-  await expect(page.getByText('Confirming your part needs a new approval. Your profile and projects keep working with your current access.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Sign in again' })).toBeVisible();
+  await expect(page.getByText('This needs a new approval.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Allow access' })).toBeVisible();
 });
 
 test('the project page shows only parts that point at it', async ({ page, mockAccount }) => {

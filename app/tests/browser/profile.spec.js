@@ -373,7 +373,7 @@ test('JSON import preserves source fields and publishes only after review and ap
     reports: [{ id: 'imported', title: 'Imported fictional report', url: 'https://example.org/imported', revision: 'v2', provenance: 'peer-review', state: 'corrected' }],
   }));
   await page.getByRole('button', { name: 'Import draft', exact: true }).press('Enter');
-  await expect(page.getByRole('status')).toContainText('Draft imported into this tab');
+  await expect(page.getByRole('status')).toContainText('Draft imported. Check it, then review.');
   await expect(page.getByRole('status')).toBeFocused();
   await expect(page.getByLabel('What are you working on?')).toHaveValue(importedSummary);
   await expect(page.getByLabel('Areas of impact', { exact: true })).toHaveValue('Imported area');
@@ -472,7 +472,7 @@ test('review cannot collect disabled fields while a partial import is in flight'
   const review = page.getByRole('button', { name: 'Review before publishing' });
   await expect(review).toBeDisabled();
   await page.locator('.editor-body form').last().evaluate((form) => form.requestSubmit());
-  await expect(page.getByRole('status')).toContainText('Draft imported into this tab');
+  await expect(page.getByRole('status')).toContainText('Draft imported. Check it, then review.');
   await expect(page.getByLabel('What are you working on?')).toHaveValue('Only the summary changes.');
   await expect(page.getByLabel('Areas of impact', { exact: true })).toHaveValue(initial.areas.join('\n'));
   await expect(page.getByLabel('Report title (optional)')).toHaveValue(initial.reports[0].title);
@@ -782,7 +782,7 @@ test('a failed homepage lookup shows its error under the field', async ({ page }
   await lookup.fill('alex');
   await expect(page.locator('.account-search-status')).toHaveText(/No matching accounts/);
   await lookup.press('Enter');
-  await expect(page.locator('#lookup-error')).toHaveText('Enter a full handle, such as name.bsky.social. Or type their name and choose them from the list.');
+  await expect(page.locator('#lookup-error')).toHaveText('Enter a full handle, such as name.bsky.social. Or pick a name from the list.');
   await expect(lookup).toHaveAttribute('aria-invalid', 'true');
   await expect(lookup).toBeFocused();
   await expect(page.locator('main')).not.toContainText('DID');

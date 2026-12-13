@@ -52,7 +52,7 @@ function entryRows(seen) {
         details.length > 0 && el('p', { className: 'hint' }, `Funding: ${details.join(' · ')}`),
         unclaimed
           ? el('p', {}, `Stated by ${accountLabel(entry)}`, ' ', badge('Not confirmed by the project'))
-          : el('p', { className: 'hint' }, `Stated by ${holder}, which runs the project.`),
+          : el('p', { className: 'hint' }, `Stated by ${holder}.`),
         evidence && el('p', {}, evidenceLink(evidence, ['Evidence', el('span', { className: 'sr-only' }, ` for ${name}`)]))));
     }
     return rows;
@@ -67,7 +67,7 @@ export function publicFunder(main, api, path) {
   if (!host) {
     document.title = 'Funder · ItFtI';
     main.append(el('h1', {}, 'This funder address isn’t valid'),
-      el('p', {}, 'It should end with the funder’s website, such as /funder/riverside-trust.example.'),
+      el('p', {}, 'Use the funder’s website, such as /funder/riverside-trust.example.'),
       link('/', 'Browse impact profiles'));
     return;
   }

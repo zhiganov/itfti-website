@@ -37,7 +37,7 @@ export function reportEditor(report, index, remove, { records = false, error = '
     url,
     el('div', { className: 'field-pair' },
       field('Report ID', prefix + 'id', report.id, { required: true, maxlength: '128', help: 'A stable name, such as learning-2026.' }),
-      field('Revision', prefix + 'revision', report.revision, { required: true, maxlength: '64', help: 'The exact version this link describes.' }),
+      field('Revision', prefix + 'revision', report.revision, { required: true, maxlength: '64', help: 'Such as v2.' }),
     ),
     el('div', { className: 'field-pair' },
       field('Report basis', prefix + 'provenance', report.provenance || 'self-report', { options: PROVENANCE, optionLabel: provenanceLabel }),

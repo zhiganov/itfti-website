@@ -82,7 +82,11 @@
   .badge { font-family: var(--font-body); font-weight: 600; white-space: normal; height: auto; min-height: var(--size); }
 }
 
+/* daisyUI's .btn display rule would beat the hidden attribute. */
+.btn[hidden], .badge[hidden] { display: none; }
+
 /* A row of buttons that wraps on small screens. */
 .button-group { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 
+@import "./ui-project-page.css";
 @import "./festive.css";
