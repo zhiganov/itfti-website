@@ -2,7 +2,7 @@ import '@fontsource/zilla-slab/500.css';
 import '@fontsource/zilla-slab/700.css';
 import '@fontsource/libre-franklin/400.css';
 import '@fontsource/libre-franklin/600.css';
-import './styles.css';
+import './app.css';
 import { auth } from './auth.js';
 import { createApi, hasContributionScope, hasProjectScope } from './api.js';
 import { APP_ORIGIN, ITF_INSTALL_URL } from './config.js';
@@ -793,4 +793,6 @@ auth.onDeleted((did) => {
   loginView(currentMain, 'Your session expired or was revoked. Sign in again before editing.',
     { returnTo: projectEditRoute(path) ? path : undefined });
 });
+// Christmas layer (festive.css), decorative only. Remove this line to switch it off.
+document.documentElement.classList.add('festive');
 render();

@@ -1,0 +1,22 @@
+/* Spike (itfti-website#158): Tailwind 4 and Basecoat on the public project page only.
+   Layer order decides who wins, whatever the specificity:
+   - legacy: the existing styles.css, for every other page. It sits above Tailwind's
+     base layer and below the project page's own rules.
+   - page: the project page's scoped reset and restyling of shared helpers.
+   - components: the Basecoat components the page uses.
+   - utilities: Tailwind classes written in project-view.js.
+   - festive: the seasonal layer, switched on by html.festive (see main.js). */
+@layer theme, base, legacy, page, components, utilities, festive;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "./styles.css" layer(legacy);
+/* No preflight: it is global and would restyle every other page. The project
+   page gets a scoped reset in project-page.css instead. Utilities are generated
+   only from the project page's own files. */
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "./project-view.js";
+@source "./theory-diagram.js";
+
+@import "./basecoat-subset.css";
+@import "./project-page.css";
+@import "./festive.css";

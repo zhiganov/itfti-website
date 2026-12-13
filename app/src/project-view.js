@@ -27,6 +27,14 @@ function section(title, ...body) {
   return el('section', { className: 'work-section' }, el('h2', {}, title), body);
 }
 
+const CARD_TITLE = 'm-0 font-display text-xl leading-tight font-bold tracking-tight';
+
+// The project page's sections: a Basecoat card, its title in the header.
+function card(title, body, { className = '' } = {}) {
+  return el('section', { className: `work-section card ${className}`.trim() },
+    el('header', {}, el('h2', { className: CARD_TITLE }, title)), el('div', { className: 'card-body' }, body));
+}
+
 // The owner's view of their own page: next steps visitors never see. The
 // signed-in hint lives on this device and isn't a sign-in, so the panel names
 // the account it was left for; the editor checks the real sign-in.
@@ -113,7 +121,7 @@ function theoryContent(record, { holder = null, projectName = '', unclaimed = fa
       sources.length > 0 && el('p', {}, 'Sources it cites: ', sources.map((source, index) => [index > 0 && ', ', sourceLink(source)]), '.')),
     unclaimed && el('section', { className: 'toc-next', 'aria-labelledby': 'toc-next-title' },
       el('h3', { id: 'toc-next-title' }, `Run ${projectName || 'this project'}?`),
-      el('p', {}, 'Email ', link(mailto, CONTACT_EMAIL), ' to have this page handed to your account. You can then publish this reconstruction as your own, correct it, or add evidence for links not checked yet.'),
+      el('p', {}, 'Email ', link(mailto, CONTACT_EMAIL, { className: 'font-medium' }), ' to have this page handed to your account. You can then publish this reconstruction as your own, correct it, or add evidence for links not checked yet.'),
       el('p', { className: 'hint' }, 'Your account is a Bluesky account. ', link('/#account-creation', 'How accounts work'), '.')),
   ];
 }
@@ -127,12 +135,13 @@ export function projectDetails(record, holder = null) {
     record.summary && el('p', { className: 'work-summary' }, linkedText(record.summary)),
     record.status && el('p', { className: 'hint' }, 'Status: ', record.status),
     areaTags(record.areas),
-    record.links?.length > 0 && section('Project links', linkedBy, el('ul', { className: 'plain-links' },
-      record.links.map(entry => el('li', {}, link(httpsUrl(entry.url), entry.label))))),
-    record.reports?.length > 0 && section('Reports & learning', linkedBy && linkedBy.cloneNode(true),
-      el('p', { className: 'hint reports-note' }, 'Report bases are declared by the author; see each report for its review.'),
-      el('ul', { className: 'reports' }, record.reports.map(reportView))),
-    record.supportProfile && !record.unclaimed && section('Support', link(httpsUrl(record.supportProfile), 'How to support this project')),
+    record.links?.length > 0 && card('Project links', [linkedBy, el('ul', { className: 'link-rows' },
+      record.links.map(entry => el('li', {}, link(httpsUrl(entry.url), entry.label))))]),
+    record.reports?.length > 0 && card('Reports & learning', [linkedBy && linkedBy.cloneNode(true),
+      el('p', { className: 'hint' }, 'Report bases are declared by the author; see each report for its review.'),
+      el('ul', { className: 'reports' }, record.reports.map(reportView))]),
+    record.supportProfile && !record.unclaimed && card('Support',
+      link(httpsUrl(record.supportProfile), 'How to support this project', { className: 'btn', 'data-size': 'lg' })),
   ];
 }
 
@@ -166,7 +175,7 @@ export function fundingItem({ record }) {
       : link(record.funder.website, record.funder.name);
   return el('li', {}, el('strong', {}, funder),
     details.length > 0 && el('span', { className: 'hint' }, ` · ${details.join(' · ')}`),
-    record.outcome !== 'awarded' && el('p', { className: 'hint' }, outcomeLabels[record.outcome] || record.outcome),
+    record.outcome !== 'awarded' && el('p', { className: 'hint funding-outcome' }, outcomeLabels[record.outcome] || record.outcome),
     record.evidence && el('p', {}, evidenceLink(record.evidence, ['Evidence', el('span', { className: 'sr-only' }, ` for ${fundingLabel(record)}`)])));
 }
 
@@ -183,12 +192,12 @@ export function fundingSection(entries, { unclaimed = false, holder = '', projec
   const awarded = sorted.filter(({ record }) => record.outcome === 'awarded');
   const other = sorted.filter(({ record }) => record.outcome !== 'awarded');
   if (!sorted.length) return null;
-  return section('Funding',
+  return card('Funding', [
     unclaimed ? fundingAttribution(holder, projectName) : el('p', { className: 'hint' }, 'Stated by the project.'),
-    awarded.length > 0 && [el('h3', { className: 'funding-group' }, 'Awarded'),
-      el('ul', { className: 'plain-links funding-list' }, awarded.map(fundingItem))],
-    other.length > 0 && [el('h3', { className: 'funding-group' }, 'Other applications'),
-      el('ul', { className: 'plain-links funding-list' }, other.map(fundingItem))]);
+    awarded.length > 0 && el('div', {}, el('h3', { className: 'funding-group' }, 'Awarded'),
+      el('ul', { className: 'funding-list' }, awarded.map(fundingItem))),
+    other.length > 0 && el('div', {}, el('h3', { className: 'funding-group' }, 'Other applications'),
+      el('ul', { className: 'funding-list' }, other.map(fundingItem)))]);
 }
 
 // Resolves to how many entries the page shows, or null if funding couldn't be
@@ -203,8 +212,8 @@ async function showFunding(slot, api, did, projectUri, project, holder, onShown 
     return count;
   } catch {
     if (slot.isConnected) {
-      slot.replaceChildren(el('p', { className: 'hint', role: 'status' }, 'Funding could not be loaded. ',
-        el('button', { type: 'button', className: 'text-button', onClick: async () => {
+      slot.replaceChildren(el('p', { className: 'hint notice flex flex-wrap items-center gap-3', role: 'status' }, 'Funding could not be loaded. ',
+        el('button', { type: 'button', className: 'btn', 'data-variant': 'outline', 'data-size': 'sm', onClick: async () => {
           await showFunding(slot, api, did, projectUri, project, holder, onShown);
           // Keep focus here: the section on success, else the new Try again.
           const target = slot.querySelector('h2') || slot.querySelector('button');
@@ -222,22 +231,24 @@ async function showFunding(slot, api, did, projectUri, project, holder, onShown 
 export function projectByline(did, label, project, editPath = '') {
   return el('p', { className: 'hint project-byline' },
     'Published by ', link(profilePath(did), label), '. Updated ', lastUpdate(project), '.',
-    editPath && [' ', link(editPath, 'Edit this project', { className: 'owner-edit' })]);
+    editPath && [' ', link(editPath, 'Edit this project', { className: 'owner-edit btn ms-2', 'data-variant': 'outline', 'data-size': 'sm' })]);
 }
 
 // Names who published the record. A claimed page already gives the date in
 // its byline, so only an unclaimed page repeats it here.
 export function projectSource(project, projectUri, source, onRefresh, publisher = '') {
   const who = publisher ? `${publisher}, ` : '';
-  return el('section', { className: 'record-source' },
-    el('h2', {}, 'About this record'),
-    el('p', {}, project.unclaimed
+  // h2 and the paragraphs stay direct children: the handover adds the origin line after the first.
+  return el('section', { className: 'record-source card gap-3 text-muted-foreground' },
+    el('h2', { className: `${CARD_TITLE} mx-6 mb-3 text-foreground` }, 'About this record'),
+    el('p', { className: 'record-published' }, project.unclaimed
       ? `Published by ${who}the account that made this page, not by the project. Claims and linked reports belong to their authors; ItFtI does not certify them.`
       : `Published by ${who}the account that runs this project. Claims and linked reports belong to their authors; ItFtI does not certify them.`),
     project.unclaimed && el('p', {}, 'Updated ', lastUpdate(project), '.'),
-    source && link(source, 'Read the source record'),
     el('p', { className: 'record-uri' }, projectUri),
-    el('button', { className: 'text-button', type: 'button', onClick: onRefresh }, 'Refresh from source'));
+    el('footer', { className: 'mt-3 flex-wrap gap-2 text-foreground' },
+      source && link(source, 'Read the source record', { className: 'btn', 'data-variant': 'outline', 'data-size': 'sm' }),
+      el('button', { className: 'btn', 'data-variant': 'ghost', 'data-size': 'sm', type: 'button', onClick: onRefresh }, 'Refresh from source')));
 }
 
 export async function contributorSection(api, contributors, unclaimed, projectUri = '') {
@@ -253,9 +264,9 @@ export async function contributorSection(api, contributors, unclaimed, projectUr
     const part = partsByProject(parts).get(projectUri);
     return el('li', {}, link(profilePath(did), label), part && confirmedLine(part.record));
   }));
-  return names.some(Boolean) ? section('Contributors',
+  return names.some(Boolean) ? card('Contributors', [
     el('p', { className: 'hint' }, unclaimed ? 'Named by the account that made this page.' : 'Named by the project.'),
-    el('ul', { className: 'plain-links' }, names)) : null;
+    el('ul', { className: 'link-rows' }, names)]) : null;
 }
 
 async function showContributors(slot, api, project, projectUri) {
@@ -264,14 +275,14 @@ async function showContributors(slot, api, project, projectUri) {
 }
 
 export function unclaimedNotice(project, holder, hasTheory) {
-  return el('aside', { className: 'project-disclosure', 'aria-label': 'Unclaimed project' },
+  return el('aside', { className: 'alert my-6 max-w-[56rem] gap-2 border-amber-300 bg-amber-50 text-amber-950 [&>p]:text-amber-950', 'aria-label': 'Unclaimed project' },
     el('p', {}, el('strong', {}, holder.name),
       holder.did && holder.handle?.startsWith('@') && holder.handle !== holder.name && [' (', link(profilePath(holder.did), holder.handle), ')'],
       ' made this page. ',
       project.name, " hasn't claimed it",
       el('span', { className: 'project-reading-attribution', hidden: !hasTheory }, " and didn't write the theory of change below"), '.'),
     el('p', {}, `If you run ${project.name} and want this page claimed, changed or removed, email `,
-      link(CONTACT_MAIL, CONTACT_EMAIL), '.'));
+      link(CONTACT_MAIL, CONTACT_EMAIL, { className: 'font-medium' }), '.'));
 }
 
 export function projectTheories(theories, projectUri, project) {
@@ -288,10 +299,10 @@ const theoryTitle = (holder) => holder ? `Theory of change, reconstructed by ${h
 export function theorySection(record, holder, { version = false, projectName = '', pageUrl = '' } = {}) {
   const kind = holder ? 'reconstructed theory of change' : 'stated theory of change';
   if (!record && !version) return null;
-  return section(theoryTitle(holder), record ? [
-    el('h3', {}, record.title),
+  return card(theoryTitle(holder), record ? [
+    el('h3', { className: 'theory-title' }, record.title),
     theoryContent(record, { holder, projectName, unclaimed: !!holder, pageUrl }),
-  ] : el('p', {}, `No ${kind} at this address.`));
+  ] : el('p', {}, `No ${kind} at this address.`), { className: 'theory-card [&>header]:pe-14' });
 }
 
 // Only for the signed-in account that holds the project.
@@ -300,7 +311,7 @@ function startTheory(holder, key, handle) {
     el('p', {}, el('strong', {}, 'Only you see this.'), ' ', holder ? 'You haven’t reconstructed this project’s theory of change yet.'
       : 'You haven’t published a theory of change for this project yet.'),
     link(`/projects/edit/${encodeURIComponent(key)}?add=${holder ? 'reading' : 'theory'}`,
-      holder ? 'Add a reconstructed theory of change' : 'Add a theory of change', { className: 'button secondary' }));
+      holder ? 'Add a reconstructed theory of change' : 'Add a theory of change', { className: 'btn' }));
 }
 
 async function showTheory(slot, api, did, key, projectUri, project, holder, handle) {
@@ -312,14 +323,14 @@ async function showTheory(slot, api, did, key, projectUri, project, holder, hand
       : signedInHint() === did ? startTheory(holder, key, handle) : null;
     slot.replaceChildren(...(view ? [view] : []));
     if (earlier.length) {
-      slot.append(section('Earlier versions', el('ul', { className: 'plain-links' },
+      slot.append(card('Earlier versions', el('ul', { className: 'link-rows' },
         earlier.map(({ key: earlierKey, record }) => el('li', {},
           link(projectPath(did, key, earlierKey), [recordDate(record.createdAt), ': ', record.title]))))));
     }
     return current?.record;
   } catch {
     if (slot.isConnected) {
-      slot.replaceChildren(section(theoryTitle(holder), notice('Theories of change could not be loaded.', true)));
+      slot.replaceChildren(card(theoryTitle(holder), notice('Theories of change could not be loaded.', true)));
     }
   }
 }
@@ -359,8 +370,8 @@ async function readingView(api, reference, projectUris, projectName = '') {
 async function showReadings(slot, api, readings, projectUris, projectName = '') {
   const views = await Promise.all(readings.map(reference => readingView(api, reference, projectUris, projectName)));
   if (slot.isConnected && views.some(Boolean)) {
-    slot.replaceChildren(section('Reconstructed by others',
-      projectName && el('p', { className: 'hint' }, `${projectName} lists these. Other accounts wrote them; ${projectName} hasn’t confirmed them.`), views));
+    slot.replaceChildren(card('Reconstructed by others', [
+      projectName && el('p', { className: 'hint' }, `${projectName} lists these. Other accounts wrote them; ${projectName} hasn’t confirmed them.`), views]));
   }
 }
 
@@ -409,7 +420,7 @@ async function verifiedOrigin(api, project, projectUri) {
 }
 
 function showOrigin(main, origin) {
-  const published = main.querySelector('.record-source > h2 + p');
+  const published = main.querySelector('.record-source .record-published');
   if (!origin || !published) return;
   published.after(el('p', { className: 'record-origin' }, 'This page started from ',
     link(projectPath(origin.did, origin.key), origin.pageName), `, a page ${origin.name} made. That page now links here.`));
@@ -418,10 +429,10 @@ function showOrigin(main, origin) {
 // Shown only to the account a page is offered to. The hint is not a sign-in;
 // the editor checks the offer against the real session.
 function offerPrompt(project, projectUri, holderName) {
-  return el('aside', { className: 'project-offer', 'aria-label': 'Offered to you' },
+  return el('aside', { className: 'card my-6 max-w-[56rem] gap-4 px-6', 'aria-label': 'Offered to you' },
     el('p', {}, el('strong', {}, `${holderName} offered this page to your account.`),
       ' Start your own page from it and choose what to keep. Then they mark this page moved, and anyone who opens it finds a link to yours.'),
-    link(`/projects/edit/new?from=${encodeURIComponent(projectUri)}`, 'Start your page from this one', { className: 'button' }),
+    link(`/projects/edit/new?from=${encodeURIComponent(projectUri)}`, 'Start your page from this one', { className: 'btn w-fit', 'data-size': 'lg' }),
     el('p', { className: 'hint' }, 'If you don’t want it, tell them. They can withdraw the offer.'));
 }
 
@@ -654,7 +665,7 @@ export async function publicProject(main, api, path) {
     const ownHandle = own ? (holder ? holder.handle : publisher) : '';
     const missing = el('div');
     main.replaceChildren(...[el('h1', {}, project.name), disclosure || projectByline(did, publisher, project, own ? editPath : ''), organisation,
-      own && disclosure && el('p', { className: 'hint project-byline' }, link(editPath, 'Edit this page', { className: 'owner-edit' })),
+      own && disclosure && el('p', { className: 'hint project-byline' }, link(editPath, 'Edit this page', { className: 'owner-edit btn', 'data-variant': 'outline', 'data-size': 'sm' })),
       offered, ...projectDetails(project, holder), own && missing, funding, othersSay, contributors, theory, readings,
       projectSource(project, projectUri, result.source, refresh, publisher || holder?.label)].filter(Boolean));
     // Funding decides the first gap, so the panel waits for it, and is drawn again after a retry.

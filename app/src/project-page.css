@@ -1,0 +1,154 @@
+/* The public project page in Basecoat's look. Everything here is scoped to
+   main.project-page, or to the document while it shows one, so other pages keep
+   styles.css. Shared helpers (notices, owner panels, report and funding items,
+   the diagram key, Hypercerts) keep their class names, which tests and other
+   pages rely on, and are restyled here. */
+
+@layer page {
+  /* While a project page is open, the shell around it takes the neutral palette too. */
+  :root:has(main.project-page) {
+    --paper: var(--background);
+    --ink: var(--foreground);
+    --ink-hover: var(--muted-foreground);
+    background: var(--background);
+    color: var(--foreground);
+    scrollbar-color: var(--border) var(--background);
+  }
+  :root:has(main.project-page) :is(.site-header, .site-footer) { border-color: var(--border); border-width: 0; }
+  :root:has(main.project-page) .site-header { border-bottom-width: 1px; }
+  :root:has(main.project-page) .site-footer { border-top-width: 1px; color: var(--muted-foreground); }
+  :root:has(main.project-page) ::selection { background: var(--primary); color: var(--primary-foreground); }
+
+  /* A scoped stand-in for Tailwind's preflight, undoing styles.css element rules. */
+  .project-page {
+    @apply font-sans text-foreground text-[0.9375rem] leading-relaxed;
+    -webkit-font-smoothing: antialiased;
+  }
+  .project-page > * { max-width: 56rem; }
+  .project-page :where(*, ::before, ::after) { border-color: var(--border); }
+  .project-page :where(p) { max-width: none; }
+  .project-page :where(p + p) { margin-top: 0; }
+  .project-page :where(ul, ol) { margin: 0; }
+  .project-page :where(h1, h2) { @apply font-display; }
+  .project-page :where(h3, h4) { @apply font-sans; }
+  .project-page :where(a) { text-decoration-thickness: from-font; text-underline-offset: 4px; }
+  .project-page a.btn { text-decoration: none; }
+  .project-page :where(a:hover) { color: inherit; text-decoration-color: var(--muted-foreground); }
+  .project-page :where(:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
+  .project-page :where(details) { margin-block: 0; }
+  .project-page :where(button) { background-color: transparent; color: inherit; font: inherit; }
+  .project-page :where(summary) { text-decoration: none; min-height: 0; }
+  .project-page :where(details[open] summary) { margin-bottom: 0; }
+
+  /* Heading, byline and the lines under it. */
+  .project-page > h1 { @apply mb-6 text-4xl font-bold tracking-tight md:text-5xl; }
+  .project-page .project-byline { @apply mt-0 mb-6 text-sm leading-8 text-muted-foreground; }
+  .project-page .project-byline > a:not(.btn) { @apply font-medium text-foreground; }
+  .project-page .project-byline:has(+ .organisation-slot:not(:empty)) { margin-bottom: 0.25rem; }
+  .project-page .organisation-slot:not(:empty) { @apply mb-6; }
+  .project-page .organisation p { @apply text-sm text-muted-foreground; }
+  .project-page .organisation a { @apply text-foreground; }
+  .project-page .hint { @apply text-sm leading-normal text-muted-foreground; }
+  .project-page .hint a { @apply text-foreground; }
+  .project-page .work-summary { @apply max-w-[60ch] text-lg leading-relaxed text-foreground md:text-xl; white-space: pre-line; overflow-wrap: anywhere; font-family: inherit; font-weight: 400; }
+  /* The status line, as an outline badge. Its class stays exactly "hint". */
+  .project-page > p.hint:not(.project-byline) {
+    @apply mt-4 inline-flex w-fit items-center gap-1 rounded-4xl border border-border px-2.5 py-0.5 text-xs font-medium text-foreground;
+  }
+  .project-page .areas { @apply mt-4 mb-0 flex flex-wrap gap-2 p-0; }
+  .project-page .areas a {
+    @apply inline-flex h-6 items-center rounded-4xl bg-secondary px-2.5 text-xs font-medium text-secondary-foreground no-underline transition-colors hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_8%)];
+  }
+
+  /* Sections are Basecoat cards. Hypercerts renders its own plain section. */
+  .project-page .work-section { @apply mt-6 border-0 pt-0; }
+  .project-page .work-section:not(.card) {
+    @apply rounded-xl bg-card p-6 text-sm shadow-xs ring-1 ring-foreground/10;
+  }
+  .project-page .work-section:not(.card) > h2 { @apply mb-1 text-xl font-bold tracking-tight; }
+  .project-page .card-body > * + * { @apply mt-4; }
+  .project-page .card-body > .hint:first-child + * { @apply mt-3; }
+
+  /* Lists of links: rows split by a hairline. */
+  .project-page :is(.link-rows, .funding-list, .reports, .hypercerts-list) { @apply list-none divide-y divide-border p-0; }
+  .project-page :is(.link-rows, .funding-list, .reports, .hypercerts-list) > li { @apply m-0 py-3 first:pt-0 last:pb-0; }
+  .project-page .link-rows a { @apply font-medium; }
+  .project-page .funding-list > li > strong { @apply font-semibold; }
+  .project-page .funding-list p { @apply mt-1; }
+  .project-page .funding-outcome { @apply mt-2 inline-flex h-5 w-fit items-center rounded-4xl bg-secondary px-2 text-xs font-medium text-secondary-foreground; }
+  .project-page .funding-group { @apply mt-5 mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase; }
+  .project-page .funding-attribution { @apply text-sm text-muted-foreground; }
+  .project-page .reports li { border-bottom: 0; padding-block: 0.75rem; }
+  .project-page .reports li:first-child { padding-top: 0; }
+  .project-page .report-title { @apply text-base font-semibold; }
+  .project-page .report-context { @apply mt-1 text-sm text-muted-foreground; }
+  .project-page .report-flag { @apply mb-2 font-semibold text-destructive; }
+  .project-page .record-preview { @apply mt-1 text-xs text-muted-foreground; }
+  .project-page .record-preview-detail { @apply mt-2 block border-l-2 border-border pl-3 text-sm text-muted-foreground; }
+  .project-page .hypercerts-section .actions { @apply mt-4; }
+  .project-page .hypercerts-section .button { @apply inline-flex h-8 items-center rounded-md border border-border bg-background px-3 text-sm font-medium text-foreground shadow-xs hover:bg-muted; min-height: 0; font-family: inherit; }
+  .project-page .contribution-confirmed { @apply mt-1 text-sm font-medium; }
+
+  /* Loading and error lines from the shared notice() helper. */
+  .project-page .notice { @apply my-4 rounded-lg border border-border bg-card px-4 py-3 text-sm text-muted-foreground; }
+  .project-page .notice[role=alert] { @apply font-medium text-destructive; }
+
+  /* Owner-only panels: a dashed card, so it reads as not public. */
+  .project-page .owner-panel { @apply mt-6 max-w-[56rem] rounded-xl border border-dashed border-ring/60 bg-muted/60 p-5 text-sm; }
+  .project-page .owner-panel > * + * { @apply mt-3; }
+  .project-page .owner-missing { @apply m-0 mt-2 flex list-none flex-wrap gap-2 p-0; }
+  .project-page .owner-missing li { margin: 0; }
+  .project-page .owner-missing a {
+    @apply inline-flex h-8 items-center rounded-md border border-border bg-background px-3 text-sm font-medium no-underline shadow-xs hover:bg-muted;
+  }
+
+  /* Theory of change. */
+  .project-page .theory-title { @apply text-lg font-semibold leading-snug; }
+  .project-page .toc-byline { @apply mt-1 font-medium; }
+  .project-page .toc-uncertainty { @apply rounded-lg bg-muted px-4 py-3 text-sm; }
+  .project-page .toc-support { @apply text-sm; }
+  .project-page .toc-support .hint { @apply mt-1 block text-xs; }
+  .project-page .toc-figure { @apply m-0 mt-4; }
+  .project-page .toc-legend { @apply mb-3 gap-x-5 gap-y-1.5 text-xs text-muted-foreground; }
+  .project-page .toc-guide { @apply mb-3 text-sm text-muted-foreground; }
+  .project-page .toc-guide strong { @apply font-semibold text-foreground; }
+  .project-page .toc-guide .text-button { @apply ml-1 rounded-sm border-0 bg-transparent p-0 text-sm font-medium text-foreground underline underline-offset-4; min-height: 0; }
+  .project-page .toc-diagram { @apply rounded-lg border border-border bg-background; border-block-width: 1px; }
+  .project-page .toc-node-detail { @apply mt-3 text-sm; }
+
+  /* Folded text: Basecoat's accordion look on native details, no script. */
+  .project-page :is(.toc-words, .toc-reading) { @apply rounded-lg border border-border; }
+  .project-page :is(.toc-words, .toc-reading) > summary {
+    @apply mb-0 flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-3 text-sm font-medium hover:bg-muted/60;
+  }
+  .project-page :is(.toc-words, .toc-reading, .toc-link) > summary::-webkit-details-marker { display: none; }
+  .project-page :is(.toc-words, .toc-reading, .toc-link) > summary::after {
+    content: ''; @apply size-2 shrink-0 rotate-45 border-r-2 border-b-2 border-muted-foreground transition-transform motion-reduce:transition-none;
+    translate: 0 -2px;
+  }
+  .project-page :is(.toc-words, .toc-reading, .toc-link)[open] > summary::after { rotate: 225deg; translate: 0 2px; }
+  .project-page .toc-reading[open] > summary { @apply border-b border-border; }
+  .project-page .toc-reading > :not(summary) { @apply mx-4; }
+  .project-page .toc-reading > h3 { @apply mt-4 text-base font-semibold; }
+  .project-page .toc-reading > :last-child { @apply mb-4; }
+  .project-page .toc-reading > * + * { @apply mt-3; }
+  .project-page .toc-reading + .toc-reading { @apply mt-3; }
+  .project-page .toc-claims { @apply m-0 max-w-none list-none divide-y divide-border border-t border-border p-0; counter-reset: link; }
+  .project-page .toc-claims > li { @apply m-0 px-4; counter-increment: link; }
+  .project-page .toc-claims > li + li { margin-top: 0; }
+  .project-page .toc-link > summary { @apply flex cursor-pointer list-none items-start justify-between gap-3 py-3 text-sm; }
+  .project-page .toc-claim { @apply py-3 text-sm; padding-inline-start: 0; }
+  .project-page .toc-link > p { @apply mt-0 mb-2 text-sm text-muted-foreground; }
+  .project-page .toc-link > p:last-child { @apply mb-3; }
+  .project-page .toc-detail-label { @apply font-semibold text-foreground; }
+  .project-page :is(.toc-about, .toc-next) { @apply max-w-none rounded-lg border-0 bg-muted/60 p-4 text-sm; }
+  .project-page :is(.toc-about, .toc-next) > h3 { @apply mb-1 text-sm font-semibold; }
+  .project-page :is(.toc-about, .toc-next) > p + p { @apply mt-2; }
+
+  /* About this record. */
+  .project-page .record-source { @apply mt-6 border-0 pt-0; }
+  .project-page .record-source > * { max-width: none; }
+  .project-page .record-source > :not(footer) { @apply mx-6; }
+  .project-page .record-source > .record-uri { max-width: calc(100% - 3rem); }
+  .project-page .record-uri { @apply w-fit max-w-full rounded-md bg-muted px-2 py-1 font-mono text-xs break-all text-muted-foreground; }
+}

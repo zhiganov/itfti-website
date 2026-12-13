@@ -4,43 +4,47 @@ import { shortNodeLabel, tocToMermaid } from './toc-mermaid.mjs';
 let renderer;
 let nextId = 0;
 
-const INK = '#890405';
-const PAPER = '#f7f5f2';
+// One ink on paper (DESIGN.md, The One Ink Rule). The Basecoat spike's project
+// page (itfti-website#158) draws it in neutral ink on white instead.
+const INK_ON_PAPER = { ink: '#890405', paper: '#f7f5f2' };
+const NEUTRAL = { ink: '#262626', paper: '#ffffff' };
 
-// One ink on paper (DESIGN.md, The One Ink Rule). The shared generator gives
-// node kinds light fills; here kinds differ by rule weight and style instead.
-const inkClasses = {
-  activity: `fill:${PAPER},stroke:${INK},stroke-width:1px`,
-  output: `fill:${PAPER},stroke:${INK},stroke-width:1px`,
-  outcome: `fill:${PAPER},stroke:${INK},stroke-width:2px`,
-  impact: `fill:${PAPER},stroke:${INK},stroke-width:3px`,
-  condition: `fill:${PAPER},stroke:${INK},stroke-width:1px,stroke-dasharray:4 3`,
-};
+// The shared generator gives node kinds light fills; here kinds differ by rule
+// weight and style instead.
+const inkClasses = ({ ink, paper }) => ({
+  activity: `fill:${paper},stroke:${ink},stroke-width:1px`,
+  output: `fill:${paper},stroke:${ink},stroke-width:1px`,
+  outcome: `fill:${paper},stroke:${ink},stroke-width:2px`,
+  impact: `fill:${paper},stroke:${ink},stroke-width:3px`,
+  condition: `fill:${paper},stroke:${ink},stroke-width:1px,stroke-dasharray:4 3`,
+});
 
-export function inkDiagram(text) {
-  return text.replace(/^(\s*classDef (\w+)) .*$/gm, (line, head, kind) => inkClasses[kind] ? `${head} ${inkClasses[kind]}` : line);
+export function inkDiagram(text, palette = INK_ON_PAPER) {
+  const classes = inkClasses(palette);
+  return text.replace(/^(\s*classDef (\w+)) .*$/gm, (line, head, kind) => classes[kind] ? `${head} ${classes[kind]}` : line);
 }
 
 function loadMermaid() {
-  renderer ||= import('mermaid').then(({ default: mermaid }) => {
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: 'strict',
-      theme: 'base',
-      themeVariables: {
-        background: PAPER, mainBkg: PAPER, primaryColor: PAPER, secondaryColor: PAPER, tertiaryColor: PAPER,
-        primaryTextColor: INK, secondaryTextColor: INK, tertiaryTextColor: INK, textColor: INK, nodeTextColor: INK,
-        primaryBorderColor: INK, lineColor: INK, edgeLabelBackground: PAPER, clusterBkg: PAPER, clusterBorder: INK,
-        fontFamily: '"Libre Franklin", system-ui, sans-serif',
-        // Surfaces never lift (DESIGN.md): no shadows on boxes.
-        dropShadow: 'none',
-      },
-      // Short labels fit on one or two lines.
-      flowchart: { wrappingWidth: 170 },
-    });
-    return mermaid;
-  });
+  renderer ||= import('mermaid').then(({ default: mermaid }) => mermaid);
   return renderer;
+}
+
+function configure(mermaid, { ink, paper }) {
+  mermaid.initialize({
+    startOnLoad: false,
+    securityLevel: 'strict',
+    theme: 'base',
+    themeVariables: {
+      background: paper, mainBkg: paper, primaryColor: paper, secondaryColor: paper, tertiaryColor: paper,
+      primaryTextColor: ink, secondaryTextColor: ink, tertiaryTextColor: ink, textColor: ink, nodeTextColor: ink,
+      primaryBorderColor: ink, lineColor: ink, edgeLabelBackground: paper, clusterBkg: paper, clusterBorder: ink,
+      fontFamily: '"Libre Franklin", system-ui, sans-serif',
+      // Surfaces never lift (DESIGN.md): no shadows on boxes.
+      dropShadow: 'none',
+    },
+    // Short labels fit on one or two lines.
+    flowchart: { wrappingWidth: 170 },
+  });
 }
 
 const kindNames = { activity: 'Activity', output: 'Output', outcome: 'Outcome', impact: 'Impact', condition: 'Condition' };
@@ -113,8 +117,10 @@ export function theoryDiagram(record) {
     try {
       const mermaid = await loadMermaid();
       if (!figure.isConnected || direction !== nextDirection) return;
+      const palette = figure.closest('.project-page') ? NEUTRAL : INK_ON_PAPER;
+      configure(mermaid, palette);
       document.body.append(workspace);
-      const { svg } = await mermaid.render(`itfti-toc-${++nextId}`, inkDiagram(tocToMermaid(record, { direction: nextDirection })), workspace);
+      const { svg } = await mermaid.render(`itfti-toc-${++nextId}`, inkDiagram(tocToMermaid(record, { direction: nextDirection }), palette), workspace);
       if (!figure.isConnected || direction !== nextDirection) return;
       // Mermaid returns sanitized SVG in strict mode. Parse it off the page
       // before fitting the diagram to its scroll container.

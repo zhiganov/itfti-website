@@ -1,0 +1,91 @@
+/* Christmas layer for the project page (itfti-website#158). Decorative only:
+   pseudo-elements with no text, no pointer events, no images, absolutely placed
+   so nothing moves. It applies only while <html> has the "festive" class, set in
+   one line in main.js. Delete that line (and this file's import) to switch off. */
+
+@layer festive {
+  html.festive {
+    --festive-red: oklch(0.55 0.19 27);
+    --festive-pine: oklch(0.46 0.09 155);
+    --festive-gold: oklch(0.8 0.15 85);
+    --festive-snow: oklch(0.82 0.03 240);
+  }
+
+  /* Gentle snowfall behind the header, fading out before its rule. */
+  html.festive:has(main.project-page) .site-header { position: relative; isolation: isolate; }
+  html.festive:has(main.project-page) .site-header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      radial-gradient(circle at 20% 30%, var(--festive-snow) 0 1.5px, transparent 2px),
+      radial-gradient(circle at 70% 60%, var(--festive-snow) 0 2px, transparent 2.5px),
+      radial-gradient(circle at 40% 80%, var(--festive-snow) 0 1px, transparent 1.5px);
+    background-size: 90px 70px, 150px 110px, 60px 50px;
+    mask-image: linear-gradient(to bottom, #000 50%, transparent);
+    animation: festive-snow 20s linear infinite;
+  }
+
+  /* A garland of baubles on a looping string under the project name. */
+  html.festive .project-page > h1 { position: relative; }
+  html.festive .project-page > h1::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: -16px;
+    width: min(100%, 270px);
+    height: 14px;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 15px 9px, var(--festive-red) 0 3.5px, transparent 4px) 0 0 / 90px 14px repeat-x,
+      radial-gradient(circle at 15px 9px, var(--festive-gold) 0 3px, transparent 3.5px) 30px 0 / 90px 14px repeat-x,
+      radial-gradient(circle at 15px 9px, var(--festive-pine) 0 3.5px, transparent 4px) 60px 0 / 90px 14px repeat-x,
+      radial-gradient(ellipse 15px 7px at 15px 0, transparent 0 calc(100% - 1.5px), var(--festive-pine) calc(100% - 1px), transparent 100%) 0 0 / 30px 14px repeat-x;
+  }
+
+  /* A small gold star on the corner of primary buttons. */
+  html.festive .project-page .btn:not([data-variant]) { position: relative; overflow: visible; }
+  html.festive .project-page .btn:not([data-variant])::after {
+    content: '';
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 14px;
+    height: 14px;
+    pointer-events: none;
+    background: var(--festive-gold);
+    clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+    animation: festive-twinkle 2.4s ease-in-out infinite alternate;
+  }
+
+  /* A sprig of holly at the corner of the theory of change card. */
+  html.festive .project-page .theory-card { position: relative; }
+  html.festive .project-page .theory-card::after {
+    content: '';
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    width: 30px;
+    height: 20px;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 50% 55%, var(--festive-red) 0 3px, transparent 3.5px),
+      radial-gradient(circle at 40% 72%, var(--festive-red) 0 3px, transparent 3.5px),
+      radial-gradient(circle at 60% 72%, var(--festive-red) 0 3px, transparent 3.5px),
+      radial-gradient(ellipse 9px 4.5px at 26% 45%, var(--festive-pine) 0 92%, transparent 100%),
+      radial-gradient(ellipse 9px 4.5px at 74% 45%, var(--festive-pine) 0 92%, transparent 100%);
+  }
+
+  @keyframes festive-snow {
+    to { background-position: 0 70px, 0 110px, 60px 50px; }
+  }
+  @keyframes festive-twinkle {
+    from { transform: scale(0.85) rotate(-10deg); opacity: 0.8; }
+    to { transform: scale(1.05) rotate(10deg); opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html.festive *::before, html.festive *::after { animation: none; }
+  }
+}
