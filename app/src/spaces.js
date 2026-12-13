@@ -4,6 +4,11 @@
 // A member's own server gives a delegation token; the group host swaps it for
 // a short-lived space credential bound to a key made here; each read is signed
 // with that key (atproto spaces: https://atproto.com/guides/space-sync).
+import { Lexicons } from '@atproto/lexicon';
+import contributionLexicon from '../lexicons/org.itfti.contribution.json' with { type: 'json' };
+import needLexicon from '../lexicons/draft/org.itfti.need.json' with { type: 'json' };
+import defsLexicon from '../lexicons/org.itfti.defs.json' with { type: 'json' };
+import strongRefLexicon from '../lexicons/com.atproto.repo.strongRef.json' with { type: 'json' };
 import { validDid } from './profile.js';
 
 export const WORK_SPACE = 'org.itfti.work';
@@ -144,4 +149,84 @@ export async function readSharedWork({ groupDid, host, memberCall, pdsFor, keypa
     }
   }));
   return { space, writers, items: items.slice(0, MAX_RECORDS) };
+}
+
+// Writing shared work: each member writes their own records, in their own
+// account, inside the group's space (com.atproto.space.createRecord and
+// friends at their own server). Records are checked against ItF's lexicons
+// first, since nothing on the way checks them.
+let sharedLexicons;
+function lexicons() {
+  if (!sharedLexicons) {
+    sharedLexicons = new Lexicons();
+    for (const doc of [contributionLexicon, needLexicon, defsLexicon, strongRefLexicon]) sharedLexicons.add(doc);
+  }
+  return sharedLexicons;
+}
+
+export async function checkSharedRecord(collection, record) {
+  if (!SHARED_COLLECTIONS.includes(collection) || record?.$type !== collection) throw new SharedWorkError('Failed', 'Not a shared record.');
+  const text = collection === 'org.itfti.need' ? record.summary : record.role;
+  if (typeof text !== 'string' || !text.trim()) throw new SharedWorkError('Invalid', 'Empty.');
+  try {
+    lexicons().assertValidRecord(collection, record);
+  } catch (error) {
+    throw new SharedWorkError('Invalid', error.message);
+  }
+  return record;
+}
+
+const NEED_DAYS = 91;
+export function defaultUntil(now = new Date()) {
+  const until = new Date(now.getTime() + NEED_DAYS * 86400000);
+  return until.toISOString().slice(0, 10);
+}
+
+export function contributionRecord({ role, kind, status }, now = new Date()) {
+  return { $type: 'org.itfti.contribution', role: String(role || '').trim(), kind, status, createdAt: now.toISOString() };
+}
+
+export function needRecord({ summary, until }, now = new Date()) {
+  // "Until" is a day: the need shows through the end of it, UTC.
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(until || '') ? until : defaultUntil(now);
+  return { $type: 'org.itfti.need', summary: String(summary || '').trim(), status: 'open', validUntil: `${day}T23:59:59.000Z`, createdAt: now.toISOString() };
+}
+
+// Whether a need has passed its "Until". Lexicon: stop showing after this.
+export function expired(value, now = Date.now()) {
+  const until = Date.parse(value?.validUntil);
+  return Number.isFinite(until) && until < now;
+}
+
+async function spaceWrite(memberCall, method, body) {
+  const response = await memberCall(`/xrpc/com.atproto.space.${method}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const data = await readJson(response);
+  if (!response.ok) {
+    if ([401, 403].includes(response.status) || /scope/i.test(`${data.error} ${data.message}`)) throw new SharedWorkError('NoPermission');
+    throw new SharedWorkError('Failed', `${method} ${response.status} ${data.error || ''}`);
+  }
+  return data;
+}
+
+export async function createSharedItem({ groupDid, did, memberCall, collection, record }) {
+  await checkSharedRecord(collection, record);
+  const space = workSpaceOf(groupDid);
+  const data = await spaceWrite(memberCall, 'createRecord', { space, repo: did, collection, record });
+  const rkey = typeof data.uri === 'string' ? data.uri.split('/').pop() : '';
+  if (!rkey) throw new SharedWorkError('Failed', 'No record address came back.');
+  return { repo: did, collection, rkey, uri: `${space}/${did}/${collection}/${rkey}`, cid: data.cid, value: record };
+}
+
+export async function updateSharedItem({ groupDid, did, memberCall, item, record }) {
+  await checkSharedRecord(item.collection, record);
+  if (item.repo !== did) throw new SharedWorkError('Failed', 'Only your own items.');
+  const data = await spaceWrite(memberCall, 'putRecord', { space: workSpaceOf(groupDid), repo: did, collection: item.collection, rkey: item.rkey, record });
+  return { ...item, cid: data.cid, value: record };
+}
+
+export async function deleteSharedItem({ groupDid, did, memberCall, item }) {
+  if (item.repo !== did) throw new SharedWorkError('Failed', 'Only your own items.');
+  await spaceWrite(memberCall, 'deleteRecord', { space: workSpaceOf(groupDid), repo: did, collection: item.collection, rkey: item.rkey });
 }

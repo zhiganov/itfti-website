@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import mapleDesk from '../fixtures/maple-desk.json' with { type: 'json' };
-import { contributor, mockProjectRequests, mockSession, owner, projectKey, projectUrl, earlierKeys, inferredTheoryKey, movedKey, recentKey, theoryCollection, projectCollection, fundingCollection } from '../fixtures/project-requests.js';
+import { contributor, mockProjectRequests, mockSession, mockSpaceWrites, owner, projectKey, projectUrl, earlierKeys, inferredTheoryKey, movedKey, recentKey, theoryCollection, projectCollection, fundingCollection } from '../fixtures/project-requests.js';
 
 const mermaidModule = /\/(?:\.vite\/deps\/mermaid\.js|assets\/mermaid\.core-[^/]+\.js)(?:\?|$)/;
 const claims = (page) => page.getByRole('list', { name: 'Theory of change in words' });
@@ -692,6 +692,75 @@ test.describe('shared work on a group’s project page', () => {
     await page.goto(projectUrl);
     await section(page).getByRole('button', { name: 'Allow access' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  });
+
+  test('a member adds a contribution and a need, which show first', async ({ page }) => {
+    await mockSession(page, { scope: SCOPE });
+    await mockProjectRequests(page, { group: { member: true, items } });
+    const writes = await mockSpaceWrites(page);
+    await page.goto(projectUrl);
+    await section(page).getByRole('button', { name: 'Add contribution' }).click();
+    await expect(section(page).getByLabel('What you did')).toBeFocused();
+    await section(page).getByLabel('What you did').fill('fixed the booking form');
+    await section(page).getByLabel('Kind').selectOption('code');
+    await section(page).getByLabel('Status').selectOption('ongoing');
+    await section(page).getByRole('button', { name: 'Share' }).click();
+    await expect(section(page).locator('.shared-work-line').first()).toContainText('Contribution by @mira.example');
+    await expect(section(page).locator('.shared-work-line').first()).toContainText('fixed the booking form (Code, ongoing)');
+    expect(writes[0]).toMatchObject({ method: 'createRecord', repo: 'did:web:mira.example', collection: 'org.itfti.contribution',
+      space: 'at:space/did:web:maple-desk.example/org.itfti.work/self',
+      record: { $type: 'org.itfti.contribution', role: 'fixed the booking form', kind: 'code', status: 'ongoing' } });
+
+    await section(page).getByRole('button', { name: 'Add need' }).click();
+    await section(page).getByLabel('What’s needed').fill('a projector for Friday');
+    await expect(section(page).getByLabel('Until')).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+    await section(page).getByLabel('Until').fill('2027-01-31');
+    await section(page).getByRole('button', { name: 'Share' }).click();
+    await expect(section(page).locator('.shared-work-line', { hasText: 'a projector for Friday' })).toBeVisible();
+    expect(writes[1]).toMatchObject({ method: 'createRecord', collection: 'org.itfti.need',
+      record: { $type: 'org.itfti.need', summary: 'a projector for Friday', status: 'open', validUntil: '2027-01-31T23:59:59.000Z' } });
+  });
+
+  test('a member marks their own need met and removes their own item; others’ items have no controls', async ({ page }) => {
+    const own = [...items, { repo: 'did:web:mira.example', collection: 'org.itfti.need', rkey: '3n4kmolotwc2h',
+      value: { summary: 'chairs for the workshop', status: 'open', validUntil: '2099-01-01T00:00:00.000Z', createdAt: '2026-12-11T10:00:00.000Z' } }];
+    await mockSession(page, { scope: SCOPE });
+    await mockProjectRequests(page, { group: { member: true, items: own } });
+    const writes = await mockSpaceWrites(page);
+    await page.goto(projectUrl);
+    const theirs = section(page).locator('li', { hasText: 'someone to test the booking form' });
+    await expect(theirs.getByRole('button')).toHaveCount(0);
+    const chairs = section(page).locator('li', { hasText: 'chairs for the workshop' });
+    await chairs.getByRole('button', { name: /^Mark met/ }).click();
+    await expect(chairs.locator('.shared-work-line')).toContainText('chairs for the workshop (met)');
+    expect(writes[0]).toMatchObject({ method: 'putRecord', rkey: '3n4kmolotwc2h', record: { status: 'met' } });
+    const mine = section(page).locator('li', { hasText: 'one editing pass on the meeting guide' });
+    await expect(mine.getByRole('button', { name: /^Mark met/ })).toHaveCount(0);
+    await mine.getByRole('button', { name: /^Remove/ }).click();
+    await section(page).getByRole('button', { name: 'Keep it' }).click();
+    await expect(mine).toBeVisible();
+    await mine.getByRole('button', { name: /^Remove/ }).click();
+    await section(page).getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(section(page).getByText('one editing pass on the meeting guide')).toHaveCount(0);
+    expect(writes[1]).toMatchObject({ method: 'deleteRecord', collection: 'org.itfti.contribution', rkey: '3n4kmolnoss2f' });
+  });
+
+  test('a failed share keeps the form and offers Try again; expired needs don’t show', async ({ page }) => {
+    const withExpired = [...items, { repo: 'did:web:reader.example', collection: 'org.itfti.need', rkey: '3n4kmolotwc2i',
+      value: { summary: 'an old request', status: 'open', validUntil: '2020-01-01T00:00:00.000Z', createdAt: '2019-12-01T10:00:00.000Z' } }];
+    await mockSession(page, { scope: SCOPE });
+    await mockProjectRequests(page, { group: { member: true, items: withExpired } });
+    await mockSpaceWrites(page, { fail: true });
+    await page.goto(projectUrl);
+    await expect(section(page).locator('.shared-work-line')).toHaveCount(3);
+    await expect(section(page).getByText('an old request')).toHaveCount(0);
+    await section(page).getByRole('button', { name: 'Add need' }).click();
+    await section(page).getByLabel('What’s needed').fill('a projector');
+    await section(page).getByRole('button', { name: 'Share' }).click();
+    await expect(section(page).getByRole('alert')).toHaveText('Couldn’t share.');
+    await expect(section(page).getByRole('alert')).toBeFocused();
+    await expect(section(page).getByLabel('What’s needed')).toHaveValue('a projector');
+    await expect(section(page).getByRole('button', { name: 'Try again' })).toBeVisible();
   });
 
   test('a project held by a person shows no shared work', async ({ page }) => {
