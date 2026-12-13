@@ -430,3 +430,8 @@ nav a[aria-current="page"] { text-decoration-thickness: 4px; }
   appearance: none; width: 20px; height: 20px; margin: 0; border: 2px dashed var(--ink); background: var(--paper); flex: none;
 }
 .organisation-editor fieldset:disabled input[type="checkbox"]:checked { background: var(--ink); box-shadow: inset 0 0 0 3px var(--paper); }
+
+/* A theory link's evidence when it cites records (#138): one item per line. */
+.toc-evidence { margin-block: 8px; }
+.toc-evidence ul { margin: 4px 0 0; padding-left: 0; list-style: none; }
+.toc-evidence li + li { margin-top: 6px; }
