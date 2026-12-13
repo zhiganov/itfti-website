@@ -640,7 +640,8 @@ test.describe('shared work on a group’s project page', () => {
     await mockProjectRequests(page, { group: { member: true, items } });
     await page.goto(projectUrl);
     await expect(section(page).getByRole('heading', { name: 'Shared work' })).toBeVisible();
-    await expect(section(page)).toContainText('This project is run by a group. Its members share work here that only they can see. Sign in if you’re a member.');
+    await expect(page.getByRole('region', { name: 'For members only' })).toBeVisible();
+    await expect(section(page).locator('p')).toHaveText('Members only.');
     await expect(section(page).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', `/edit?return=${encodeURIComponent(projectUrl)}`);
     await section(page).getByRole('link', { name: 'Sign in' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
@@ -651,12 +652,12 @@ test.describe('shared work on a group’s project page', () => {
     await mockSession(page, { scope: SCOPE });
     await mockProjectRequests(page, { group: { member: true, items, requests } });
     await page.goto(projectUrl);
-    await expect(section(page).locator('.hint')).toHaveText('Only this group’s members can see this. Each item stays in its author’s own account.');
+    await expect(section(page).locator('.hint')).toHaveText('Members only\u00a0· each item stays in its author’s account');
     const lines = section(page).locator('.shared-work-line');
     await expect(lines).toHaveText([
-      'Contribution by @mira.example · 13 December 2026: one editing pass on the meeting guide (Docs, done)',
-      'Need posted by @reader.example · 12 December 2026: someone to test the booking form',
-      'Need posted by @reader.example · 2 December 2026: a venue for the January meeting (met)',
+      'Contribution by @mira.example · 13 Dec 2026: one editing pass on the meeting guide (Docs, done)',
+      'Need by @reader.example · 12 Dec 2026: someone to test the booking form',
+      'Need by @reader.example · 2 Dec 2026: a venue for the January meeting (met)',
     ].map((line) => line.replaceAll(' · ', ' · ')));
     const credential = requests.find((entry) => entry.method === 'authorizeSpaceSync');
     expect(credential.body.delegationToken).toBe('fixture-delegation');
@@ -681,7 +682,7 @@ test.describe('shared work on a group’s project page', () => {
     await mockSession(page, { scope: SCOPE });
     await mockProjectRequests(page, { group: { member: false, items } });
     await page.goto(projectUrl);
-    await expect(section(page)).toContainText('Only members of this group can see its shared work.');
+    await expect(section(page).locator('p')).toHaveText('Members only.');
     await expect(section(page).locator('.shared-work-line')).toHaveCount(0);
   });
 
@@ -689,8 +690,7 @@ test.describe('shared work on a group’s project page', () => {
     await mockSession(page, { scope: 'atproto repo:org.itfti.profile' });
     await mockProjectRequests(page, { group: { member: true, items } });
     await page.goto(projectUrl);
-    await expect(section(page)).toContainText('To see the shared work, sign in again and allow it.');
-    await section(page).getByRole('button', { name: 'Sign in again' }).click();
+    await section(page).getByRole('button', { name: 'Allow access' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
   });
 

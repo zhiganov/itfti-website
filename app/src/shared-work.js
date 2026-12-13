@@ -1,7 +1,6 @@
 import { el } from './dom.js';
 import { auth as defaultAuth } from './auth.js';
 import { handleOf, NO_HANDLE } from './account-names.js';
-import { longDate } from './evidence.js';
 import { groupHostFor, hasSpaceScope, readSharedWork, SharedWorkError } from './spaces.js';
 
 // "Shared work" on a project page held by an Atmosphere group (#117): the
@@ -22,7 +21,8 @@ const text = (value, max) => {
 const dateOf = (value) => (typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : '');
 const capital = (word) => (word ? word[0].toUpperCase() + word.slice(1) : '');
 const account = (name) => el('span', { className: 'account-name' }, name.replaceAll('-', '‑'));
-const dated = (date) => date && [' · ', el('time', { datetime: date, className: 'record-date' }, longDate(date))];
+const shortDate = (value) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const dated = (date) => date && ['\u00a0· ', el('time', { datetime: date, className: 'record-date' }, shortDate(date))];
 
 // One shared item as a line, or null for a record that doesn't hold what
 // it should.
@@ -38,7 +38,7 @@ export function sharedItem(item) {
     const summary = text(value.summary, 300);
     if (!summary) return null;
     const status = text(value.status, 32);
-    return { repo: item.repo, uri: item.uri, label: 'Need posted by', date: dateOf(value.createdAt), body: summary, details: status && status !== 'open' ? status : '' };
+    return { repo: item.repo, uri: item.uri, label: 'Need by', date: dateOf(value.createdAt), body: summary, details: status && status !== 'open' ? status : '' };
   }
   return null;
 }
@@ -52,7 +52,7 @@ export function sharedLine(line, name) {
 // never pass for public ones on a shared screen.
 function privacyNote() {
   return el('p', { className: 'hint shared-work-private' },
-    el('strong', {}, 'Only this group’s members can see this.'), ' Each item stays in its author’s own account.');
+    el('strong', {}, 'Members only'), '\u00a0· each item stays in its author’s account');
 }
 
 function heading() {
@@ -61,7 +61,7 @@ function heading() {
 
 function signInLink(path) {
   const href = `${SIGN_IN_PATH}?${new URLSearchParams({ return: path })}`;
-  return el('a', { href }, 'Sign in');
+  return el('a', { href, className: 'button secondary small' }, 'Sign in');
 }
 
 // Fills slot with the section when the project's account is a group; leaves
@@ -77,14 +77,13 @@ export async function showSharedWork(slot, api, groupDid, {
   try { host = await groupHostFor(await api.readDidDocument(groupDid), fetcher); } catch { return 'none'; }
   if (!host || !slot.isConnected) return 'none';
   const draw = (...body) => {
-    if (slot.isConnected) slot.replaceChildren(el('section', { className: 'work-section shared-work-section' }, heading(), ...body));
+    if (slot.isConnected) slot.replaceChildren(el('section', { className: 'work-section shared-work-section', 'aria-label': 'For members only' }, heading(), ...body));
   };
 
   let session = null;
   try { session = await auth.init(); } catch { session = null; }
   if (!session) {
-    draw(el('p', {}, 'This project is run by a group. Its members share work here that only they can see. ',
-      signInLink(path), ' if you’re a member.'));
+    draw(el('p', {}, 'Members only.'), el('div', { className: 'actions' }, signInLink(path)));
     return 'signed-out';
   }
 
@@ -115,16 +114,15 @@ export async function showSharedWork(slot, api, groupDid, {
       return 'shown';
     } catch (error) {
       if (error?.code === 'NotMember') {
-        draw(el('p', {}, 'Only members of this group can see its shared work.'));
+        draw(el('p', {}, 'Members only.'));
         return 'not-member';
       }
       if (error?.code === 'NoPermission') {
-        draw(el('p', {}, 'To see the shared work, sign in again and allow it. '),
-          el('div', { className: 'actions' }, el('button', { type: 'button', className: 'button secondary small', onClick: () => onSignInAgain?.(session) }, 'Sign in again')));
+        draw(el('div', { className: 'actions' }, el('button', { type: 'button', className: 'button secondary small', onClick: () => onSignInAgain?.(session) }, 'Allow access')));
         return 'no-permission';
       }
-      draw(el('p', { className: 'hint', role: 'alert', tabindex: '-1' }, 'The shared work couldn’t be loaded. ',
-        el('button', { type: 'button', className: 'text-button', onClick: async (event) => {
+      draw(el('p', { role: 'alert', tabindex: '-1' }, 'Couldn’t load.'), el('div', { className: 'actions' },
+        el('button', { type: 'button', className: 'button secondary small', onClick: async (event) => {
           // One retry at a time; focus goes to the heading only when it worked.
           event.currentTarget.disabled = true;
           const outcome = await load();
