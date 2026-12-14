@@ -310,7 +310,14 @@ Visible support words are supported, partly supported, not enough evidence, evid
 Dates are en-GB long dates in UTC, such as "4 December 2026". Each is a `time` element carrying the ISO datetime.
 
 #### Provenance byline
-A hint line (0.875rem) under a project's h1: "Published by [account link]. Updated [date]." The holder also sees a quiet "Edit" button at its end. On an unclaimed page the disclosure replaces it. That aside says who made the page and that the project hasn't claimed it, and closes with a 2px rule. The date stays on one line. Under the byline the project's summary comes first, then its status in hint size.
+A hint line (0.875rem) under a project's h1: "Published by [account link]. Updated [date]." The holder also sees a quiet "Edit" button at its end. On an unclaimed page the disclosure replaces it. That aside says who made the page and that the project hasn't claimed it, and closes with a 2px rule. The date stays on one line. Under the byline the project's summary comes first, then its status in hint size, then the "Supported by" line when there is one.
+
+#### Supported by
+A hint line 4px under a project's status (under the summary when it has no status) on its public page (#162): the guilds whose ongoing `org.itfti.supports` record names the page, from the index (`api.supportsFor`, `/api/supports`). Each record is checked again in the app; suppressed accounts and ended supports never show.
+- "Supported by Lantern Guild and Open Facilitation Library." One guild: "Supported by A."; three: "Supported by A, B and C."; more than three: "Supported by A, B and 2 other guilds." Each name links to its guild page (`guildPath`: the handle form only when the app verified the handle; the index's handles are never trusted for addresses). A guild without a name is named "@handle", or "Unnamed account".
+- Then, in the same line: "The project hasn’t confirmed this." It is left out only when every guild named is the account holding a claimed page.
+- It is read alongside the rest of the page and drawn when the index answers, without moving focus. If the index can't be reached, answers badly or lists nothing ongoing, there is no line and no error.
+- Not on theory-version pages (`/toc/[key]`), the moved-page view, the editor's preview, guild pages or link previews.
 
 #### Organisation line
 When the account holding a page runs the project, or on its profile page, and the account has a Hypercerts organisation profile with a legal name, one group follows the byline (on a profile page, the bio in the name column). Both lines are hint size:

@@ -18,6 +18,7 @@ import { theoryDiagram } from './theory-diagram.js';
 import { areaTags } from './area-view.js';
 import { signedInHint } from './signed-in.js';
 import { handleOf, NO_HANDLE } from './account-names.js';
+import { guildPath, supportedByLine } from './guilds.js';
 import { confirmedLine, confirmPath, partDetails, partPlacement, partProject, partsByProject } from './contributions.js';
 
 const dates = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
@@ -135,11 +136,13 @@ function claimMailto(projectName = '', pageUrl = '') {
 // and its support link isn't shown: nobody should give through a route the
 // project didn't set (itfti-website#147).
 // A guild page shows the same details, with its own support button.
-export function projectDetails(record, holder = null, { supportLabel = 'Support this project', linksLabel = 'Project links' } = {}) {
+// afterStatus is a slot drawn under the status, such as "Supported by".
+export function projectDetails(record, holder = null, { supportLabel = 'Support this project', linksLabel = 'Project links', afterStatus = null } = {}) {
   const linkedBy = record.unclaimed && holder && el('p', { className: 'linked-by' }, badge(`Linked by ${holder.label || holder.name}`));
   return [
     record.summary && el('p', { className: 'work-summary' }, linkedText(record.summary)),
     record.status && el('p', { className: 'hint' }, 'Status: ', record.status),
+    afterStatus,
     areaTags(record.areas),
     record.links?.length > 0 && section(linksLabel, linkedBy, el('ul', { className: 'plain-links' },
       record.links.map(entry => el('li', {}, link(httpsUrl(entry.url), entry.label))))),
@@ -230,6 +233,17 @@ async function showFunding(slot, api, did, projectUri, project, holder, onShown 
     onShown(null);
     return null;
   }
+}
+
+// "Supported by Lantern Guild and Open Facilitation Library." under the
+// status, each guild linked to its page (#162, slice 3). Filled in when the
+// index answers; focus stays where it is.
+export function showSupportedBy(slot, entries, holder, claimed) {
+  const line = supportedByLine(entries, { holder, claimed });
+  if (!line || !slot.isConnected) return;
+  slot.replaceChildren(...line.parts.map(part => (typeof part === 'string' ? part : link(guildPath(part.did), part.name))),
+    line.note ? ' The project hasn’t confirmed this.' : '');
+  slot.hidden = false;
 }
 
 // The holder's edit button. Its name starts with what it shows, "Edit".
@@ -656,6 +670,9 @@ export async function publicProject(main, api, path, options = {}) {
       return;
     }
     const projectUri = `at://${did}/${PROJECT}/${key}`;
+    // Guilds that say they support the page, read alongside everything else.
+    // Any failure just leaves the line out.
+    const supportsRead = theoryKey ? null : api.supportsFor(projectUri).catch(() => []);
     document.title = `${project.name} · ItFtI`;
     // The holder's organisation profile, only when the holder runs the project
     // (#136). Started now so a quick answer is in the first paint.
@@ -706,9 +723,10 @@ export async function publicProject(main, api, path, options = {}) {
     const editPath = `/projects/edit/${encodeURIComponent(key)}`;
     const ownHandle = own ? (holder ? holder.handle : publisher) : '';
     const missing = el('div');
+    const supportedBy = el('p', { className: 'hint supported-by', hidden: true });
     main.replaceChildren(...[el('h1', {}, project.name), disclosure || projectByline(did, publisher, project, own ? editPath : ''), organisation,
       own && disclosure && el('p', { className: 'hint project-byline' }, editButton(editPath, 'Edit this page')),
-      offered, ...projectDetails(project, holder), own && missing, funding, othersSay, contributors, sharedWork, theory, readings,
+      offered, ...projectDetails(project, holder, { afterStatus: supportedBy }), own && missing, funding, othersSay, contributors, sharedWork, theory, readings,
       projectSource(project, projectUri, result.source, refresh, publisher || holder?.label)].filter(Boolean));
     // Funding decides the first gap, so the panel waits for it, and is drawn again after a retry.
     const fillMissing = (count) => {
@@ -727,6 +745,7 @@ export async function publicProject(main, api, path, options = {}) {
       }),
       project.contributors?.length && showContributors(contributors, api, project, projectUri, holder),
       fundingShown,
+      supportsRead.then(entries => showSupportedBy(supportedBy, entries, did, !project.unclaimed)),
       showHypercerts(othersSay, api, projectUri),
       showSharedWork(sharedWork, api, did, { path: here, onSignInAgain: options.signInAgain }),
       organisationRead && organisationEarly === undefined && showOrganisation(organisation, api, did, organisationRead),

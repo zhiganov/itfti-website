@@ -43,7 +43,7 @@ const entry = (did, collection, rkey, value, contentId = cid) => ({
   uri: `at://${did}/${collection}/${rkey}`, cid: contentId, value,
 });
 
-export async function mockProjectRequests(page, { project = {}, theories = true, siteOrigin, editedReading = false, funding = [], theory = {}, parts = [], cited = {}, hypercerts = null, group = null } = {}) {
+export async function mockProjectRequests(page, { project = {}, theories = true, siteOrigin, editedReading = false, funding = [], theory = {}, parts = [], cited = {}, hypercerts = null, group = null, supports = null } = {}) {
   // Extra fields for every theory version served, such as method.
   const withTheory = (record) => ({ ...record, ...theory });
   const seen = [];
@@ -87,6 +87,13 @@ export async function mockProjectRequests(page, { project = {}, theories = true,
       if (!hypercerts) return route.abort();
       const key = { listEvaluations: 'evaluations', listAttachments: 'attachments', listAcknowledgements: 'acknowledgements' }[url.pathname.split('.').pop()];
       return route.fulfill({ json: { [key]: (hypercerts[key] || []).filter(() => query.get('subjects')) } });
+    }
+    // Guilds that say they support a page (#162): a list of entries, 'error'
+    // for a failing index, or unset for an unreachable one.
+    if (url.origin === 'https://mcp.itfti.org' && url.pathname === '/api/supports') {
+      if (!supports) return route.abort();
+      if (supports === 'error') return route.fulfill({ status: 500, json: { error: 'InternalServerError' } });
+      return route.fulfill({ json: { supports } });
     }
     if (url.origin === 'https://mcp.itfti.org' && url.pathname === '/api/projects') {
       // The index: pages that name an account as a contributor, moved ones included.

@@ -275,6 +275,7 @@ main > .record, .record-source > *, .profile-page > div > .work-section { max-wi
 .project-disclosure p + p { margin-top: 10px; }
 .project-byline { margin-block: 4px 24px; }
 .project-byline time { white-space: nowrap; }
+.hint + .supported-by { margin-top: 4px; }
 .project-ownership { margin-bottom: 24px; }
 .project-ownership .checkbox-label { margin-block: 0 8px; }
 /* The project editor: links under the title, the import, then one slab tab per record type (DESIGN.md Install Commands). */
