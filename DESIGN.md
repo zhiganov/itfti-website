@@ -440,6 +440,17 @@ On an unclaimed page the badge is replaced by a sentence at body size: "Stated b
 #### Project list item
 Used on profile and area pages. The project name as a link, then its status in hint size after a middle dot. Below, the first non-empty line of the summary, capped at 68ch. On area pages a hint line names the holder: "By Name (@handle)", with a "Not by the project" badge for an unclaimed page. More rows load with a secondary "More" button under the list; focus moves to the first new row.
 
+#### Guild page
+`/guild/[handle]` shows one account's guild (#162): its `org.itfti.group` record at key `self` and its `org.itfti.supports` records, read from the account's own server. It follows Page addresses (the DID form switches to the handle; "Permanent link" keeps the DID) and is laid out like a project page, without the December layer:
+- **The h1** is the guild's name, or its @handle when it gives none. The tab reads "[Name] · Guild · ItFtI".
+- **The byline** is a hint line: "Guild by Name (@handle). Updated [date].", the account linking to its profile.
+- **Then** the summary, area tags, "Guild links", "Reports & learning" and "Support" with a primary "Support this guild" button, as on a project page.
+- **"Projects it supports"** (h2), then the hint "The guild says it supports these. The projects haven't confirmed it." Each row is a project list item linked to its page, then "Covers: [what]" and the period ("Since March 2026" or "March 2026 to June 2026") in hint size. An ended support has an "Ended" badge on its period line. Ongoing rows come first, then ended ones, newest first within each. A page that can't be found or read shows the project's name unlinked with "Page not found."; a support that names no project page shows its name only. With none: "No projects listed yet."
+- **About this record:** "Published by Name (@handle). Not certified by ItFtI.", then Source record, Permanent link and Refresh, as on a project page.
+- An account without a guild record gets "No guild here" and "This account hasn't published a guild page."
+
+Supports are one-sided: the page says "supports", never "part of", "member" or "approved by".
+
 #### Text buttons
 Row actions are quiet buttons (see Buttons): Edit, Remove, Review, Discard, Refresh, Source record, Permanent link, Sign out and suggested tags. No border, fill or side padding. Zilla Slab 700 in ink with a 2px underline at 0.22em offset, 8px vertical padding at small size, at least 44px high. In a button group they wrap with a 24px column gap. Each one names its row for screen readers, such as "Edit Riverside Trust, 2025". Primary and secondary buttons are kept for a form's own actions and for adding a record.
 

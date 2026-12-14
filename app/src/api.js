@@ -5,6 +5,7 @@ import { APPVIEW, CERTIFIED_COLLECTIONS, COLLECTION, RECORD_KEY } from './config
 import { httpsUrl, normaliseArea, validDid, recordUri, validateRecord } from './profile.js';
 import { boundedFetch } from './transport.js';
 import { forgetHandle, normaliseHandle, rememberHandle } from './addresses.js';
+import { GROUP, GROUP_KEY, guildRecordUri, InvalidGuildRecord, SUPPORTS, validateGroupRecord, validateSupportsRecord } from './guilds.js';
 import { allowsNewTheory, CONTRIBUTION, INFERRED_ON_CLAIMED, STATED_ON_UNCLAIMED, FUNDING, InvalidProjectRecord, PROJECT, THEORY, recordRef, validRkey, validateProjectRecord } from './projects.js';
 
 export class ProfileError extends Error {
@@ -38,6 +39,8 @@ const contributionPermission = () => new ProjectPermissionError('Confirming your
 const repoActions = ['create', 'update', 'delete'];
 const validCid = (cid) => typeof cid === 'string' && validateCidString(cid);
 const PROFILE_INDEX = 'https://mcp.itfti.org';
+// A guild page lists at most this many supports: three pages of 100.
+export const MAX_SUPPORTS = 300;
 
 export function newProjectKey() {
   return TID.nextStr();
@@ -324,6 +327,44 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
     throw new Error('The account server did not return a complete list.');
   }
 
+  // A guild's own record (#162): null when the account has none.
+  async function readGroup(did) {
+    const pds = await pdsFor(did);
+    const query = new URLSearchParams({ repo: did, collection: GROUP, rkey: GROUP_KEY });
+    const source = pdsRequestUrl(pds, 'getRecord', query);
+    const { response, data } = await read(source);
+    if ([400, 404].includes(response.status) && data?.error === 'RecordNotFound') return { record: null, cid: null, source };
+    if (!response.ok) throw new Error('The account server could not load this record.');
+    if (data?.uri !== guildRecordUri(did) || !validCid(data.cid)) throw new InvalidGuildRecord('The account server returned a different record.');
+    return { record: validateGroupRecord(data.value), cid: data.cid, source };
+  }
+
+  // The projects a guild says it supports, up to MAX_SUPPORTS. Records that
+  // don't validate are left out.
+  async function listSupports(did) {
+    const pds = await pdsFor(did);
+    const query = new URLSearchParams({ repo: did, collection: SUPPORTS, limit: '100' });
+    const seenCursors = new Set();
+    const records = new Map();
+    for (let page = 0; page < MAX_SUPPORTS / 100; page++) {
+      const { response, data } = await read(pdsRequestUrl(pds, 'listRecords', query));
+      if (!response.ok || !Array.isArray(data?.records)) throw new Error('The account server could not list these records.');
+      for (const entry of data.records) {
+        const ref = recordRef(entry?.uri, SUPPORTS);
+        if (ref?.actor !== did || !isValidTid(ref.key) || records.has(ref.key) || records.size >= MAX_SUPPORTS) continue;
+        try {
+          records.set(ref.key, { key: ref.key, record: validateSupportsRecord(entry.value), cid: validCid(entry.cid) ? entry.cid : null });
+        } catch (error) {
+          if (!(error instanceof InvalidGuildRecord)) throw error;
+        }
+      }
+      if (!data.cursor || typeof data.cursor !== 'string' || seenCursors.has(data.cursor)) break;
+      seenCursors.add(data.cursor);
+      query.set('cursor', data.cursor);
+    }
+    return [...records.values()];
+  }
+
   async function write(session, action, body) {
     if (!validDid(session?.sub) || body.repo !== session.sub) throw new Error('The signed-in account does not match this profile.');
     let response;
@@ -483,6 +524,7 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
     // Any public record, such as one cited as evidence (#130).
     readRecordAt: readProjectRecord,
     readProject: (did, key) => readProjectRecord(did, PROJECT, key),
+    readGroup, listSupports,
     readTheory: (did, key) => readProjectRecord(did, THEORY, key),
     listProjects: (did) => listProjectRecords(did, PROJECT),
     listTheories: (did) => listProjectRecords(did, THEORY),

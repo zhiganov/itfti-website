@@ -21,6 +21,11 @@
   status = 200
 
 [[redirects]]
+  from = "/guild/*"
+  to = "/.netlify/functions/share-page/guild/:splat"
+  status = 200
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

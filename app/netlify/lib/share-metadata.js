@@ -1,7 +1,8 @@
 import { suppressedDids } from '../../src/moderation.js';
 import { parseProfilePath, profilePath } from '../../src/profile.js';
 import { rememberHandle } from '../../src/addresses.js';
-import { accountName } from '../../src/account-names.js';
+import { accountName, handleOf, NO_HANDLE } from '../../src/account-names.js';
+import { firstLine, guildName, guildPath, parseGuildPath } from '../../src/guilds.js';
 import {
   allowsTheoryView, parseProjectPath, PROJECT, projectPageHolder, projectPath, THEORY, validateProjectRecord,
 } from '../../src/projects.js';
@@ -33,6 +34,24 @@ async function profileMetadata(path, api, hidden) {
     title: `${name} — impact profile · ItFtI`,
     description: record.summary,
     path: profilePath(did),
+  };
+}
+
+async function guildMetadata(path, api, hidden) {
+  const address = parseGuildPath(path);
+  if (!address) return null;
+  const did = address.did || await api.resolveDid(address.handle);
+  if (hidden.has(did)) return null;
+  const identityRead = api.readIdentity(did).then(noteHandle, () => null);
+  const { record } = await api.readGroup(did);
+  if (!record) return null;
+  const identity = await identityRead;
+  // Named as the page names it: the guild's name, else the account's handle.
+  const name = clip(guildName(record) || handleOf(identity) || NO_HANDLE, 120);
+  return {
+    title: `${name} · Guild · ItFtI`,
+    description: firstLine(record.summary),
+    path: guildPath(did),
   };
 }
 
@@ -76,6 +95,7 @@ async function projectMetadata(route, api, hidden) {
 
 export async function shareMetadata(path, api, hidden = suppressedDids) {
   if (path.startsWith('/profile/')) return profileMetadata(path, api, hidden);
+  if (path.startsWith('/guild/')) return guildMetadata(path, api, hidden);
   const route = parseProjectPath(path);
   return route && projectMetadata(route, api, hidden);
 }
