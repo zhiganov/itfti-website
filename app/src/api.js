@@ -4,6 +4,7 @@ import { isValidNsid, isValidTid } from '@atproto/syntax';
 import { APPVIEW, CERTIFIED_COLLECTIONS, COLLECTION, RECORD_KEY } from './config.js';
 import { httpsUrl, normaliseArea, validDid, recordUri, validateRecord } from './profile.js';
 import { boundedFetch } from './transport.js';
+import { forgetHandle, normaliseHandle, rememberHandle } from './addresses.js';
 import { allowsNewTheory, CONTRIBUTION, INFERRED_ON_CLAIMED, STATED_ON_UNCLAIMED, FUNDING, InvalidProjectRecord, PROJECT, THEORY, recordRef, validRkey, validateProjectRecord } from './projects.js';
 
 export class ProfileError extends Error {
@@ -12,6 +13,9 @@ export class ProfileError extends Error {
     this.mustReload = mustReload;
   }
 }
+
+// A handle no account has now, or one its account doesn't confirm.
+export class HandleNotFoundError extends Error {}
 
 export class ProjectWriteError extends Error {
   constructor(message, { code = 'WriteRefused', mustReload = false, uncertain = false } = {}) {
@@ -200,10 +204,14 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
       throw new Error('Enter a full handle, such as name.bsky.social.');
     }
     const { response, data } = await read(`${APPVIEW}/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(value)}`);
-    if (!response.ok || !validDid(data.did)) throw new Error('No account has that handle. Check its spelling.');
+    // The appview answers 400 for a handle no account has; other failures may pass.
+    if (!response.ok && response.status !== 400 && response.status !== 404) throw new Error('The handle couldn’t be checked. Try again.');
+    if (!response.ok || !validDid(data.did)) throw new HandleNotFoundError('No account has that handle. Check its spelling.');
     // Authenticate the reverse direction too: a handle must be listed by its DID.
     const doc = await didDocument(data.did);
-    if (!(doc.alsoKnownAs || []).includes(`at://${value.toLowerCase()}`)) throw new Error('That handle doesn’t point back to its account, so it can’t be trusted. Check it with its owner.');
+    if (!(doc.alsoKnownAs || []).includes(`at://${value.toLowerCase()}`)) throw new HandleNotFoundError('That handle doesn’t point back to its account, so it can’t be trusted. Check it with its owner.');
+    // Verified both ways, so page addresses can use it (#163).
+    rememberHandle(data.did, value);
     return data.did;
   }
 
@@ -264,6 +272,9 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
   async function readIdentity(did) {
     const { response, data } = await read(`${APPVIEW}/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`);
     if (!response.ok || data.did !== did) throw new Error('Bluesky details are unavailable. The impact record can still be read.');
+    // The appview shows only a verified handle ("handle.invalid" otherwise).
+    if (normaliseHandle(data.handle)) rememberHandle(did, data.handle);
+    else forgetHandle(did);
     return {
       did, handle: typeof data.handle === 'string' ? data.handle : '',
       displayName: typeof data.displayName === 'string' ? data.displayName : '',

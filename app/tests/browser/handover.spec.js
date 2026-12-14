@@ -136,7 +136,7 @@ test('the offered account starts its own page, then adopts the theory from its t
   const panel = page.getByRole('region', { name: `Starting from ${mapleDesk.project.name}` });
   await expect(panel).toBeFocused();
   await expect(panel).toContainText('1 funding draft: review it under Funding after publishing.');
-  await expect(panel.getByRole('link', { name: 'Read it (opens in a new tab)' })).toHaveAttribute('href', `/project/${encodeURIComponent(owner)}/${projectKey}/toc/${recentKey}`);
+  await expect(panel.getByRole('link', { name: 'Read it (opens in a new tab)' })).toHaveAttribute('href', `/project/maple-desk.example/${projectKey}/toc/${recentKey}`);
   await expect(page.getByLabel('Project name', { exact: true })).toHaveValue(mapleDesk.project.name);
   // The old page was the project's own, so the new one is too, unless ticked.
   await expect(page.getByRole('checkbox', { name: "I don't run this project" })).not.toBeChecked();
@@ -277,7 +277,7 @@ test('the holder marks the page moved, and the new page then says where it start
   await namedButton(handover(page), 'Mark this page moved').click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'Page moved' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Maple Desk (own account)' })).toHaveAttribute('href', newPublic);
+  await expect(page.getByRole('link', { name: 'Maple Desk (own account)' })).toHaveAttribute('href', `/project/reader.example/${newKey}`);
   const left = page.locator('#left-behind');
   await expect(left.getByRole('heading', { name: 'Left in your account' })).toBeVisible();
   await expect(left.getByRole('listitem')).toHaveText([/Theory of change: How Maple Desk helps residents/, /Theory of change: Earlier Maple theory/]);
@@ -335,7 +335,7 @@ test('the holder can remove what stays behind, and finds the page under Moved', 
   await expect(moved.getByRole('link', { name: mapleDesk.project.name })).toHaveAttribute('href', editorProjectUrl);
   await moved.getByRole('link', { name: mapleDesk.project.name }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Page moved' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Maple Desk (own account)' })).toHaveAttribute('href', `/project/${encodeURIComponent(reader)}/${newKey}`);
+  await expect(page.getByRole('link', { name: 'Maple Desk (own account)' })).toHaveAttribute('href', `/project/reader.example/${newKey}`);
   await expect(page.locator('#left-behind')).toHaveCount(0);
 });
 

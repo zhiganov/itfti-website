@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createShareHandler } from '../netlify/lib/share-metadata.js';
+import { forgetHandle } from '../src/addresses.js';
 import maple from './fixtures/maple-desk.json' with { type: 'json' };
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -13,6 +14,10 @@ const theoryKey = '3mwcj3b6uak34';
 const projectUrl = `/project/${encodedDid}/${key}`;
 const theoryUrl = `${projectUrl}/toc/${theoryKey}`;
 const profileUrl = `/profile/${encodedDid}`;
+// Canonical addresses use the handle the identity read verified (#163).
+const handleProjectUrl = `/project/maple-desk.example/${key}`;
+const handleTheoryUrl = `${handleProjectUrl}/toc/${theoryKey}`;
+const handleProfileUrl = '/profile/maple-desk.example';
 
 function handler({ project = maple.project, theory = maple.theory, overrides, hidden } = {}) {
   return createShareHandler({
@@ -36,8 +41,8 @@ test('raw project HTML names the project and keeps the app script and project CS
   assert.equal(response.status, 200);
   assert.match(result, /<title>Maple Desk · ItFtI<\/title>/);
   assert.match(result, /property="og:description" content="Residents help each other understand council forms\."/);
-  assert.ok(result.includes(`<link rel="canonical" href="${origin}${projectUrl}">`));
-  assert.ok(result.includes(`<meta property="og:url" content="${origin}${projectUrl}">`));
+  assert.ok(result.includes(`<link rel="canonical" href="${origin}${handleProjectUrl}">`));
+  assert.ok(result.includes(`<meta property="og:url" content="${origin}${handleProjectUrl}">`));
   assert.match(result, /property="og:image" content="https:\/\/itfti\.org\/og-seal\.png"/);
   assert.equal(result.match(/property="og:title"/g).length, 1);
   assert.ok(result.includes('<div id="app"></div>'));
@@ -55,7 +60,7 @@ test('unclaimed project and theory HTML identify the outside account', async () 
   assert.match(project, /property="og:description" content="Page made by Fictional Network \(@[^)]+\), not by Maple Desk\./);
   assert.match(theory, /property="og:title" content="How Maple Desk helps residents \(a reconstruction\) · ItFtI"/);
   assert.match(theory, /property="og:description" content="Theory of change reconstructed by Fictional Network \(@[^)]+\)\./);
-  assert.ok(theory.includes(`<meta property="og:url" content="${origin}${theoryUrl}">`));
+  assert.ok(theory.includes(`<meta property="og:url" content="${origin}${handleTheoryUrl}">`));
 });
 
 test('profile HTML escapes the name and public summary and keeps strict styles', async () => {
@@ -67,11 +72,13 @@ test('profile HTML escapes the name and public summary and keeps strict styles',
   const result = await response.text();
   assert.match(result, /property="og:title" content="R&amp;D &lt;Team&gt; &quot;Desk&quot; — impact profile · ItFtI"/);
   assert.match(result, /property="og:description" content="Repair &amp; reuse for everyone\."/);
-  assert.ok(result.includes(`<meta property="og:url" content="${origin}${profileUrl}">`));
+  assert.ok(result.includes(`<meta property="og:url" content="${origin}${handleProfileUrl}">`));
   assert.doesNotMatch(response.headers.get('content-security-policy'), /unsafe-inline/);
 });
 
 test('a public profile is never named by its DID, even when identity details are unavailable', async () => {
+  // No verified handle, so the canonical address keeps the DID.
+  forgetHandle(did);
   const get = handler({ overrides: {
     readIdentity: async () => { throw new Error('Bluesky details unavailable'); },
   } });
@@ -80,6 +87,24 @@ test('a public profile is never named by its DID, even when identity details are
   assert.ok(result.includes('<title>Unnamed account — impact profile · ItFtI</title>'));
   assert.ok(!result.includes(`<title>${did}`));
   assert.ok(result.includes(`<link rel="canonical" href="${origin}${profileUrl}">`));
+});
+
+test('a profile address with a handle is resolved, then read and checked by DID', async () => {
+  forgetHandle(did);
+  const resolved = [];
+  const get = handler({ overrides: { resolveDid: async (handle) => { resolved.push(handle); return did; } } });
+  const result = await (await get(new Request(`${origin}/profile/Maple-Desk.Example`))).text();
+  assert.deepEqual(resolved, ['maple-desk.example']);
+  assert.match(result, /<title>Fictional Network — impact profile · ItFtI<\/title>/);
+  assert.ok(result.includes(`<link rel="canonical" href="${origin}${handleProfileUrl}">`));
+
+  // A hidden account stays hidden behind its handle; a handle no account has gets the plain page.
+  let reads = 0;
+  const hidden = handler({ hidden: new Set([did]), overrides: { readRecord: async () => { reads++; return { record: {} }; } } });
+  assert.equal(await (await hidden(new Request(`${origin}${handleProfileUrl}`))).text(), html);
+  assert.equal(reads, 0);
+  const gone = handler({ overrides: { resolveDid: async () => { throw new Error('No account has that handle.'); } } });
+  assert.equal(await (await gone(new Request(`${origin}/profile/old.example`))).text(), html);
 });
 
 test('missing, moved, mismatched, and ineligible records keep the generic share card', async () => {

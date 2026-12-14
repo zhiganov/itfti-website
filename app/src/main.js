@@ -5,9 +5,10 @@ import '@fontsource/libre-franklin/400-italic.css';
 import '@fontsource/libre-franklin/600.css';
 import './app.css';
 import { auth } from './auth.js';
-import { createApi, hasContributionScope, hasProjectScope } from './api.js';
+import { createApi, HandleNotFoundError, hasContributionScope, hasProjectScope } from './api.js';
 import { APP_ORIGIN, ITF_INSTALL_URL } from './config.js';
-import { makeRecord, profilePath, recordUri, validDid, graphemes, recordsEqual } from './profile.js';
+import { makeRecord, parseProfilePath, permanentProfilePath, profilePath, recordUri, validDid, graphemes, recordsEqual } from './profile.js';
+import { handleGoneMessage, knownHandle } from './addresses.js';
 import { applyProfileDraft, DRAFT_MAX_BYTES, parseProfileDraft } from './draft.js';
 import { el, link, field, notice, supportLinkField, button, buttonLink, buttonGroup, badge, collapse } from './dom.js';
 import { identityView, recordView } from './views.js';
@@ -55,10 +56,14 @@ let activeUrl = window.location.pathname + window.location.search + window.locat
 const relaxedStyles = (path) => path.startsWith('/project/') || path.startsWith('/projects/');
 const AUTH_RETURN_KEY = 'itfti:oauth-project-return';
 
-// A project page (/project/<did>/<key>) to come back to after signing in, as
-// from its Shared work section (#117).
+// A project page (/project/<handle or did>/<key>) to come back to after
+// signing in, as from its Shared work section (#117).
 function projectPageReturn(path) {
-  return typeof path === 'string' && /^\/project\/did(?:%3A|:)[A-Za-z0-9%._:-]+\/[A-Za-z0-9._:~-]{1,512}$/.test(path) ? path : null;
+  const match = typeof path === 'string' && /^\/project\/([A-Za-z0-9%._:-]+)\/([A-Za-z0-9._:~-]{1,512})$/.exec(path);
+  if (!match) return null;
+  let actor;
+  try { actor = decodeURIComponent(match[1]); } catch { return null; }
+  return (validDid(actor) || validHandle(actor)) && validRkey(match[2]) ? path : null;
 }
 
 function projectEditRoute(path) {
@@ -77,7 +82,15 @@ function replacePath(path) {
   activeUrl = path;
 }
 
-function navigate(path, { replace = false } = {}) {
+// Shows a page's canonical address, with the handle (#163), once it is known.
+// Only the address bar changes: the page isn't drawn again.
+// A page opened from its "Permanent link" keeps the DID address it was asked for.
+function showAddress(path, version) {
+  if (version !== routeVersion || history.state?.permanent || path === location.pathname) return;
+  replacePath(path + location.search + location.hash);
+}
+
+function navigate(path, { replace = false, permanent = false } = {}) {
   if (writing) return;
   if (dirty && !window.confirm('Leave without saving your draft?')) return;
   dirty = false;
@@ -86,7 +99,7 @@ function navigate(path, { replace = false } = {}) {
     else location.assign(path);
     return;
   }
-  history[replace ? 'replaceState' : 'pushState'](null, '', path);
+  history[replace ? 'replaceState' : 'pushState'](permanent ? { permanent } : null, '', path);
   render();
 }
 
@@ -189,12 +202,29 @@ function home(main, version) {
   ));
 }
 
-async function publicProfile(main, did, version) {
+async function publicProfile(main, path, version) {
   document.title = 'Impact profile — ItFtI';
   main.classList.add('profile-page');
-  if (!validDid(did)) {
+  const address = parseProfilePath(path);
+  if (!address) {
     main.append(el('h1', {}, 'This profile address is incomplete'), buttonLink('/', 'Find a profile'));
     return;
+  }
+  let { did } = address;
+  if (!did) {
+    // A handle address: find its account, then read by DID as for any profile.
+    main.append(notice('Loading…'));
+    try {
+      did = await api.resolveDid(address.handle);
+    } catch (error) {
+      if (version !== routeVersion) return;
+      main.replaceChildren(el('h1', {}, 'Couldn’t load.'), ...(error instanceof HandleNotFoundError
+        ? [notice(handleGoneMessage(address.handle), true)]
+        : [notice(error.message, true), button('Try again', { kind: 'secondary', onClick: () => render() })]));
+      return;
+    }
+    if (version !== routeVersion) return;
+    main.replaceChildren();
   }
   if (suppressedDids.has(did)) {
     main.append(el('h1', {}, 'This profile is unavailable on ItFtI'), link('/privacy', 'About host-level takedowns'));
@@ -205,6 +235,7 @@ async function publicProfile(main, did, version) {
   const [recordResult, identityResult] = await Promise.allSettled([api.readRecord(did), api.readIdentity(did)]);
   if (version !== routeVersion) return;
   main.replaceChildren();
+  if (knownHandle(did)) showAddress(profilePath(did), version);
   if (recordResult.status === 'rejected') {
     main.append(el('h1', {}, 'Couldn’t load.'),
       notice(recordResult.reason.message, true),
@@ -248,7 +279,9 @@ async function publicProfile(main, did, version) {
         el('p', {}, `Published by ${handleOf(identity) || 'this account'}. Claims and linked reports belong to their authors; ItFtI does not certify them.`),
         link(source, 'Read the source record'),
         el('p', { className: 'record-uri' }, recordUri(did)),
-        button('Refresh from source', { kind: 'quiet', size: 'sm', onClick: () => render() })),
+        buttonGroup(buttonLink(permanentProfilePath(did), 'Permanent link', { kind: 'quiet', size: 'sm', 'data-permanent': '', 'aria-describedby': 'permanent-link-hint' }),
+          button('Refresh from source', { kind: 'quiet', size: 'sm', onClick: () => render() })),
+        el('p', { className: 'hint', id: 'permanent-link-hint' }, 'Keeps working if the handle changes.')),
     )].filter(Boolean));
   void showProfileProjects(main, api, did, { record, handle: handleOf(identity) });
 }
@@ -814,15 +847,13 @@ function render() {
   else if (projectRoute) void projectEditor(main, path, projectRoute, version);
   else if (path.startsWith('/project/')) void publicProject(main, api, path, {
     // Shared work asks for a new approval in place, coming back to the page.
-    signInAgain: (signedIn) => loginView(main, '', { returnTo: path, account: signedIn?.sub || '' }),
+    signInAgain: (signedIn) => loginView(main, '', { returnTo: location.pathname, account: signedIn?.sub || '' }),
+    showAddress: (canonical) => showAddress(canonical, version),
   });
   else if (path === '/area' || path.startsWith(AREA_PREFIX)) publicArea(main, api, path);
   else if (path === '/funder' || path.startsWith(FUNDER_PREFIX)) publicFunder(main, api, path);
-  else if (path.startsWith('/profile/')) {
-    let did = '';
-    try { did = decodeURIComponent(path.slice('/profile/'.length)); } catch { /* Show the invalid-address state. */ }
-    publicProfile(main, did, version);
-  } else main.append(el('h1', {}, 'Page not found'), buttonLink('/', 'All profiles', { kind: 'secondary' }));
+  else if (path.startsWith('/profile/')) void publicProfile(main, path, version);
+  else main.append(el('h1', {}, 'Page not found'), buttonLink('/', 'All profiles', { kind: 'secondary' }));
 }
 
 document.addEventListener('click', (event) => {
@@ -833,7 +864,7 @@ document.addEventListener('click', (event) => {
   if (relaxedStyles(url.pathname) !== relaxedStyles(location.pathname)) return;
   if (url.origin === location.origin && !url.hash && ['http:', 'https:'].includes(url.protocol)) {
     event.preventDefault();
-    navigate(url.pathname + url.search);
+    navigate(url.pathname + url.search, { permanent: anchor.hasAttribute('data-permanent') });
   }
 });
 window.addEventListener('popstate', () => {
