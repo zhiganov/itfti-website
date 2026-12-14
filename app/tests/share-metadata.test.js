@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createShareHandler } from '../netlify/lib/share-metadata.js';
 import { forgetHandle } from '../src/addresses.js';
+import { appCard } from '../share-cards/app-card.mjs';
+import { createCardRenderer } from '../share-cards/render.mjs';
 import maple from './fixtures/maple-desk.json' with { type: 'json' };
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -18,16 +20,22 @@ const profileUrl = `/profile/${encodedDid}`;
 const handleProjectUrl = `/project/maple-desk.example/${key}`;
 const handleTheoryUrl = `${handleProjectUrl}/toc/${theoryKey}`;
 const handleProfileUrl = '/profile/maple-desk.example';
+const renderer = await createCardRenderer(readFileSync(new URL('../../public/itfti-seal.svg', import.meta.url)));
+const fallback = await renderer.render(appCard);
 
-function handler({ project = maple.project, theory = maple.theory, overrides, hidden } = {}) {
+function handler({ project = maple.project, theory = maple.theory, overrides, hidden, renderCard = renderer.render } = {}) {
   return createShareHandler({
     loadApp: () => ({ html, origin }),
+    loadFallbackImage: () => fallback,
+    renderCard,
     createClient: () => ({
       resolveDid: async () => did,
       readRecord: async () => ({ record: { summary: 'We help people fill in council forms.' } }),
       readIdentity: async () => ({ did, handle: 'maple-desk.example', displayName: 'Fictional Network' }),
       readProject: async () => ({ record: project }),
       readTheory: async () => ({ record: theory }),
+      supportsFor: async () => [],
+      listSupports: async () => [],
       ...overrides,
     }),
     hidden,
@@ -43,7 +51,7 @@ test('raw project HTML names the project and keeps the app script and project CS
   assert.match(result, /property="og:description" content="Residents help each other understand council forms\."/);
   assert.ok(result.includes(`<link rel="canonical" href="${origin}${handleProjectUrl}">`));
   assert.ok(result.includes(`<meta property="og:url" content="${origin}${handleProjectUrl}">`));
-  assert.match(result, /property="og:image" content="https:\/\/itfti\.org\/og-seal\.png"/);
+  assert.match(result, /property="og:image" content="https:\/\/app\.itfti\.org\/share-card\/project\//);
   assert.equal(result.match(/property="og:title"/g).length, 1);
   assert.ok(result.includes('<div id="app"></div>'));
   assert.ok(result.includes('<script type="module" src="/src/main.js"></script>'));
@@ -184,4 +192,121 @@ test('a guild address without a guild, hidden or unreadable keeps the generic sh
     assert.equal(await (await handler(options)(new Request(`${origin}${path}`))).text(), html, path);
   }
   assert.equal(reads, 0);
+});
+
+const imageUrl = (page) => page.match(/property="og:image" content="([^"]+)"/)?.[1];
+const pageHtml = async (get, path) => (await get(new Request(`${origin}${path}`))).text();
+async function readPng(get, url) {
+  const response = await get(new Request(url));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'image/png');
+  const png = Buffer.from(await response.arrayBuffer());
+  assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
+  return png;
+}
+
+const allRoutes = [
+  [profileUrl, 'profile', /Impact profile · @maple-desk\.example/],
+  [projectUrl, 'project', /Project by @maple-desk\.example · Supported by Lantern Guild/],
+  [theoryUrl, 'theory', /Theory of change for Maple Desk · \d+ links/],
+  ['/guild/maple-desk.example', 'guild', /Guild by @maple-desk\.example · Supports 1 project$/],
+];
+const groupRecord = {
+  $type: 'org.itfti.group', name: 'Lantern Guild', summary: 'Keeps open methods going.',
+};
+const support = {
+  project: { uri: `at://${did}/org.itfti.project/${key}`, name: 'Maple Desk' },
+  status: 'ongoing',
+};
+
+for (const [path, kind, byline] of allRoutes) {
+  test(`${kind} has its own PNG, alt, byline and large share tags`, async () => {
+    let rendered;
+    const get = handler({
+      overrides: {
+        readGroup: async () => ({ record: groupRecord }),
+        supportsFor: async () => [{ did: 'did:web:lantern.example', name: 'Lantern Guild' }],
+        listSupports: async () => [
+          { record: support }, { record: support },
+          { record: { ...support, status: 'ended' } },
+        ],
+      },
+      renderCard: (card) => { rendered = card; return renderer.render(card); },
+    });
+    const page = await pageHtml(get, path);
+    const url = imageUrl(page);
+    assert.ok(url.startsWith(`${origin}/share-card/`));
+    assert.match(page, /property="og:image:alt" content="[^"]+"/);
+    assert.match(page, /property="og:image:width" content="1200"/);
+    assert.match(page, /property="og:image:height" content="630"/);
+    assert.match(page, /name="twitter:card" content="summary_large_image"/);
+    assert.equal(page.match(/property="og:image"/g).length, 1);
+    // Also cover the URL Netlify passes after the rewrite.
+    const png = await readPng(get, url.replace(`${origin}/`, `${origin}/.netlify/functions/share-page/`));
+    assert.notDeepEqual(png, fallback);
+    assert.equal(rendered.kind, kind);
+    assert.match(rendered.byline, byline);
+    if (kind === 'theory') assert.match(rendered.outcome, /Residents get the support they are entitled to/);
+  });
+}
+
+test('a long title and summary clip independently and a long unclaimed title keeps its marker', () => {
+  const marker = ' (page by @maple-desk.example)';
+  const longText = 'Residents complete council applications on their own. '.repeat(20);
+  const text = renderer.measure({ title: longText, summary: longText });
+  assert.equal(text.titleLines.length, 3);
+  assert.ok(text.titleLines.at(-1).endsWith('…'));
+  assert.equal(text.summaryLines.length, 2);
+  assert.ok(text.summaryLines.at(-1).endsWith('…'));
+  const unclaimed = renderer.measure({ title: longText, marker, summary: longText });
+  assert.ok(unclaimed.titleLines.join(' ').endsWith(marker));
+});
+
+test('the static app card is a local PNG with large-card metadata', async () => {
+  assert.equal(imageUrl(html), `${origin}/share-cards/app.png`);
+  assert.match(html, /name="twitter:card" content="summary_large_image"/);
+  assert.match(html, /property="og:image:alt" content="ItFtI — impact profiles, projects, and theories of change"/);
+  assert.deepEqual([fallback.readUInt32BE(16), fallback.readUInt32BE(20)], [1200, 630]);
+});
+
+test('a cached card rechecks eligibility; hidden or failed reads and failed draws return the static PNG', async () => {
+  let mode = 'ok';
+  const hidden = new Set();
+  let renders = 0;
+  const get = handler({
+    hidden,
+    overrides: {
+      readProject: async () => {
+        if (mode === 'unavailable') throw new Error('PDS unavailable');
+        return { record: maple.project, cid: mode };
+      },
+    },
+    renderCard: (card) => {
+      renders++;
+      if (mode === 'draw-failure') throw new Error('Could not draw');
+      return renderer.render(card);
+    },
+  });
+  const url = imageUrl(await pageHtml(get, projectUrl));
+  const [first, simultaneous] = await Promise.all([readPng(get, url), readPng(get, url)]);
+  assert.deepEqual(first, simultaneous);
+  assert.notDeepEqual(first, fallback);
+  assert.equal(renders, 1);
+  mode = 'new-cid';
+  const newUrl = imageUrl(await pageHtml(get, projectUrl));
+  assert.notEqual(newUrl, url);
+  assert.notDeepEqual(await readPng(get, newUrl), fallback);
+  assert.equal(renders, 2);
+  hidden.add(did);
+  assert.equal(imageUrl(await pageHtml(get, projectUrl)), `${origin}/share-cards/app.png`);
+  assert.deepEqual(await readPng(get, newUrl), fallback);
+  hidden.delete(did);
+  mode = 'unavailable';
+  assert.equal(imageUrl(await pageHtml(get, projectUrl)), `${origin}/share-cards/app.png`);
+  assert.deepEqual(await readPng(get, newUrl), fallback);
+  assert.equal(renders, 2);
+  mode = 'draw-failure';
+  assert.deepEqual(await readPng(get, newUrl), fallback);
+  assert.equal(renders, 3);
 });

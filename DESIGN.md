@@ -283,6 +283,17 @@ The excerpt shows support from the fictional Lantern Guild, one fictional
 Hypercerts review under **What others say**, and the complete theory-of-change
 diagram. It ends before the text alternative and uses no live published record.
 
+### Link Previews
+
+Link previews are 1200 × 630 PNGs and use the [approved share-card
+mockups](og-drafts/2026-12-14-round-1/contact-sheet.png). The home card sets paper
+type and the seal on a red field. Other cards use red on paper, a small seal
+and an 8px rule: dashed for Funding to Impact, solid elsewhere. Titles use up
+to three lines and summaries up to two. Theory cards set “Where it ends” in
+the diagram’s double-rule box. Unclaimed records keep their provenance in
+the title. Bundled fallback fonts draw other scripts and keep emoji in the
+card's single ink. The December layer stays on the app pages.
+
 ### Shared Footer
 The close is a full-width seal-red field, outside the inset page wrapper, with paper text and generous spacing. A seven-column oversized statement sits opposite CIBC's four-column introduction; the same 12-column grid and gutters remain. At 900px and below, these stack in reading order. A lower ruled course carries the ItFtI wordmark and the builder, funder and organisation-needs links. Licence notes and the seal explanation close the section; there is no personal byline.
 

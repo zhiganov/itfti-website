@@ -1,11 +1,15 @@
+import { createHash } from 'node:crypto';
 import { suppressedDids } from '../../src/moderation.js';
 import { parseProfilePath, profilePath } from '../../src/profile.js';
 import { rememberHandle } from '../../src/addresses.js';
 import { accountName, handleOf, NO_HANDLE } from '../../src/account-names.js';
-import { firstLine, guildName, guildPath, parseGuildPath } from '../../src/guilds.js';
+import {
+  firstLine, guildName, guildPath, parseGuildPath, supportEnded, supportedPage, supporterName,
+} from '../../src/guilds.js';
 import {
   allowsTheoryView, parseProjectPath, PROJECT, projectPageHolder, projectPath, THEORY, validateProjectRecord,
 } from '../../src/projects.js';
+import { shortNodeLabel } from '../../src/toc-mermaid.mjs';
 
 const clip = (value, limit) => {
   const text = (value || '').replace(/\s+/g, ' ').trim();
@@ -25,7 +29,7 @@ async function profileMetadata(path, api, hidden) {
   // A handle address is resolved first; the hidden check is on the DID.
   const did = address.did || await api.resolveDid(address.handle);
   if (hidden.has(did)) return null;
-  const { record } = await api.readRecord(did);
+  const { record, cid } = await api.readRecord(did);
   if (!record) return null;
   const identity = noteHandle(await api.readIdentity(did).catch(() => null));
   // Named as the app names accounts: never by the DID.
@@ -34,28 +38,47 @@ async function profileMetadata(path, api, hidden) {
     title: `${name} — impact profile · ItFtI`,
     description: record.summary,
     path: profilePath(did),
+    version: [cid],
+    card: {
+      kind: 'profile', title: name, summary: record.summary,
+      byline: ['Impact profile', handleOf(identity)].filter(Boolean).join(' · '),
+    },
   };
 }
 
-async function guildMetadata(path, api, hidden) {
+async function guildMetadata(path, api, hidden, forImage) {
   const address = parseGuildPath(path);
   if (!address) return null;
   const did = address.did || await api.resolveDid(address.handle);
   if (hidden.has(did)) return null;
   const identityRead = api.readIdentity(did).then(noteHandle, () => null);
-  const { record } = await api.readGroup(did);
+  const [{ record, cid }, supports] = await Promise.all([
+    api.readGroup(did), forImage ? api.listSupports(did) : [],
+  ]);
   if (!record) return null;
   const identity = await identityRead;
   // Named as the page names it: the guild's name, else the account's handle.
   const name = clip(guildName(record) || handleOf(identity) || NO_HANDLE, 120);
+  let byline = `Guild by ${handleOf(identity) || accountName(identity)}`;
+  if (forImage) {
+    const pages = new Set();
+    const now = Date.now();
+    for (const { record } of supports) {
+      const page = supportedPage(record);
+      if (page && !hidden.has(page.did) && !supportEnded(record, now)) pages.add(page.uri);
+    }
+    byline += ` · Supports ${pages.size} ${pages.size === 1 ? 'project' : 'projects'}`;
+  }
   return {
     title: `${name} · Guild · ItFtI`,
     description: firstLine(record.summary),
     path: guildPath(did),
+    version: [cid],
+    card: { kind: 'guild', title: name, summary: record.summary, byline },
   };
 }
 
-async function projectMetadata(route, api, hidden) {
+async function projectMetadata(route, api, hidden, forImage) {
   const { actor, key, theoryKey } = route;
   const did = await api.resolveDid(actor);
   if (hidden.has(did)) return null;
@@ -67,9 +90,11 @@ async function projectMetadata(route, api, hidden) {
   if (project.movedTo) return null;
 
   let theory;
+  let theoryCid;
   if (theoryKey) {
     const entry = await api.readTheory(did, theoryKey);
     if (!entry) return null;
+    theoryCid = entry.cid;
     theory = validateProjectRecord(THEORY, entry.record);
     if (theory.project.uri !== `at://${did}/${PROJECT}/${key}` || !allowsTheoryView(theory.view, project)) return null;
   }
@@ -85,29 +110,49 @@ async function projectMetadata(route, api, hidden) {
     : '';
   const marker = holder ? theory ? ' (a reconstruction)' : ` (page by ${holder.handle.startsWith('@') ? holder.handle : clip(holder.name, 60)})` : '';
   const summary = theory?.uncertainty ? `Uncertainty: ${theory.uncertainty}` : project.summary;
-  await identityRead;
+  const identity = await identityRead;
+  const version = [entry.cid, theoryCid];
+  const common = { title: `${title}${marker} · ItFtI`, path: projectPath(did, key, theoryKey), version };
+  const description = [attribution, context, summary].filter(Boolean).join(' ') || `Read about ${name} on ItFtI.`;
+  if (theory) return {
+    ...common,
+    description,
+    card: {
+      kind: 'theory', title, marker,
+      byline: `Theory of change for ${name} · ${theory.links.length} ${theory.links.length === 1 ? 'link' : 'links'}`,
+      outcome: theory.nodes.filter(({ kind }) => kind === 'impact').map(shortNodeLabel).join('; '),
+    },
+  };
+  let byline = `Project by ${handleOf(identity) || accountName(identity)}`;
+  if (forImage) {
+    const guilds = await api.supportsFor(`at://${did}/${PROJECT}/${key}`);
+    const guild = guilds.find((entry) => !hidden.has(entry.did));
+    if (guild) byline += ` · Supported by ${supporterName(guild)}`;
+  }
   return {
-    title: `${title}${marker} · ItFtI`,
-    description: [attribution, context, summary].filter(Boolean).join(' ') || `Read about ${name} on ItFtI.`,
-    path: projectPath(did, key, theoryKey),
+    ...common,
+    description,
+    card: { kind: 'project', title, marker, summary: project.summary, byline },
   };
 }
 
-export async function shareMetadata(path, api, hidden = suppressedDids) {
+export async function shareMetadata(path, api, hidden = suppressedDids, { forImage = false } = {}) {
   if (path.startsWith('/profile/')) return profileMetadata(path, api, hidden);
-  if (path.startsWith('/guild/')) return guildMetadata(path, api, hidden);
+  if (path.startsWith('/guild/')) return guildMetadata(path, api, hidden, forImage);
   const route = parseProjectPath(path);
-  return route && projectMetadata(route, api, hidden);
+  return route && projectMetadata(route, api, hidden, forImage);
 }
 
 const escapeHtml = (value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 
+const cardDigest = (...fields) => createHash('sha256').update(JSON.stringify(fields)).digest('hex').slice(0, 24);
+
 export function renderShareMetadata(html, origin, metadata) {
   const title = escapeHtml(metadata.title);
   const description = escapeHtml(clip(metadata.description, 240));
   const canonical = escapeHtml(new URL(metadata.path, origin).href);
-  return html.replace(/<!-- share-metadata:start -->[\s\S]*?<!-- share-metadata:end -->/, () => `<!-- share-metadata:start -->
+  const page = html.replace(/<!-- share-metadata:start -->[\s\S]*?<!-- share-metadata:end -->/, () => `<!-- share-metadata:start -->
     <title>${title}</title>
     <meta name="description" content="${description}">
     <link rel="canonical" href="${canonical}">
@@ -115,6 +160,14 @@ export function renderShareMetadata(html, origin, metadata) {
     <meta property="og:description" content="${description}">
     <meta property="og:url" content="${canonical}">
     <!-- share-metadata:end -->`);
+  const version = cardDigest(2, metadata.version, metadata.card);
+  const image = escapeHtml(new URL(`/share-card${metadata.path}.png?v=${version}`, origin).href);
+  const { card } = metadata;
+  const alt = escapeHtml(`${card.title}${card.marker || ''} — ${card.byline}`);
+  return page.replace(/<!-- share-image:start -->[\s\S]*?<!-- share-image:end -->/, () => `<!-- share-image:start -->
+    <meta property="og:image" content="${image}">
+    <meta property="og:image:alt" content="${alt}">
+    <!-- share-image:end -->`);
 }
 
 function pageHeaders(project) {
@@ -130,17 +183,53 @@ function pageHeaders(project) {
   };
 }
 
-export function createShareHandler({ loadApp, createClient, hidden = suppressedDids }) {
+export function createShareHandler({ loadApp, loadFallbackImage, renderCard, createClient, hidden = suppressedDids }) {
+  // Always resolve current eligibility before reusing a PNG. The bounded cache
+  // only saves rendering; its keys include content and record versions.
+  const images = new Map();
+  async function renderImage(path, api) {
+    const metadata = path && await shareMetadata(path, api, hidden, { forImage: true });
+    if (!metadata) return null;
+    const card = { ...metadata.card, site: 'app.itfti.org' };
+    const key = cardDigest(metadata.version, card);
+    let image = images.get(key);
+    images.delete(key);
+    image ??= Promise.resolve().then(() => renderCard(card));
+    images.set(key, image);
+    if (images.size > 24) images.delete(images.keys().next().value);
+    try {
+      return await image;
+    } catch (error) {
+      if (images.get(key) === image) images.delete(key);
+      throw error;
+    }
+  }
+
   return async (request) => {
     const { method } = request;
     if (method !== 'GET' && method !== 'HEAD') return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
     // Netlify may pass the original URL or the rewrite's function URL.
     const path = new URL(request.url).pathname.replace(/^\/\.netlify\/functions\/share-page(?=\/)/, '');
+    const imageRequest = path.startsWith('/share-card/');
+    // Image requests may also read the current supports list. Page HTML keeps
+    // its original deadline and never waits for the image's extra reads.
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(imageRequest ? 4800 : 2400)]);
+    if (imageRequest) {
+      const headers = { 'Content-Type': 'image/png', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+      if (method === 'HEAD') return new Response(null, { headers });
+      const recordPath = path.endsWith('.png') ? path.slice('/share-card'.length, -4) : null;
+      let png;
+      try {
+        png = await renderImage(recordPath, createClient(signal));
+      } catch {
+        // Crawler-facing failures still return a PNG, with no negative cache.
+      }
+      return new Response(png ?? await loadFallbackImage(), { headers });
+    }
     const headers = pageHeaders(path.startsWith('/project/'));
     if (method === 'HEAD') return new Response(null, { headers });
 
     const { html, origin } = await loadApp();
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(2400)]);
     try {
       const metadata = await shareMetadata(path, createClient(signal), hidden);
       if (metadata) return new Response(renderShareMetadata(html, origin, metadata), { headers });

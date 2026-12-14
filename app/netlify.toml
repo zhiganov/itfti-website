@@ -8,7 +8,16 @@
   NODE_VERSION = "22"
 
 [functions.share-page]
-  included_files = ["dist/index.html", "dist/client-metadata.json"]
+  node_bundler = "esbuild"
+  external_node_modules = ["@napi-rs/canvas"]
+  included_files = [
+    "dist/index.html", "dist/client-metadata.json", "dist/itfti-seal.svg", "dist/share-cards/app.png",
+    "node_modules/@fontsource/{zilla-slab,libre-franklin}/{package.json,unicode.json,LICENSE}",
+    "node_modules/@fontsource/zilla-slab/files/*-{500,700}-normal.woff2",
+    "node_modules/@fontsource/libre-franklin/files/*-600-normal.woff2",
+    "node_modules/@fontsource-variable/noto-*/{package.json,unicode.json,LICENSE}",
+    "node_modules/@fontsource-variable/noto-*/files/*-wght-normal.woff2",
+  ]
 
 [[redirects]]
   from = "/project/*"
@@ -23,6 +32,11 @@
 [[redirects]]
   from = "/guild/*"
   to = "/.netlify/functions/share-page/guild/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/share-card/*"
+  to = "/.netlify/functions/share-page/share-card/:splat"
   status = 200
 
 [[redirects]]

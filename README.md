@@ -7,6 +7,11 @@ Landing site for itfti.org, joining two projects:
 
 The site is built with Astro and deployed to Netlify at itfti.org. Run `npm run build` for the static production build.
 
+Run `npm run test:share-cards` to build the marketing pages and check their link
+preview tags and PNGs. Page copy for the images lives in
+[`src/data/site-share-cards.mjs`](src/data/site-share-cards.mjs). The app uses the
+same renderer for its fallback image and for cards drawn from public records.
+
 ## Website changelog
 
 When a user-visible website or profile app change ships, add an entry at the
