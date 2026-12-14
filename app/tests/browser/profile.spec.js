@@ -969,17 +969,23 @@ test('the home page shows how to manage pages with Claude or ChatGPT, in tabs', 
 
   const claudePanel = section.getByRole('tabpanel', { name: 'Claude' });
   await expect(claudePanel.getByRole('listitem')).toHaveText([
-    'In Claude, open Settings, then Connectors.',
-    /^Add a custom connector with this address: https:\/\/mcp\.itfti\.org\/mcp/,
-    'Sign in with your Bluesky account when Claude asks.',
+    /^In Claude, open Customize, then Plugins, and add the marketplace zhiganov\/impact-to-funding/,
+    'Turn on the ItF profile plugin.',
+    'Open Connectors and click Connect next to ItFtI, then sign in with your Bluesky account.',
   ]);
-  await expect(claudePanel.locator('code')).toHaveText('https://mcp.itfti.org/mcp');
-  const copy = claudePanel.getByRole('button', { name: 'Copy address' });
+  await expect(claudePanel.locator('.hint')).toContainText('Can’t add plugins? Add a custom connector with this address instead: https://mcp.itfti.org/mcp');
+  await expect(claudePanel.locator('code')).toHaveText(['zhiganov/impact-to-funding', 'https://mcp.itfti.org/mcp']);
+  const copyMarketplace = claudePanel.getByRole('button', { name: 'Copy', exact: true });
+  await copyMarketplace.click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('zhiganov/impact-to-funding');
+  await expect(claudePanel.getByRole('button', { name: 'Copy', exact: true })).toBeVisible({ timeout: 4000 });
+  const fallback = claudePanel.locator('.hint');
+  const copy = fallback.getByRole('button', { name: 'Copy address' });
   await copy.click();
-  await expect(claudePanel.getByRole('button', { name: 'Copied.' })).toBeVisible();
-  await expect(claudePanel.getByRole('status')).toHaveText('Copied.');
+  await expect(fallback.getByRole('button', { name: 'Copied.' })).toBeVisible();
+  await expect(fallback.getByRole('status')).toHaveText('Copied.');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://mcp.itfti.org/mcp');
-  await expect(claudePanel.getByRole('button', { name: 'Copy address' })).toBeVisible({ timeout: 4000 });
+  await expect(fallback.getByRole('button', { name: 'Copy address' })).toBeVisible({ timeout: 4000 });
 
   // Arrow keys, Home and End move between the tabs.
   await claude.focus();
@@ -1020,7 +1026,7 @@ test('a failed copy leaves the address to select and says nothing new', async ({
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) } });
   });
   await page.goto('/');
-  const panel = page.getByRole('tabpanel', { name: 'Claude' });
+  const panel = page.getByRole('tabpanel', { name: 'Claude' }).locator('.hint');
   await panel.getByRole('button', { name: 'Copy address' }).click();
   await expect(panel.getByRole('button', { name: 'Copy address' })).toBeVisible();
   await expect(panel.getByRole('status')).toHaveText('');

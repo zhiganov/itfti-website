@@ -11,31 +11,34 @@ export const USE_AI_LABEL = 'Manage with Claude or ChatGPT';
 const srOnly = (text) => el('span', { className: 'sr-only' }, text);
 const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' };
 
-// The address with a button that copies it. If copying fails, the address
-// stays on the page to select by hand and nothing else changes.
-function address() {
+// A value with a button that copies it. If copying fails, the value stays on
+// the page to select by hand and nothing else changes.
+const MARKETPLACE = 'zhiganov/impact-to-funding';
+function copyable(value, label) {
   const status = el('span', { className: 'sr-only', role: 'status' });
   let timer;
-  const copy = button('Copy address', { kind: 'secondary', size: 'sm', onClick: async () => {
+  const copy = button(label, { kind: 'secondary', size: 'sm', onClick: async () => {
     try {
-      await navigator.clipboard.writeText(MCP_URL);
+      await navigator.clipboard.writeText(value);
     } catch {
       return;
     }
     clearTimeout(timer);
     copy.textContent = 'Copied.';
     status.textContent = 'Copied.';
-    timer = setTimeout(() => { copy.textContent = 'Copy address'; status.textContent = ''; }, 2000);
+    timer = setTimeout(() => { copy.textContent = label; status.textContent = ''; }, 2000);
   } });
-  return el('span', { className: 'use-ai-address' }, el('code', {}, MCP_URL), copy, status);
+  return el('span', { className: 'use-ai-address' }, el('code', {}, value), copy, status);
 }
+const address = () => copyable(MCP_URL, 'Copy address');
 
 const TABS = [
   ['claude', 'Claude', () => [
     el('ol', { className: 'use-ai-steps' },
-      el('li', {}, 'In Claude, open Settings, then Connectors.'),
-      el('li', {}, 'Add a custom connector with this address: ', address()),
-      el('li', {}, 'Sign in with your Bluesky account when Claude asks.')),
+      el('li', {}, 'In Claude, open Customize, then Plugins, and add the marketplace ', copyable(MARKETPLACE, 'Copy')),
+      el('li', {}, 'Turn on the ItF profile plugin.'),
+      el('li', {}, 'Open Connectors and click Connect next to ItFtI, then sign in with your Bluesky account.')),
+    el('p', { className: 'hint' }, 'Can’t add plugins? Add a custom connector with this address instead: ', address()),
   ]],
   ['chatgpt', 'ChatGPT', () => [
     el('ol', { className: 'use-ai-steps' },
