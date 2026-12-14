@@ -89,7 +89,7 @@ async function showSupports(slot, api, did) {
 
 export async function publicGuild(main, api, path, options = {}) {
   document.title = 'Guild · ItFtI';
-  // Not project-view: the December layer stays on project pages.
+  // Not project-view: the snow, holly and pine stripe stay on project pages.
   main.classList.add('project-page', 'guild-page');
   const again = () => {
     main.replaceChildren();

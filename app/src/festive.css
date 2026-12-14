@@ -1,6 +1,7 @@
 /* The Christmas layer. Decoration only: pseudo-elements, so nothing reaches
-   screen readers, nothing takes a click, nothing moves the layout, and no file
-   or data: URL is loaded (the site's CSP allows neither for images).
+   screen readers, nothing takes a click and nothing moves the layout. The
+   only files it loads are the two conifer drawings in public/festive/, from
+   the app's own origin (the CSP allows img-src 'self', never data: URLs).
    Switched on by the `festive` class on <html>, set in one line in main.js.
    To remove it: delete that line, or this file and its @import in app.css. */
 html.festive {
@@ -73,6 +74,50 @@ html.festive .project-view .toc-section::before {
   height: 8px;
   pointer-events: none;
   background: repeating-linear-gradient(135deg, var(--festive-pine) 0 4px, transparent 4px 8px);
+}
+
+/* A fir sprig right after the title of a guild page and of a public profile:
+   flat needles in two rows along a branch. The guild title makes room for it
+   as the project title does for the holly. Only the guild's own title, the
+   one followed by its byline: an error title ("No guild here") gets none. */
+html.festive .guild-page > h1:has(+ .project-byline) { position: relative; width: fit-content; max-width: 100%; padding-right: 72px; }
+html.festive .guild-page > h1:has(+ .project-byline)::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: .1em;
+  width: 64px;
+  height: 30px;
+  pointer-events: none;
+  background: url("/festive/fir.svg") no-repeat center / contain;
+}
+/* The profile title keeps its full-width rule below, so the sprig follows
+   the words in the line instead; it is shorter than the line, so the
+   line keeps its height. */
+html.festive .profile-page > h1.profile-heading::after {
+  content: "";
+  display: inline-block;
+  width: 44px;
+  height: 21px;
+  margin-left: 12px;
+  vertical-align: -2px;
+  pointer-events: none;
+  background: url("/festive/fir.svg") no-repeat center / contain;
+}
+
+/* A cedar bough hanging from the footer rule at its right end, on every page:
+   drooping, scale-like flat sprays. Its branch lies just under the rule. The
+   footer gets 16px more room above its words so the sprays never reach them. */
+html.festive .site-footer { position: relative; padding-top: 44px; }
+html.festive .site-footer::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: 0;
+  width: 165px;
+  height: 40px;
+  pointer-events: none;
+  background: url("/festive/cedar.svg") no-repeat right top / contain;
 }
 
 @media (prefers-reduced-motion: reduce) {
