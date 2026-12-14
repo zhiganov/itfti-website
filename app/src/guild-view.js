@@ -133,7 +133,7 @@ export async function publicGuild(main, api, path, options = {}) {
     el('h1', {}, name),
     el('p', { className: 'hint project-byline' },
       'Guild by ', link(profilePath(did), holder.label), '. Updated ', recordDate(group.updatedAt || group.createdAt), '.'),
-    ...projectDetails(group, null, { supportLabel: 'Support this guild' }).filter(Boolean),
+    ...projectDetails(group, null, { supportLabel: 'Support this guild', linksLabel: 'Guild links' }).filter(Boolean),
     el('section', { className: 'work-section' }, el('h2', {}, 'Projects it supports'), supports),
     recordColophon({
       lines: el('p', {}, `Published by ${holder.label}. Not certified by ItFtI.`),

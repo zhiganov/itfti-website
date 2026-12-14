@@ -135,13 +135,13 @@ function claimMailto(projectName = '', pageUrl = '') {
 // and its support link isn't shown: nobody should give through a route the
 // project didn't set (itfti-website#147).
 // A guild page shows the same details, with its own support button.
-export function projectDetails(record, holder = null, { supportLabel = 'Support this project' } = {}) {
+export function projectDetails(record, holder = null, { supportLabel = 'Support this project', linksLabel = 'Project links' } = {}) {
   const linkedBy = record.unclaimed && holder && el('p', { className: 'linked-by' }, badge(`Linked by ${holder.label || holder.name}`));
   return [
     record.summary && el('p', { className: 'work-summary' }, linkedText(record.summary)),
     record.status && el('p', { className: 'hint' }, 'Status: ', record.status),
     areaTags(record.areas),
-    record.links?.length > 0 && section('Project links', linkedBy, el('ul', { className: 'plain-links' },
+    record.links?.length > 0 && section(linksLabel, linkedBy, el('ul', { className: 'plain-links' },
       record.links.map(entry => el('li', {}, link(httpsUrl(entry.url), entry.label))))),
     record.reports?.length > 0 && section('Reports & learning', linkedBy && linkedBy.cloneNode(true),
       el('p', { className: 'hint reports-note' }, 'Basis set by the author.'),

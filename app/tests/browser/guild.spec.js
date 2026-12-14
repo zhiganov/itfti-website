@@ -15,7 +15,7 @@ test('a guild page shows the guild and the projects it says it supports', async 
   await expect(page.locator('.project-byline a')).toHaveAttribute('href', '/profile/lantern-guild.example');
   await expect(page.locator('.work-summary')).toContainText('We keep a shared set of open meeting methods going');
   await expect(page.getByRole('list', { name: 'Areas of impact' }).getByRole('link')).toHaveText(['facilitation', 'open methods']);
-  await expect(page.getByRole('heading', { level: 2, name: 'Project links' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Guild links' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Guild website' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Reports & learning' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Support this guild' })).toHaveAttribute('href', groupRecord.supportProfile);
