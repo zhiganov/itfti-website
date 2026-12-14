@@ -278,10 +278,10 @@ The lists stack on phones and are followed by the account creation link.
 Show real outputs rather than describing them. An exhibit is an image of something ItF or FtI actually produces, made from fictional data and captioned as fictional. An artefact with its own colours keeps them, so it reads as the product, not the page. A screenshot of the app shares the site's type and colours, so on its own it reads as page text. It goes in a window instead: a 3px seal-red border, a solid seal-red bar with the app's address in paper, and a Red Wash offset shadow. Show it at about half size, so its text is smaller than the page's. This window is the one exception to the seal being the only frame; artefacts with their own colours need no frame. Captions are one short sentence.
 
 The homepage exhibit, `public/examples/project-fictional.webp`, is a browser
-capture of the app's Maple Desk test fixture. It shows a short pathway from
-the fixture's theory of change, support from the fictional Lantern Guild,
-and one fictional Hypercerts review under **What others say**. It uses no live
-published record.
+capture of the app's Maple Desk test fixture. It gets a short course of its own.
+The excerpt shows support from the fictional Lantern Guild, one fictional
+Hypercerts review under **What others say**, and the complete theory-of-change
+diagram. It ends before the text alternative and uses no live published record.
 
 ### Shared Footer
 The close is a full-width seal-red field, outside the inset page wrapper, with paper text and generous spacing. A seven-column oversized statement sits opposite CIBC's four-column introduction; the same 12-column grid and gutters remain. At 900px and below, these stack in reading order. A lower ruled course carries the ItFtI wordmark and the builder, funder and organisation-needs links. Licence notes and the seal explanation close the section; there is no personal byline.

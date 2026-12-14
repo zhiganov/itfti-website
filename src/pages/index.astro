@@ -71,15 +71,18 @@ const manifest = `{
       <dl class="publishes">
         {makes.map(([k, v]) => (<div><dt>{k}</dt><dd>{v}</dd></div>))}
       </dl>
-      <figure class="exhibit" aria-labelledby="exhibit-caption">
-        <div class="window">
-          <div class="bar" aria-hidden="true">app.itfti.org/project/…</div>
-          <img src="/examples/project-fictional.webp" width="1260" height="3330" loading="lazy"
-            alt="The fictional Maple Desk project page, with its theory of change diagram, support from Lantern Guild, and a Hypercerts review under What others say." />
-        </div>
-        <figcaption id="exhibit-caption">A fictional project page at app.itfti.org.</figcaption>
-      </figure>
     </div>
+  </section>
+
+  <section class="course grid exhibit-course" aria-labelledby="exhibit-caption">
+    <figure class="exhibit">
+      <div class="window">
+        <div class="bar" aria-hidden="true">app.itfti.org/project/…</div>
+        <img src="/examples/project-fictional.webp" width="1600" height="1362" loading="lazy"
+          alt="The fictional Maple Desk project page, with its theory of change diagram, support from Lantern Guild, and a Hypercerts review under What others say." />
+      </div>
+      <figcaption id="exhibit-caption">A fictional project page at app.itfti.org.</figcaption>
+    </figure>
   </section>
 
   <section class="course together grid" id="together" aria-labelledby="together-title">
@@ -170,7 +173,11 @@ const manifest = `{
   .detail-list { list-style: none; padding: 0; margin-top: 16px; display: grid; gap: 14px; }
   .detail-list li { padding-top: 10px; }
   .detail-list li:not([class]) { border-top: 2px solid var(--red); }
-  .exhibit { margin: 0; display: grid; gap: 12px; }
+  .exhibit-course { padding-block: clamp(32px, 4vw, 56px); }
+  .exhibit {
+    grid-column: 3 / span 8; justify-self: center; width: 100%;
+    max-width: 570px; margin: 0; display: grid; gap: 12px;
+  }
   .exhibit img { width: 100%; height: auto; display: block; padding-inline: 14px; }
   .exhibit figcaption { font-size: 0.9rem; max-width: 60ch; }
   .snippet { margin: 0; padding: 14px 16px; background: var(--red-wash); overflow-x: auto; font-size: 0.85rem; line-height: 1.5; }
@@ -181,7 +188,7 @@ const manifest = `{
   @media (max-width: 900px) {
     .hero { min-height: 0; }
     .seal { grid-column: 1 / -1; max-width: 460px; justify-self: center; max-height: none; }
-    .copy, .head, .body { grid-column: 1 / -1; }
+    .copy, .head, .body, .exhibit { grid-column: 1 / -1; }
     .head { position: static; }
     .publishes div { grid-template-columns: 1fr; gap: 2px; }
   }
