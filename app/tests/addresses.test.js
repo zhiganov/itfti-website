@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { forgetHandle, knownHandle, normaliseHandle, rememberHandle } from '../src/addresses.js';
+import { clearHandles, forgetHandle, HANDLE_MAX_AGE_MS, handleCount, knownHandle, MAX_HANDLES, normaliseHandle, rememberHandle, setHandleClock } from '../src/addresses.js';
 import { createApi, HandleNotFoundError } from '../src/api.js';
 import { parseProfilePath, permanentProfilePath, profilePath } from '../src/profile.js';
 import { parseProjectPath, permanentProjectPath, projectPath } from '../src/projects.js';
@@ -90,4 +90,48 @@ test('the API remembers handles it verified and forgets one the appview no longe
   await assert.rejects(api.resolveDid('unbound.example'), HandleNotFoundError);
   await assert.rejects(api.resolveDid('down.example'), (error) => !(error instanceof HandleNotFoundError) && /couldn’t be checked/.test(error.message));
   forgetHandle(DID);
+});
+
+test('the handle cache keeps at most MAX_HANDLES accounts, dropping the oldest', () => {
+  clearHandles();
+  for (let i = 0; i <= MAX_HANDLES; i += 1) rememberHandle(`did:plc:cap${i}`, `cap${i}.example`);
+  assert.equal(handleCount(), MAX_HANDLES);
+  assert.equal(knownHandle('did:plc:cap0'), '');
+  assert.equal(knownHandle(`did:plc:cap${MAX_HANDLES}`), `cap${MAX_HANDLES}.example`);
+  // Remembering an account again makes it the newest.
+  rememberHandle('did:plc:cap1', 'cap1.example');
+  rememberHandle('did:plc:extra', 'extra.example');
+  assert.equal(knownHandle('did:plc:cap1'), 'cap1.example');
+  assert.equal(knownHandle('did:plc:cap2'), '');
+  clearHandles();
+});
+
+test('a remembered handle ages out after a day', () => {
+  clearHandles();
+  let clock = 1_000_000;
+  setHandleClock(() => clock);
+  try {
+    rememberHandle('did:plc:aging', 'aging.example');
+    clock += HANDLE_MAX_AGE_MS;
+    assert.equal(knownHandle('did:plc:aging'), 'aging.example');
+    clock += 1;
+    assert.equal(knownHandle('did:plc:aging'), '');
+    assert.equal(handleCount(), 0);
+  } finally {
+    setHandleClock(null);
+    clearHandles();
+  }
+});
+
+test('a handle that moves to another account leaves the old one without it', () => {
+  clearHandles();
+  rememberHandle('did:plc:first', 'moved.example');
+  rememberHandle('did:plc:second', 'moved.example');
+  assert.equal(knownHandle('did:plc:first'), '');
+  assert.equal(knownHandle('did:plc:second'), 'moved.example');
+  // The old account's later handle doesn't free the new owner's.
+  rememberHandle('did:plc:first', 'renamed.example');
+  forgetHandle('did:plc:first');
+  assert.equal(knownHandle('did:plc:second'), 'moved.example');
+  clearHandles();
 });
