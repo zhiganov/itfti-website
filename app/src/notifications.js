@@ -117,11 +117,12 @@ function eventItem(event, fresh) {
     event.step);
 }
 
-function group(id, title, hint, events, fresh) {
+function group(id, title, hint, events, fresh, after = null) {
   return events.length > 0 && el('section', { className: 'work-section', 'aria-labelledby': id },
     el('h2', { id }, title),
     hint && el('p', { className: 'hint' }, hint),
-    el('ul', { className: 'plain-links notification-list' }, events.map((event) => eventItem(event, fresh.has(event.key)))));
+    el('ul', { className: 'plain-links notification-list' }, events.map((event) => eventItem(event, fresh.has(event.key)))),
+    after);
 }
 
 export async function showNotifications(main, { api, did, ownsRoute, onSeen, signOut, focusVisible = false }) {
@@ -153,7 +154,7 @@ export async function showNotifications(main, { api, did, ownsRoute, onSeen, sig
     group('step-title', 'Waiting for you', null, of('step'), fresh),
     group('others-title', 'Waiting for someone else', 'Nothing to do yet.', of('others'), fresh),
     group('listed-title', 'Projects that list your reconstruction', null, of('listed'), fresh),
-    group('named-title', 'Projects that name you', buttonLink(profilePath(did), 'Your profile', { kind: 'secondary', size: 'sm' }), of('named'), fresh),
+    group('named-title', 'Projects that name you', null, of('named'), fresh, buttonLink(profilePath(did), 'Your profile', { kind: 'quiet' })),
     el('div', { className: 'notifications-note' },
       collapse('About this list', el('p', {}, 'This list comes from the public project index, so a change can take a few minutes to show.')),
       el('p', { className: 'hint' }, 'Kept on this device only. We don’t send emails.'))].filter(Boolean));

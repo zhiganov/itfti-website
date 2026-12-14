@@ -10,3 +10,8 @@
 .claim-line .btn { margin-inline-start: 8px; }
 .toc-about { border-top: 0; padding-top: 0; }
 .moved-holder { margin-top: 8px; }
+
+/* On phones the claim button sits on its own line under the sentence. */
+@media (max-width: 560px) {
+  .claim-line .btn { display: flex; width: fit-content; margin: 12px 0 0; }
+}

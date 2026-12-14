@@ -176,6 +176,8 @@ summary { cursor: pointer; text-decoration: underline; text-underline-offset: .2
 .theory-guide-ask { margin-top: 6px; padding-left: 14px; border-left: 2px solid var(--ink); font-family: var(--mono, ui-monospace, monospace); font-size: .9375rem; overflow-wrap: anywhere; user-select: all; }
 .theory-guide:focus { outline: none; }
 .review-note { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 4px solid var(--ink); font-weight: 600; }
+/* The note's rule already divides it from the first section: no second rule. */
+.review-note + .record > .work-section:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
 .work-section { padding-top: 26px; margin-top: 36px; border-top: 4px solid var(--ink); }
 .work-section h2 { margin-bottom: 20px; }
 .work-summary { font: 500 clamp(1.35rem, 1.2rem + .8vw, 1.85rem)/1.45 var(--display); white-space: pre-line; overflow-wrap: anywhere; max-width: 48ch; }
@@ -256,6 +258,8 @@ main > .record, .record-source > *, .profile-page > div > .work-section { max-wi
 .toc-words > summary { font-weight: 600; }
 .toc-claims { padding-inline-start: 1.5em; margin-block: 16px; max-width: 60ch; }
 .toc-claims li + li { margin-top: 2px; }
+/* Room for the focus ring between the list number and the link row. */
+.toc-claims > li { padding-inline-start: 8px; }
 .toc-words .toc-link > summary { text-decoration: none; }
 .toc-claims li > .toc-claim { padding-block: 10px; }
 .toc-link > .collapse-content > p { margin-top: 6px; font-size: .9375rem; }
