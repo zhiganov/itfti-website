@@ -84,6 +84,8 @@ export async function mockAreaRequests(page, {
         json: result ?? { error: 'Unavailable' },
       });
     }
+    // Project pages ask the index which guilds support them (#162); here none do.
+    if (request.method() === 'GET' && url.origin === 'https://mcp.itfti.org' && url.pathname === '/api/supports') return route.fulfill({ json: { supports: [] } });
     // Project pages ask Hypercerts' public API what others say (#140); here it's unreachable.
     if (url.origin === 'https://api.hypercerts.dev') return route.abort();
     // A project page asks the holder's server whether it's a group host (#117).
