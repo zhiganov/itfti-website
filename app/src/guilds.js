@@ -183,7 +183,7 @@ function monthEnd(month) {
 export function makeSupportRecord(values, project, previous = null, now = Date.now()) {
   const since = values.since || '';
   const until = values.until || '';
-  if (since && until && MONTH.test(since) && MONTH.test(until) && until < since) throw new SupportFieldError('until', 'Until must be after From.');
+  if (since && until && MONTH.test(since) && MONTH.test(until) && until < since) throw new SupportFieldError('until', 'Until must be after Since.');
   const stamp = new Date(now).toISOString();
   const record = {
     ...previous,

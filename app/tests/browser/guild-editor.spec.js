@@ -186,7 +186,7 @@ test('ending a support asks first, then marks it ended in place', async ({ page,
   expect(account.writes).toEqual([]);
   await namedButton(row, 'End support for Maple Desk').click();
   await namedButton(row, 'End support').click();
-  await expect(section.getByText('Published to your account.', { exact: true })).toBeVisible();
+  await expect(section.getByText('Support ended.', { exact: true })).toBeVisible();
   await expect(row.locator('.badge')).toHaveText('Ended');
   await expect(namedButton(row, 'End support for Maple Desk')).toHaveCount(0);
   const now = new Date();

@@ -103,7 +103,7 @@ export function guildSection({ api, signedIn, ownsRoute, loginAgain, setWorking 
       }
       if (!ownsRoute()) return;
       asking = null;
-      status = { text: kind === 'end' ? 'Published to your account.' : 'Removed from your account.' };
+      status = { text: kind === 'end' ? 'Support ended.' : 'Removed from your account.' };
     } catch (error) {
       if (!ownsRoute()) return;
       status = { text: error.message || 'The change could not be completed.', error: true, approval: error.code === 'ProjectPermissionRequired' };
@@ -352,7 +352,7 @@ export async function editGuild(main, context) {
         field('Name', 'name', fields.name, { required: true, maxlength: '1200', help: 'Up to 120 characters.' }),
         field('Summary', 'summary', fields.summary, { multiline: true, rows: '4', maxlength: '3000', help: 'Up to 300 characters.' }),
         areasField(fields.areas, suggestions),
-        linksSection(fields, changeRows, { title: 'Guild links' }),
+        linksSection(fields, changeRows, { title: 'Guild links', addLabel: 'Add a guild link' }),
         reportsSection(fields, changeRows, reportError),
         el('section', { className: 'editor-section' }, el('h2', {}, 'Support'), supportLinkField('Support link', fields.supportProfile)),
         button('Review before publishing', { type: 'submit' })));
@@ -505,12 +505,12 @@ export async function editSupport(main, context, key) {
   async function chosenProject() {
     if (values.project) {
       const entry = own.find((page) => page.key === values.project);
-      if (!entry) throw new SupportFieldError('project', 'This project address is incomplete.');
+      if (!entry) throw new SupportFieldError('project', 'Choose one of your projects or paste a project page link.');
       return { ref: supportProjectRef(did, entry.key, entry.record), page: { did, key: entry.key, uri: `at://${did}/${PROJECT}/${entry.key}`, record: entry.record } };
     }
     if (values.projectLink.trim()) return resolveSupportProject(api, values.projectLink, appOrigins());
     if (existing && !supportedPage(existing.record)) return { ref: existing.record.project, page: {} };
-    throw new SupportFieldError('project', 'This project address is incomplete.');
+    throw new SupportFieldError('project', 'Choose one of your projects or paste a project page link.');
   }
 
   function review(event) {
@@ -549,7 +549,7 @@ export async function editSupport(main, context, key) {
 
   function supportForm() {
     const options = ['', ...own.map((entry) => entry.key)];
-    const nameOf = (projectKey) => own.find((entry) => entry.key === projectKey)?.record.name || '';
+    const nameOf = (projectKey) => own.find((entry) => entry.key === projectKey)?.record.name || 'Choose a project';
     const element = el('form', { className: 'support-form', noValidate: true, onSubmit: review, onInput: (event) => {
       setDirty(true);
       const target = event.target;

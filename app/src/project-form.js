@@ -64,7 +64,7 @@ export async function makeProjectRecord(fields, previous, resolveDid, now = new 
 }
 
 // The page's links, each a label and an address, up to 8.
-export function linksSection(fields, changeRows, { title = 'Project links' } = {}) {
+export function linksSection(fields, changeRows, { title = 'Project links', addLabel = 'Add a project link' } = {}) {
   return el('section', { className: 'editor-section' },
     el('h2', {}, title),
     fields.links.map((entry, index) => el('fieldset', { className: 'report-editor' },
@@ -73,7 +73,7 @@ export function linksSection(fields, changeRows, { title = 'Project links' } = {
       field('Link URL', `links.${index}.url`, entry.url, { type: 'url', required: true, maxlength: '2048' }),
       button(`Remove link ${index + 1}`, { kind: 'quiet', size: 'sm', onClick: () => changeRows('links', index) }),
     )),
-    fields.links.length < 8 && button('Add a project link', { kind: 'secondary', size: 'sm', onClick: () => changeRows('links') }),
+    fields.links.length < 8 && button(addLabel, { kind: 'secondary', size: 'sm', onClick: () => changeRows('links') }),
   );
 }
 
