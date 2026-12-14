@@ -67,6 +67,23 @@ main > h1 { margin-bottom: 24px; }
 .text-button { border: 0; padding: 10px 0; background: none; text-decoration: underline; text-underline-offset: .22em; text-decoration-thickness: 2px; min-height: 44px; }
 .hint { font-size: .875rem; line-height: 1.6; }
 .lookup-section { margin-top: 72px; padding-top: 28px; border-top: 4px solid var(--ink); }
+/* Manage your pages with Claude or ChatGPT (#172): the Install Commands tabs, numbered steps, the address as inline code. */
+.use-ai { margin-top: 72px; padding-top: 28px; border-top: 4px solid var(--ink); }
+.use-ai > * { max-width: 860px; }
+.use-ai h2 { scroll-margin-top: 24px; }
+.use-ai-badge { margin-top: 12px; }
+.use-ai .lede { margin-top: 16px; }
+.use-ai-tabs { margin-top: 28px; }
+.use-ai-panel { padding-top: 24px; }
+.use-ai-steps { margin: 0; padding-left: 1.5em; max-width: 68ch; }
+.use-ai-steps li + li { margin-top: 12px; }
+.use-ai-steps li::marker { font-family: var(--display); font-weight: 700; }
+.use-ai-address { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+.use-ai-panel > .hint { margin-top: 20px; }
+.use-ai-install { margin-top: 16px; }
+.use-ai-footer { margin-top: 28px; padding-top: 16px; border-top: 2px solid var(--ink); }
+.use-ai-link { margin-top: 24px; }
+code { background: #f0e4e2; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; padding: 2px 6px; overflow-wrap: anywhere; }
 .lookup-section h2 { margin-bottom: 22px; }
 .lookup { display: flex; align-items: flex-start; gap: 20px; max-width: 820px; }
 /* Line the button up with the input, under the label. */
@@ -383,7 +400,7 @@ main > .record, .record-source > *, .profile-page > div > .work-section { max-wi
   .tab-mark { display: block; margin-top: 4px; }
   .editor-context .identity { flex-direction: row; }
   .editor-context .explainer { margin-top: 20px; }
-  .lookup-section { margin-top: 48px; }
+  .lookup-section, .use-ai { margin-top: 48px; }
 }
 /* On phones the tabs sit two to a row, sharing their borders; an odd last tab takes the row. */
 @media (max-width: 560px) {

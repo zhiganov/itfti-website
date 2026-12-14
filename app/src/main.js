@@ -31,6 +31,7 @@ import { publicFunder } from './funder-view.js';
 import { publicGuild } from './guild-view.js';
 import { GUILD_PREFIX } from './guilds.js';
 import { FUNDER_PREFIX } from './projects.js';
+import { USE_AI_ID, USE_AI_PATH, useAiLink, useAiSection } from './use-ai.js';
 
 // The Christmas layer (src/festive.css), on from 1 December to 6 January: delete the next line to switch it off.
 if (((day) => day.getMonth() === 11 || (day.getMonth() === 0 && day.getDate() <= 6))(new Date())) document.documentElement.classList.add('festive');
@@ -250,9 +251,16 @@ function home(main, version) {
       if (version === routeVersion) lookup.showError(`${error.message} Or pick a name from the list.`);
     } finally { open.disabled = false; }
   } }, lookup.element, open);
-  main.append(el('section', { className: 'lookup-section' },
+  main.append(useAiSection(), el('section', { className: 'lookup-section' },
     el('h2', {}, 'Looking for someone’s profile?'), form, result,
   ));
+  // Arriving from "Manage with Claude or ChatGPT": show the section and move
+  // focus to its heading, with the outline only after keyboard use.
+  if (window.location.hash === `#${USE_AI_ID}`) {
+    const heading = main.querySelector(`#${USE_AI_ID}`);
+    heading.scrollIntoView({ block: 'start' });
+    heading.focus({ preventScroll: true, focusVisible: lastInputWasKeyboard });
+  }
 }
 
 async function publicProfile(main, path, version) {
@@ -597,6 +605,7 @@ async function editor(main, version) {
         el('p', {}, 'Anyone can read it once you publish.'),
         loaded.record && buttonLink(profilePath(signedIn.sub), 'View public profile', { kind: 'secondary', size: 'sm' }),
       ),
+      el('p', { className: 'use-ai-link' }, useAiLink({ size: 'sm' })),
     );
     const body = el('div', { className: 'editor-body' });
     main.append(el('div', { className: 'editor-layout' }, aside, body));
@@ -921,9 +930,12 @@ document.addEventListener('click', (event) => {
   const url = new URL(anchor.href);
   // A document's CSP doesn't change during client-side history navigation.
   if (relaxedStyles(url.pathname) !== relaxedStyles(location.pathname)) return;
-  if (url.origin === location.origin && !url.hash && ['http:', 'https:'].includes(url.protocol)) {
+  if (url.origin !== location.origin || !['http:', 'https:'].includes(url.protocol)) return;
+  // Other links with a # load a fresh page; the home page's AI section is
+  // drawn by the app, which then moves focus to it.
+  if (!url.hash || url.pathname + url.hash === USE_AI_PATH) {
     event.preventDefault();
-    navigate(url.pathname + url.search, { permanent: anchor.hasAttribute('data-permanent') });
+    navigate(url.pathname + url.search + url.hash, { permanent: anchor.hasAttribute('data-permanent') });
   }
 });
 window.addEventListener('popstate', () => {

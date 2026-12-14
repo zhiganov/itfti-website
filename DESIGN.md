@@ -450,6 +450,12 @@ Public pages show visitors the record and nothing about what's missing. The acco
 - **A missing profile**, seen by its own account, says "Only you see this. Not published yet." with one primary button, "Create your profile".
 - **Load failures** in a page's parts follow Load failures above.
 
+#### Managing pages with Claude or ChatGPT
+- **On the home page**, between the intro and "Looking for someone's profile?", a section under a 4px rule (owner-approved 2026-12-14, #172): the h2 "Manage your pages with Claude or ChatGPT", a "New: not fully tested" badge under it, a lede, then the Install Commands slab tabs "Claude", "ChatGPT" and "Terminal agents" (the project editor's tab styles: filled when selected, at least 44px, arrow keys, Home and End; two to a row at 560px and below). Its content is at most 860px wide.
+- **Claude and ChatGPT** are numbered steps. The address `https://mcp.itfti.org/mcp` is inline code with a small secondary "Copy address" button beside it, which reads "Copied." for two seconds (also said in a polite status). If copying fails, nothing changes and the address stays selectable. ChatGPT ends with a hint on which plans can change pages. **Terminal agents** is one sentence and a small secondary "Install ItF" button to itfti.org/itf#install, opening in a new tab.
+- A hint under a 2px rule closes the section: "Nothing is published until you approve it."
+- **Getting there:** the profile editor's side panel and Your projects (beside "New project") have a secondary "Manage with Claude or ChatGPT" button to `/#use-ai`. The heading holds that id and takes focus on arrival, with the outline only after keyboard use. "Draft with your agent" and "Get ItF" stay as they are.
+
 #### Project editor tabs
 - The editor has no side panel. Under the title: "Back to your projects" and "Open public project" as a link row. At the end, after a 2px rule: "Public once published." and "Signed in as @handle".
 - One slab tab per record type: Details, Theory of change, Funding, and Handover and removal (only once the project exists). They use the Install Commands tabs: 4px-bordered, the selected one filled, at least 44px high, arrow keys, Home and End. At 560px and below they sit two to a row with shared borders, and an odd last tab takes the whole row; words never break mid-word.

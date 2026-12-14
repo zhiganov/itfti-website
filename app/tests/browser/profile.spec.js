@@ -949,3 +949,124 @@ test('a profile handle no account has says the link may be out of date', async (
   await expect(page.getByRole('heading', { level: 1, name: 'This profile address is incomplete' })).toBeVisible();
   expect(state.errors).toEqual([]);
 });
+
+// #172: the home page's route to ItF in Claude or ChatGPT.
+test('the home page shows how to manage pages with Claude or ChatGPT, in tabs', async ({ page, context }) => {
+  const state = await fixture(page);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/');
+  const section = page.locator('section.use-ai');
+  await expect(section.getByRole('heading', { level: 2, name: 'Manage your pages with Claude or ChatGPT' })).toBeVisible();
+  await expect(section.locator('.badge')).toHaveText('New: not fully tested');
+  await expect(section).toContainText('ItF connects your AI tool to your account. It drafts profile and project changes, and publishes each one after you approve it.');
+  await expect(section).toContainText('Nothing is published until you approve it.');
+  const tablist = section.getByRole('tablist', { name: 'Manage your pages with Claude or ChatGPT' });
+  await expect(tablist.getByRole('tab')).toHaveText(['Claude', 'ChatGPT', 'Terminal agents']);
+  const claude = section.getByRole('tab', { name: 'Claude', exact: true });
+  const chatgpt = section.getByRole('tab', { name: 'ChatGPT', exact: true });
+  const terminal = section.getByRole('tab', { name: 'Terminal agents', exact: true });
+  await expect(claude).toHaveAttribute('aria-selected', 'true');
+
+  const claudePanel = section.getByRole('tabpanel', { name: 'Claude' });
+  await expect(claudePanel.getByRole('listitem')).toHaveText([
+    'In Claude, open Settings, then Connectors.',
+    /^Add a custom connector with this address: https:\/\/mcp\.itfti\.org\/mcp/,
+    'Sign in with your Bluesky account when Claude asks.',
+  ]);
+  await expect(claudePanel.locator('code')).toHaveText('https://mcp.itfti.org/mcp');
+  const copy = claudePanel.getByRole('button', { name: 'Copy address' });
+  await copy.click();
+  await expect(claudePanel.getByRole('button', { name: 'Copied.' })).toBeVisible();
+  await expect(claudePanel.getByRole('status')).toHaveText('Copied.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('https://mcp.itfti.org/mcp');
+  await expect(claudePanel.getByRole('button', { name: 'Copy address' })).toBeVisible({ timeout: 4000 });
+
+  // Arrow keys, Home and End move between the tabs.
+  await claude.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(chatgpt).toBeFocused();
+  await expect(chatgpt).toHaveAttribute('aria-selected', 'true');
+  await expect(claudePanel).toBeHidden();
+  const chatgptPanel = section.getByRole('tabpanel', { name: 'ChatGPT' });
+  await expect(chatgptPanel.getByRole('link', { name: 'chatgpt.com/plugins (opens in a new tab)' })).toHaveAttribute('href', 'https://chatgpt.com/plugins');
+  await expect(chatgptPanel.getByRole('link', { name: /chatgpt\.com\/plugins/ })).toHaveAttribute('target', '_blank');
+  await expect(chatgptPanel).toContainText('Use this address: https://mcp.itfti.org/mcp');
+  await expect(chatgptPanel).toContainText('Sign in with your Bluesky account when ChatGPT asks.');
+  await expect(chatgptPanel.locator('.hint')).toHaveText('On ChatGPT Pro you can read pages. Changing them needs a Business, Enterprise or Edu workspace.');
+  await page.keyboard.press('End');
+  await expect(terminal).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(claude).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(terminal).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(claude).toBeFocused();
+
+  await terminal.click();
+  const terminalPanel = section.getByRole('tabpanel', { name: 'Terminal agents' });
+  await expect(terminalPanel).toContainText('Claude Code, Codex CLI or OpenCode: install the full ItF skill.');
+  const install = terminalPanel.getByRole('link', { name: 'Install ItF (opens in a new tab)' });
+  await expect(install).toHaveAttribute('href', 'https://itfti.org/itf#install');
+  await expect(install).toHaveAttribute('target', '_blank');
+  await chatgpt.click();
+  await expect(chatgptPanel).toBeVisible();
+  await expect(terminalPanel).toBeHidden();
+  expect(state.errors).toEqual([]);
+});
+
+test('a failed copy leaves the address to select and says nothing new', async ({ page }) => {
+  const state = await fixture(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) } });
+  });
+  await page.goto('/');
+  const panel = page.getByRole('tabpanel', { name: 'Claude' });
+  await panel.getByRole('button', { name: 'Copy address' }).click();
+  await expect(panel.getByRole('button', { name: 'Copy address' })).toBeVisible();
+  await expect(panel.getByRole('status')).toHaveText('');
+  await expect(panel.locator('code')).toHaveText('https://mcp.itfti.org/mcp');
+  expect(state.errors).toEqual([]);
+});
+
+test('the profile editor’s "Manage with Claude or ChatGPT" opens the focused home section', async ({ page }) => {
+  const state = await fixture(page);
+  const heading = page.getByRole('heading', { level: 2, name: 'Manage your pages with Claude or ChatGPT' });
+  await page.goto('/edit');
+  const manage = page.locator('.editor-context').getByRole('link', { name: 'Manage with Claude or ChatGPT', exact: true });
+  await expect(manage).toHaveAttribute('href', '/#use-ai');
+  await manage.click();
+  await expect(page).toHaveURL('/#use-ai');
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  expect(await heading.evaluate((el) => el.matches(':focus-visible'))).toBe(false);
+
+  // After keyboard use, the heading shows the focus outline.
+  await page.goto('/edit');
+  await manage.focus();
+  await page.keyboard.press('Enter');
+  await expect(heading).toBeFocused();
+  expect(await heading.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+  // Back returns to the editor.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/edit$/);
+  await expect(page.getByLabel('What are you working on?')).toBeVisible();
+  expect(state.errors).toEqual([]);
+});
+
+test('the home section fits at 390px in every tab', async ({ page }) => {
+  const state = await fixture(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#use-ai');
+  await expect(page.getByRole('heading', { level: 2, name: 'Manage your pages with Claude or ChatGPT' })).toBeFocused();
+  await page.evaluate(() => document.fonts.ready);
+  for (const name of ['Claude', 'ChatGPT', 'Terminal agents']) {
+    await page.getByRole('tab', { name, exact: true }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // Tab names never break inside a word.
+    for (const tab of await page.getByRole('tab').all()) {
+      expect(await tab.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      expect((await tab.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    }
+  }
+  expect(state.errors).toEqual([]);
+});

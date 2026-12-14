@@ -1236,3 +1236,17 @@ test('a theory of change draft previews without a Flywheel badge', async ({ page
   await reviewTheory(page, mapleDraft.theoryOfChange.title);
   await expect(page.locator('.project-preview-intro .badge')).toHaveText(['Preview']);
 });
+
+test('Your projects offers "Manage with Claude or ChatGPT", which opens the focused home section', async ({ page, mockAccount }) => {
+  await mockAccount();
+  await page.goto('/projects/edit');
+  await expect(page.getByRole('link', { name: 'New project', exact: true })).toBeVisible();
+  const manage = page.getByRole('link', { name: 'Manage with Claude or ChatGPT', exact: true });
+  await expect(manage).toHaveAttribute('href', '/#use-ai');
+  await manage.click();
+  await expect(page).toHaveURL('/#use-ai');
+  const heading = page.getByRole('heading', { level: 2, name: 'Manage your pages with Claude or ChatGPT' });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  expect(await heading.evaluate((el) => el.matches(':focus-visible'))).toBe(false);
+});
