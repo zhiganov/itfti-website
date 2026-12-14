@@ -160,7 +160,7 @@ export function renderShareMetadata(html, origin, metadata) {
     <meta property="og:description" content="${description}">
     <meta property="og:url" content="${canonical}">
     <!-- share-metadata:end -->`);
-  const version = cardDigest(1, metadata.version, metadata.card);
+  const version = cardDigest(2, metadata.version, metadata.card);
   const image = escapeHtml(new URL(`/share-card${metadata.path}.png?v=${version}`, origin).href);
   const { card } = metadata;
   const alt = escapeHtml(`${card.title}${card.marker || ''} — ${card.byline}`);

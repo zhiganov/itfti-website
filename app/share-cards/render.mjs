@@ -1,31 +1,12 @@
-import { readFileSync } from 'node:fs';
-import { createCanvas, GlobalFonts, loadImage } from '@napi-rs/canvas';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { cardText } from './fonts.mjs';
 
 export const cardSize = { width: 1200, height: 630 };
 const paper = '#f7f5f2';
 const ink = '#890405';
-const slab = '"ItFtI Slab Bold"';
-const slabMedium = '"ItFtI Slab Medium"';
-const sans = '"ItFtI Franklin"';
 const inset = 72;
 const innerWidth = cardSize.width - 2 * inset;
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-
-let fontsReady = false;
-function registerFonts() {
-  if (fontsReady) return;
-  const fonts = [
-    [import.meta.resolve('@fontsource/zilla-slab/files/zilla-slab-latin-500-normal.woff2'), 'ItFtI Slab Medium'],
-    [import.meta.resolve('@fontsource/zilla-slab/files/zilla-slab-latin-700-normal.woff2'), 'ItFtI Slab Bold'],
-    [import.meta.resolve('@fontsource/libre-franklin/files/libre-franklin-latin-600-normal.woff2'), 'ItFtI Franklin'],
-  ];
-  for (const [url, alias] of fonts) {
-    if (!GlobalFonts.register(readFileSync(new URL(url)), alias)) {
-      throw new Error(`Could not load the ${alias} share-card font.`);
-    }
-  }
-  fontsReady = true;
-}
 
 const clean = (value = '') => String(value ?? '').replace(/\s+/gu, ' ').trim();
 
@@ -91,7 +72,9 @@ function balancedTitle(context, title, width) {
 
 const titleTracking = (size) => `${-size / 100}px`;
 
-function layout(context, { kind, title, marker, byline, summary, outcome }) {
+function layout(context, card) {
+  const { kind } = card;
+  const { title, marker, byline, summary, outcome, site, slab, slabMedium, sans } = cardText(card);
   const home = kind === 'home';
   const theory = kind === 'theory';
   const titleWidth = home ? 720 : 880;
@@ -117,7 +100,7 @@ function layout(context, { kind, title, marker, byline, summary, outcome }) {
   context.font = `500 32px ${slabMedium}`;
   const outcomeLines = linesWithin(context, outcome, 840, 1);
   const outcomeWidth = outcomeLines.length ? context.measureText(outcomeLines[0]).width + 44 : 0;
-  return { titleSize, titleLines, bylineLines, summaryLines, outcomeLines, outcomeWidth };
+  return { titleSize, titleLines, bylineLines, summaryLines, outcomeLines, outcomeWidth, site, slab, slabMedium, sans };
 }
 
 function drawLines(context, lines, x, top, font, lineHeight, tracking = '0px') {
@@ -131,7 +114,6 @@ function drawLines(context, lines, x, top, font, lineHeight, tracking = '0px') {
 }
 
 export async function createCardRenderer(sealSource) {
-  registerFonts();
   const seal = await loadImage(sealSource);
   const lightSeal = createCanvas(300, 300);
   const mask = lightSeal.getContext('2d');
@@ -163,24 +145,24 @@ export async function createCardRenderer(sealSource) {
 
       const text = layout(context, card);
       let y = drawLines(context, text.titleLines, inset, home ? 64 : 112,
-        `700 ${text.titleSize}px ${slab}`, text.titleSize, titleTracking(text.titleSize));
+        `700 ${text.titleSize}px ${text.slab}`, text.titleSize, titleTracking(text.titleSize));
       if (text.bylineLines.length) {
-        y = drawLines(context, text.bylineLines, inset, y + 24, `600 32px ${sans}`, 39);
+        y = drawLines(context, text.bylineLines, inset, y + 24, `600 32px ${text.sans}`, 39);
       }
-      drawLines(context, text.summaryLines, inset, y + 18, `500 36px ${slabMedium}`, 46);
+      drawLines(context, text.summaryLines, inset, y + 18, `500 36px ${text.slabMedium}`, 46);
       if (text.outcomeLines.length) {
         const top = y + 57;
-        drawLines(context, ['Where it ends'], inset, y + 18, `500 26px ${slabMedium}`, 32);
+        drawLines(context, ['Where it ends'], inset, y + 18, `500 26px ${text.slabMedium}`, 32);
         context.strokeStyle = ink;
         context.lineWidth = 3;
         context.strokeRect(inset - 7, top - 7, text.outcomeWidth + 14, 72);
         context.lineWidth = 1;
         context.strokeRect(inset, top, text.outcomeWidth, 58);
         context.strokeRect(inset + 3, top + 3, text.outcomeWidth - 6, 52);
-        drawLines(context, text.outcomeLines, inset + 22, top + 10, `500 32px ${slabMedium}`, 38);
+        drawLines(context, text.outcomeLines, inset + 22, top + 10, `500 32px ${text.slabMedium}`, 38);
       }
 
-      drawLines(context, [card.site], inset, 532, `700 34px ${slab}`, 42);
+      drawLines(context, [text.site], inset, 532, `700 34px ${text.slab}`, 42);
       if (home) context.drawImage(lightSeal, 828, 120, 300, 300);
       else context.drawImage(seal, 1020, 466, 108, 108);
       return canvas.encode('png');

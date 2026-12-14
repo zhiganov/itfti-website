@@ -12,11 +12,11 @@
   external_node_modules = ["@napi-rs/canvas"]
   included_files = [
     "dist/index.html", "dist/client-metadata.json", "dist/itfti-seal.svg", "dist/share-cards/app.png",
-    "node_modules/@fontsource/zilla-slab/package.json",
-    "node_modules/@fontsource/libre-franklin/package.json",
-    "node_modules/@fontsource/zilla-slab/files/zilla-slab-latin-500-normal.woff2",
-    "node_modules/@fontsource/zilla-slab/files/zilla-slab-latin-700-normal.woff2",
-    "node_modules/@fontsource/libre-franklin/files/libre-franklin-latin-600-normal.woff2",
+    "node_modules/@fontsource/{zilla-slab,libre-franklin}/{package.json,unicode.json,LICENSE}",
+    "node_modules/@fontsource/zilla-slab/files/*-{500,700}-normal.woff2",
+    "node_modules/@fontsource/libre-franklin/files/*-600-normal.woff2",
+    "node_modules/@fontsource-variable/noto-*/{package.json,unicode.json,LICENSE}",
+    "node_modules/@fontsource-variable/noto-*/files/*-wght-normal.woff2",
   ]
 
 [[redirects]]
