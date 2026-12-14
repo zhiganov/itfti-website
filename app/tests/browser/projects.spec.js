@@ -775,7 +775,7 @@ test.describe('shared work on a group’s project page', () => {
     await mockSession(page, { scope: SCOPE });
     await mockProjectRequests(page);
     await page.goto(projectUrl);
-    await expect(page.getByRole('heading', { name: 'Maple Desk' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Maple Desk', exact: true })).toBeVisible();
     await page.waitForLoadState('networkidle');
     await expect(section(page)).toHaveCount(0);
   });

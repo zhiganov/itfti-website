@@ -179,7 +179,7 @@ One red on one paper. Tints are not used except for a code wash.
 - **Red Wash** (#f0e4e2): background of inline `code` only.
 
 ### Named Rules
-**The One Ink Rule.** Seal red and paper are the whole palette. The shared footer reverses them into paper on red. Do not add a second colour, a grey, or a gradient. The one exception is dated and owner-approved: the app's December layer on public project pages (see The December layer).
+**The One Ink Rule.** Seal red and paper are the whole palette. The shared footer reverses them into paper on red. Do not add a second colour, a grey, or a gradient. The one exception is dated and owner-approved: the app's December layer on public reading pages (see The December layer).
 
 **The No Texture Rule.** Do not imitate ink bleed, stamp grain or paper texture. The seal is the real asset; the page does not fake its material.
 
@@ -448,7 +448,7 @@ On an unclaimed page the badge is replaced by a sentence at body size: "Stated b
 Used on profile and area pages. The project name as a link, then its status in hint size after a middle dot. Below, the first non-empty line of the summary, capped at 68ch. On area pages a hint line names the holder: "By Name (@handle)", with a "Not by the project" badge for an unclaimed page. More rows load with a secondary "More" button under the list; focus moves to the first new row.
 
 #### Guild page
-`/guild/[handle]` shows one account's guild (#162): its `org.itfti.group` record at key `self` and its `org.itfti.supports` records, read from the account's own server. It follows Page addresses (the DID form switches to the handle; "Permanent link" keeps the DID) and is laid out like a project page, without the December layer:
+`/guild/[handle]` shows one account's guild (#162): its `org.itfti.group` record at key `self` and its `org.itfti.supports` records, read from the account's own server. It follows Page addresses (the DID form switches to the handle; "Permanent link" keeps the DID) and is laid out like a project page:
 - **The h1** is the guild's name, or its @handle when it gives none. The tab reads "[Name] · Guild · ItFtI".
 - **The byline** is a hint line: "Guild by Name (@handle). Updated [date].", the account linking to its profile.
 - **Then** the summary, area tags, "Guild links", "Reports & learning" and "Support" with a primary "Support this guild" button, as on a project page.
@@ -516,12 +516,25 @@ Each funding entry is its own public record, published on its own, not with the 
 - Remove asks in place, with "Remove entry" and "Keep entry" buttons. Keep returns focus to the row's Edit button. Cancel returns it to Edit, or to Add funding for a new entry.
 
 #### The December layer
-A dated, owner-approved exception to The One Ink Rule (`app/src/festive.css`). `main.js` adds the `festive` class to `html` from 1 December to 6 January; deleting that line, or the file and its import, turns it off. It shows only on public project pages (`.project-view`), never in the editor or elsewhere:
-- **Snow** behind the site header: small snow dots drifting down over 22s, at 0.85 opacity, behind the words.
-- **A holly sprig** right after the h1: two pine leaves and three seal-red berries, 56px by 28px. The title is as wide as its words, with 64px of room on the right.
-- **A pine stripe** 64px by 8px, 16px above the start of the theory of change section's rule, 4px clear of it. Only that section, the page's centrepiece.
+A dated, owner-approved exception to The One Ink Rule (`app/src/festive.css`).
+The `festive` class on `html` turns it on from 1 December through 6 January.
+It appears on public project, guild, profile and area pages in the app. Editors,
+sign-in views and the marketing site keep the regular layout.
 
-Two colours exist only here: pine #24583b and snow #b7c2c9. No gold, no star. It is decoration only: pseudo-elements, so nothing reaches screen readers, takes a click, moves the layout or loads a file. With reduced motion the snow stands still.
+- **Garland:** hangs below the header rule. At a 1152px rule width, two copies are
+  each 576 × 88px. Below 640px, use the phone image once across the rule. Reserve
+  space below the header so the title clears the greenery.
+- **Treeline:** stands on the footer rule. At a 1152px rule width, two copies are
+  each 576 × 176px and the second is mirrored. Below 640px, use one phone image
+  at its natural 720:438 aspect ratio. Reserve space above the footer for the trees.
+- **Snow:** about 50 flakes on a desktop viewport, 4–10px across, in white with a
+  blue-grey edge (`#b7c2c9`). Snow falls behind the content and stands still with
+  reduced motion.
+
+The linocut art uses pine (`#24583b`), dark pine (`#173d28`), seal red (`#890405`)
+and white snow. The four PNGs in `app/public/festive/` are the approved images
+from [`festive-drafts/2026-12-14-round-2/final/`](festive-drafts/2026-12-14-round-2/final/).
+All decoration uses same-origin CSS backgrounds on pseudo-elements and takes no clicks.
 
 ## Do's and Don'ts
 
