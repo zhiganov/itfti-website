@@ -11,10 +11,14 @@ export const contributor = 'did:web:mira.example';
 const pds = 'https://pds.example.org';
 const appView = 'https://public.api.bsky.app';
 export const contributionCollection = 'org.itfti.contribution';
-const collections = [projectCollection, theoryCollection, fundingCollection, contributionCollection];
+export const groupCollection = 'org.itfti.group';
+export const supportsCollection = 'org.itfti.supports';
+const collections = [projectCollection, theoryCollection, fundingCollection, contributionCollection, groupCollection, supportsCollection];
 export const projectOnlyScope = `${oldProjectScope} repo:${projectCollection} repo:${theoryCollection}`;
 export const noContributionScope = `${projectOnlyScope} repo:${fundingCollection}`;
-const fullScope = `${noContributionScope} repo:${contributionCollection}`;
+// A sign-in from before guilds (#162): everything but the guild's records.
+export const noGuildScope = `${noContributionScope} repo:${contributionCollection}`;
+const fullScope = `${noGuildScope} repo:${groupCollection} repo:${supportsCollection}`;
 const sdkModule = /\/(?:\.vite\/deps\/@atproto_oauth-client-browser|assets\/dist-[\w-]+)\.js$/;
 const fixtureCid = mapleDesk.theory.project.cid;
 const base32 = 'abcdefghijklmnopqrstuvwxyz234567';

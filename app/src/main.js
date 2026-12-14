@@ -23,6 +23,7 @@ import { ownerPanel, publicProject, recordDate, showProfileProjects } from './pr
 import { organisationView, quickly, readOrganisation, showOrganisation } from './organisation.js';
 import { createOrganisationEditor } from './organisation-editor.js';
 import { editProject, listEditableProjects, PROJECTS_PATH, projectEditorPath } from './project-editor.js';
+import { editGuild, editSupport, guildEditRoute } from './guild-editor.js';
 import { validRkey } from './projects.js';
 import { collectReports, reportEditor } from './report-fields.js';
 import { AREA_PREFIX, areasField, publicArea } from './area-view.js';
@@ -68,8 +69,11 @@ function projectPageReturn(path) {
   return (validDid(actor) || validHandle(actor)) && validRkey(match[2]) ? path : null;
 }
 
+// Your projects and its editors: a project page, the guild, or a support.
 function projectEditRoute(path) {
   if (path === PROJECTS_PATH) return { list: true };
+  const guild = guildEditRoute(path);
+  if (guild) return guild;
   if (!path.startsWith(`${PROJECTS_PATH}/`)) return null;
   try {
     const key = decodeURIComponent(path.slice(PROJECTS_PATH.length + 1));
@@ -676,7 +680,8 @@ async function projectEditor(main, path, route, version) {
   session = signedIn;
   const ownsRoute = () => version === routeVersion && session === signedIn;
   const loginAgain = () => loginView(main, '', { returnTo: location.pathname, account: signedIn.sub });
-  const permitted = await hasProjectScope(signedIn);
+  // The guild's editors ask for their own approval (#162).
+  const permitted = route.guild || route.support || await hasProjectScope(signedIn);
   if (!ownsRoute()) return;
   if (!permitted) {
     main.replaceChildren(el('h1', {}, 'Your projects'),
@@ -690,6 +695,7 @@ async function projectEditor(main, path, route, version) {
     api, signedIn, navigate, ownsRoute, loginAgain,
     reload: () => { dirty = false; render(); },
     replaceEditorKey: (key) => replacePath(projectEditorPath(key)),
+    replacePath,
     setDirty: (value) => { dirty = value; },
     // A finished write can change what needs you, so count again next time.
     setWorking: (value) => { writing = value; if (!value) forgetNotificationCount(); },
@@ -707,6 +713,8 @@ async function projectEditor(main, path, route, version) {
     },
   };
   if (route.list) await listEditableProjects(main, context);
+  else if (route.guild) await editGuild(main, context);
+  else if (route.support) await editSupport(main, context, route.key);
   else await editProject(main, context, route.key);
 }
 

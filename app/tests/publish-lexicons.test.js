@@ -13,12 +13,12 @@ const record = (properties, required = []) => ({
   defs: { main: { type: 'record', key: 'tid', record: { type: 'object', required, properties } } },
 });
 
-test('the seven lexicons load, all under org.itfti, work among them', () => {
+test('the nine lexicons load, all under org.itfti, work among them', () => {
   const docs = loadSchemas();
   assert.equal(docs.length, PUBLISH.length);
   assert.deepEqual(docs.map((doc) => doc.id), [
     'org.itfti.defs', 'org.itfti.profile', 'org.itfti.project', 'org.itfti.funding',
-    'org.itfti.theoryOfChange', 'org.itfti.contribution', 'org.itfti.work',
+    'org.itfti.theoryOfChange', 'org.itfti.contribution', 'org.itfti.group', 'org.itfti.supports', 'org.itfti.work',
   ]);
 });
 
@@ -136,7 +136,7 @@ test('publishing puts each new lexicon at its NSID and says what DNS record to a
 
 test('publishing again writes only what changed', async () => {
   const docs = loadSchemas();
-  const { fetcher, writes } = fakeNetwork({ published: docs.slice(0, 6) });
+  const { fetcher, writes } = fakeNetwork({ published: docs.filter((doc) => doc.id !== 'org.itfti.work') });
   await run({ args: ['--publish', '--handle', 'h.test', '--pds', PDS], env: { ITFTI_LEXICON_APP_PASSWORD: 'app-pass' }, fetcher, txt: dns(DID), out: () => {} });
   assert.deepEqual(writes.map((write) => write.rkey), ['org.itfti.work']);
 });
@@ -152,7 +152,8 @@ test('publishing refuses an account DNS does not point at', async () => {
 
 test('publishing refuses a breaking change and writes nothing', async () => {
   const docs = loadSchemas();
-  const widened = { ...docs[6], defs: { main: { ...docs[6].defs.main, collections: [...docs[6].defs.main.collections, 'org.itfti.extra'] } } };
+  const work = docs.find((doc) => doc.id === 'org.itfti.work');
+  const widened = { ...work, defs: { main: { ...work.defs.main, collections: [...work.defs.main.collections, 'org.itfti.extra'] } } };
   const { fetcher, writes } = fakeNetwork({ published: [widened] });
   await assert.rejects(
     run({ args: ['--publish', '--handle', 'h.test', '--pds', PDS], env: { ITFTI_LEXICON_APP_PASSWORD: 'app-pass' }, fetcher, txt: dns(DID), out: () => {} }),
@@ -172,7 +173,8 @@ test('publishing needs a handle and an app password, and reports a refused sign-
 
 test('a dry run with a blocked change exits 1', async () => {
   const docs = loadSchemas();
-  const widened = { ...docs[6], defs: { main: { ...docs[6].defs.main, collections: [...docs[6].defs.main.collections, 'org.itfti.extra'] } } };
+  const work = docs.find((doc) => doc.id === 'org.itfti.work');
+  const widened = { ...work, defs: { main: { ...work.defs.main, collections: [...work.defs.main.collections, 'org.itfti.extra'] } } };
   const { fetcher } = fakeNetwork({ published: [widened] });
   const lines = [];
   assert.equal(await run({ args: [], env: {}, fetcher, txt: dns(DID), out: (line) => lines.push(line) }), 1);

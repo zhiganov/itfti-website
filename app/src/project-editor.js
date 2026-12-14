@@ -11,23 +11,25 @@ import {
   validateProjectRecord,
 } from './projects.js';
 import { contributorSection, projectDetails, projectTheories, theorySection, unclaimedNotice } from './project-view.js';
-import { collectProjectFields, fieldsFromProject, makeProjectRecord, projectForm } from './project-form.js';
+import {
+  changeFieldRows, collectProjectFields, editorHeading, fieldsFromProject, makeProjectRecord, projectForm, PROJECTS_PATH, publicationConfirmation,
+} from './project-form.js';
+import { guildSection } from './guild-editor.js';
 import { createFundingEditor, draftRow } from './funding-editor.js';
 import { toEvidence } from './evidence.js';
 
-export const PROJECTS_PATH = '/projects/edit';
+export { PROJECTS_PATH };
 export const projectEditorPath = (key) => `${PROJECTS_PATH}/${key ? encodeURIComponent(key) : 'new'}`;
 
 const button = (label, onClick, secondary = false) => uiButton(label, { kind: secondary ? 'secondary' : 'primary', onClick });
 const quietButton = (label, onClick, props = {}) => uiButton(label, { kind: 'quiet', size: 'sm', onClick, ...props });
 const srOnly = (text) => el('span', { className: 'sr-only' }, text);
 const actions = (...children) => el('div', { className: 'actions' }, children);
-const heading = (title, signOut) => el('div', { className: 'heading-row' },
-  el('h1', { tabindex: '-1' }, title),
-  quietButton('Sign out', signOut));
+const heading = editorHeading;
 
 
-export async function listEditableProjects(main, { api, signedIn, ownsRoute, reload, signOut }) {
+export async function listEditableProjects(main, context) {
+  const { api, signedIn, ownsRoute, reload, signOut } = context;
   main.replaceChildren(heading('Your projects', signOut), notice('Loading…'));
   try {
     const all = await api.listProjects(signedIn.sub);
@@ -51,6 +53,7 @@ export async function listEditableProjects(main, { api, signedIn, ownsRoute, rel
           const { text, step } = offerRow(entry);
           return el('li', {}, el('p', {}, text), step);
         }))),
+      guildSection(context),
       el('section', { className: 'work-section' }, el('h2', {}, 'Published projects'),
         projects.length ? el('ul', { className: 'plain-links' }, projects.map(({ key, record }) =>
           el('li', {}, link(projectEditorPath(key), record.name),
@@ -934,11 +937,10 @@ export async function editProject(main, context, key) {
   function changeRows(kind, index) {
     collect();
     reportError = null;
-    if (index === undefined) fields[kind].push(kind === 'links' ? { label: '', url: '' } : { provenance: 'self-report', state: 'current' });
-    else fields[kind].splice(index, 1);
+    const focus = changeFieldRows(fields, kind, index);
     setDirty(true);
     draw();
-    if (index === undefined) main.querySelector(`#${kind}-${fields[kind].length - 1}-${kind === 'links' ? 'label' : 'title'}`)?.focus();
+    if (focus) main.querySelector(focus)?.focus();
   }
 
   function changeRemoval(value) {
@@ -1194,11 +1196,6 @@ export async function editProject(main, context, key) {
       draw();
       main.querySelector('h1')?.focus();
     };
-    const approve = el('input', { type: 'checkbox', onChange: (event) => {
-      publishButton.disabled = !event.target.checked;
-    } });
-    const publishButton = button(key ? 'Publish changes' : 'Publish project', publish);
-    publishButton.disabled = true;
     return [
       el('div', { className: 'review-note project-preview-intro' },
         el('p', {}, badge('Preview')),
@@ -1208,10 +1205,7 @@ export async function editProject(main, context, key) {
       el('article', { className: 'project-preview' }, el('h2', { className: 'preview-project-name' }, project.name),
         holder && unclaimedNotice(project, holder, !!theory, key ? projectPath(did, key) : ''),
         projectDetails(project, holder), contributors, theorySection(theory, holder, { projectName: project.name })),
-      el('section', { className: 'publication-confirmation' }, el('h2', {}, 'Ready to make this public?'),
-        el('p', {}, 'Other services may keep copies of public records.'),
-        el('label', { className: 'checkbox-label' }, approve, 'I approve this content for anyone to read.'),
-        actions(publishButton, button('Back to editing', backToEditing, true))),
+      publicationConfirmation(key ? 'Publish changes' : 'Publish project', publish, backToEditing),
     ];
   }
 
@@ -1222,21 +1216,13 @@ export async function editProject(main, context, key) {
       draw();
       main.querySelector('h1')?.focus();
     };
-    const approve = el('input', { type: 'checkbox', onChange: (event) => {
-      publishButton.disabled = !event.target.checked;
-    } });
-    const publishButton = button('Publish theory of change', publishTheory);
-    publishButton.disabled = true;
     return [
       el('div', { className: 'review-note project-preview-intro' },
         el('p', {}, badge('Preview'))),
       el('article', { className: 'project-preview' }, el('h2', { className: 'preview-project-name' }, loaded.record.name),
         holder && unclaimedNotice(loaded.record, holder, true, key ? projectPath(did, key) : ''),
         theorySection(theory, holder, { projectName: loaded.record.name })),
-      el('section', { className: 'publication-confirmation' }, el('h2', {}, 'Ready to make this public?'),
-        el('p', {}, 'Other services may keep copies of public records.'),
-        el('label', { className: 'checkbox-label' }, approve, 'I approve this content for anyone to read.'),
-        actions(publishButton, button('Back to editing', backToEditing, true))),
+      publicationConfirmation('Publish theory of change', publishTheory, backToEditing),
     ];
   }
 
