@@ -232,7 +232,11 @@ Square. Radius is 0 everywhere. Borders are 2px (rows), 3px to 4px (blocks, fram
 - Transitions are 0.25s with an ease-out curve (cubic-bezier(0.16, 1, 0.3, 1)).
 
 ### Homepage Entry Actions
-Builders and funders have adjacent, explicitly named actions immediately after the opening lede: a filled builder slab to the on-page installation and a ghost funder slab to the publishing guide. Their equal-width desktop columns share a row and height; at 720px and below they stack at full width. Keep both before the explanatory lanes in DOM, keyboard and visual order. The free/open-source note names ItF, rather than implying shared access terms. Keep short verb/product phrases together when the labels wrap. The existing footer provides the corresponding routes at the end of the page.
+The seal and headline lead into copy for builders. **Use ItF in your app** is the
+filled slab and links to the app picker. **Funders: publish with FtI** is a text
+link beside it on desktop and below it on phones. The free and open source note
+follows both actions. Funding to Impact gets its own course at the end, with its
+publishing and format links.
 
 ### Links
 Red, 2px underline, 0.2em offset. Hover is deep red. Focus is a 3px red outline with a 4px offset.
@@ -243,16 +247,41 @@ Red Wash ground, monospace at 0.9em, small padding, no radius.
 ### Navigation (Letter Nav)
 Five framed blocks spell I, t, F, t, I. Each is 52px square, with a 4px red border and Zilla Slab 700 at 30px. The current page is filled red with paper text. Hover fills too. Destination captions are always visible below the blocks. The site name "itfti.org" sits at the opposite end. On phones the blocks are 44px with a 3px border, and five equal columns show the concise labels Home, Builders, The loop, Funders and Together. Every anchor has a persistent accessible name containing both its concise label and full destination name where these differ; hiding a responsive caption must not remove that name. Navigation uses ordinary links and works without JavaScript.
 
+On the homepage the labels are Home, Use ItF, Together, Your data and Funders.
+The last four link to the corresponding courses on that page.
+
 ### Install Commands
 A tab per agent (Claude Code, Codex CLI, OpenCode) as 4px-bordered slab tabs, the selected one filled. Each panel shows the exact shell command from the ItF installation guide on the Red Wash ground with a filled Copy button, then the command to type in the agent. Without JavaScript all three panels show in sequence. Code scrolls sideways on phones rather than wrapping.
 
 Tabs and copy buttons are at least 44px high. At 720px and below, the three agent choices share one equal-width row; labels may wrap within their own column on narrow screens. Copy buttons sit in a 64px top gutter above the scrollable code on phones, including the shared CopyBlock used for JSON and MCP examples.
 
+### Homepage App Picker
+Five native radio choices appear as slab tabs above one panel on desktop and as
+a stacked list with the selected panel below its choice on phones. Selection
+works with a click, tap or the keyboard and needs no JavaScript. Solid rules
+mark Claude Code, Codex and OpenCode, which reuse Install Commands. Dashed rules
+mark Claude (Early) and ChatGPT (Coming). Claude has setup steps; ChatGPT has a
+status message. Labels and rule styles come from the same list, and the
+homepage release label and pinned commands share a version value.
+
 ### Status Lane
 A heading link over a short line, topped by an 8px rule: solid for ItF, dashed for FtI.
 
+### Homepage: Together and Your Data
+Together lists profiles, projects, guilds and mentors under solid rules, and
+groups and matchmaking under dashed rules. **Your data, open to other apps**
+pairs an ownership list with a list of what other apps can add. Hypercerts and
+Bluesky have solid rules. Tangled and other ATProto apps have a dashed rule.
+The lists stack on phones and are followed by the account creation link.
+
 ### Exhibits
 Show real outputs rather than describing them. An exhibit is an image of something ItF or FtI actually produces, made from fictional data and captioned as fictional. An artefact with its own colours keeps them, so it reads as the product, not the page. A screenshot of the app shares the site's type and colours, so on its own it reads as page text. It goes in a window instead: a 3px seal-red border, a solid seal-red bar with the app's address in paper, and a Red Wash offset shadow. Show it at about half size, so its text is smaller than the page's. This window is the one exception to the seal being the only frame; artefacts with their own colours need no frame. Captions are one short sentence.
+
+The homepage exhibit, `public/examples/project-fictional.webp`, is a browser
+capture of the app's Maple Desk test fixture. It gets a short course of its own.
+The excerpt shows support from the fictional Lantern Guild, one fictional
+Hypercerts review under **What others say**, and the complete theory-of-change
+diagram. It ends before the text alternative and uses no live published record.
 
 ### Shared Footer
 The close is a full-width seal-red field, outside the inset page wrapper, with paper text and generous spacing. A seven-column oversized statement sits opposite CIBC's four-column introduction; the same 12-column grid and gutters remain. At 900px and below, these stack in reading order. A lower ruled course carries the ItFtI wordmark and the builder, funder and organisation-needs links. Licence notes and the seal explanation close the section; there is no personal byline.
