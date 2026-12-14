@@ -3,6 +3,8 @@ import { mkdir } from 'node:fs/promises';
 
 const DID = 'did:plc:abcdefghijklmnopqrstuvwx';
 const path = `/profile/${encodeURIComponent(DID)}`;
+// The address the app shows once the handle is verified (#163).
+const handlePath = '/profile/fictional.example.org';
 const initial = {
   $type: 'org.itfti.profile', summary: 'I help a fictional repair group make its guides easier to use.',
   areas: ['Repair & reuse', 'Public-interest technology'],
@@ -233,7 +235,7 @@ test('publish requires review and explicit approval; edits, source read-back and
   await page.getByLabel('I approve this impact content for anyone to read.').check();
   await publish.click();
   await expect(page.getByRole('status')).toHaveText('Published.');
-  await expect(page.locator('.editor-status').getByRole('link', { name: 'View public profile', exact: true })).toHaveAttribute('href', path);
+  await expect(page.locator('.editor-status').getByRole('link', { name: 'View public profile', exact: true })).toHaveAttribute('href', handlePath);
   expect(state.writes()).toBe(1);
   await page.getByLabel('What are you working on?').fill('An updated fictional account.');
   await page.getByRole('button', { name: 'Review before publishing' }).click();
@@ -750,7 +752,7 @@ test('the homepage suggests accounts by name and opens the chosen one', async ({
   await expect(options.first()).toHaveAttribute('aria-selected', 'true');
   await expect(lookup).toHaveAttribute('aria-activedescendant', await options.first().getAttribute('id'));
   await lookup.press('Enter');
-  await expect(page).toHaveURL(new RegExp(`${path.replace(/[.%]/g, '\\$&')}$`));
+  await expect(page).toHaveURL(new RegExp(`${handlePath.replace(/[.%]/g, '\\$&')}$`));
   await expect(page.getByRole('heading', { name: 'Alex Example' })).toBeVisible();
   // Only the record's own address, under About this record, carries the DID.
   const shown = await page.locator('main').evaluate((main) => {
@@ -771,7 +773,7 @@ test('Escape closes the suggestions and a typed handle still works', async ({ pa
   await expect(page.getByRole('option')).toHaveCount(0);
   await expect(lookup).toHaveAttribute('aria-expanded', 'false');
   await lookup.press('Enter');
-  await expect(page).toHaveURL(new RegExp(`${path.replace(/[.%]/g, '\\$&')}$`));
+  await expect(page).toHaveURL(new RegExp(`${handlePath.replace(/[.%]/g, '\\$&')}$`));
 });
 
 test('a failed homepage lookup shows its error under the field', async ({ page }) => {
@@ -903,4 +905,47 @@ test('an organisation profile needs a legal name and a real year, and without th
   await expect(page.locator('#organisation')).toBeFocused();
   await expect(page.locator('#organisation').getByLabel('Legal name', { exact: true })).toHaveValue('Alex Example Repairs CIC');
   await expect(page.locator('#organisation').getByLabel('Founded', { exact: true })).toHaveValue('2019');
+});
+
+// Handles in page addresses (#163).
+test('a profile opened by handle loads, and a DID address shows the handle', async ({ page }) => {
+  const state = await fixture(page);
+  await page.goto('/profile/@Fictional.Example.org?from=post#reports');
+  await expect(page.getByRole('heading', { name: 'Alex Example' })).toBeVisible();
+  await expect(page.getByText(initial.summary)).toBeVisible();
+  // The address becomes the canonical handle form, keeping its query and hash.
+  await expect(page).toHaveURL(/\/profile\/fictional\.example\.org\?from=post#reports$/);
+  await page.goto(path);
+  await expect(page.getByRole('heading', { name: 'Alex Example' })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${handlePath.replace(/[.%]/g, '\\$&')}$`));
+  // Refreshing reads the same profile again from its handle address.
+  await page.getByText('About this record', { exact: true }).click();
+  const permanent = page.getByRole('link', { name: 'Permanent link', exact: true });
+  await expect(permanent).toHaveAttribute('href', path);
+  await expect(permanent).toHaveAccessibleDescription('Keeps working if the handle changes.');
+  await page.getByRole('button', { name: 'Refresh from source' }).click();
+  await expect(page.getByText(initial.summary)).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${handlePath.replace(/[.%]/g, '\\$&')}$`));
+  // The permanent link opens in place and keeps the DID it was asked for.
+  await page.getByText('About this record', { exact: true }).click();
+  await page.getByRole('link', { name: 'Permanent link', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Alex Example' })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${path.replace(/[.%]/g, '\\$&')}$`));
+  expect(state.errors).toEqual([]);
+});
+
+test('a profile handle no account has says the link may be out of date', async ({ page }) => {
+  const state = await fixture(page);
+  await page.route('**/xrpc/com.atproto.identity.resolveHandle?*', (route) => route.fulfill({
+    status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'InvalidRequest', message: 'Unable to resolve handle' }),
+  }));
+  await page.goto('/profile/old.example');
+  await expect(page.getByRole('heading', { level: 1, name: 'Couldn’t load.' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveText('No account has the handle @old.example now. Handles can change, so this link may be out of date. Ask whoever shared it for a new one.');
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/profile\/old\.example$/);
+  // A broken address is still incomplete, not a missing handle.
+  await page.goto('/profile/not%20a%20handle');
+  await expect(page.getByRole('heading', { level: 1, name: 'This profile address is incomplete' })).toBeVisible();
+  expect(state.errors).toEqual([]);
 });

@@ -1,5 +1,5 @@
 import { el, field, link, notice, badge, button, buttonLink } from './dom.js';
-import { CONTRIBUTION, PROJECT, projectPageHolder, recordRef, validateProjectRecord } from './projects.js';
+import { CONTRIBUTION, PROJECT, projectPageHolder, projectPath, recordRef, validateProjectRecord } from './projects.js';
 import { profilePath } from './profile.js';
 import { newProjectKey } from './api.js';
 import { confirmPath, KINDS, partPlacement, partProject, STATUSES } from './contributions.js';
@@ -87,7 +87,7 @@ export async function confirmPart(main, { api, signedIn, ownsRoute, loginAgain, 
   document.title = `${title} · ItFtI`;
   const placement = partPlacement({ did: project.did, uri: project.uri, record: project }, did);
   const named = placement === 'confirmed';
-  const projectLink = link(`/project/${encodeURIComponent(project.did)}/${encodeURIComponent(project.key)}`, project.name);
+  const projectLink = link(projectPath(project.did, project.key), project.name);
   const entry = { did: project.did, key: project.key, uri: project.uri, record: project, handle: holder?.handle?.replace(/^@/, '') || '' };
 
   // The part as the public pages draw it: confirmed on a page that names you,

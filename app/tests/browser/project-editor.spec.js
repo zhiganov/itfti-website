@@ -710,7 +710,7 @@ test('an owner adds, edits and removes funding, each entry approved on its own',
   await section.getByRole('checkbox', { name: 'I approve this entry for anyone to read.', exact: true }).check();
   await publish.click();
   await expect(section.getByText('Funding entry published.', { exact: true })).toBeFocused();
-  await expect(section.getByRole('link', { name: 'See it on the project page', exact: true })).toHaveAttribute('href', `/project/${encodeURIComponent(owner)}/${projectKey}`);
+  await expect(section.getByRole('link', { name: 'See it on the project page', exact: true })).toHaveAttribute('href', `/project/maple-desk.example/${projectKey}`);
   await expect(section.getByRole('heading', { name: 'Awarded', exact: true })).toBeVisible();
   await expect(section.locator('.funding-list li')).toContainText('Riverside Trust · 2025 · £12,000');
   expect(await page.evaluate(() => { let warned = false; const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); warned = e.defaultPrevented; return warned; })).toBe(false);

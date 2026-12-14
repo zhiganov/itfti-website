@@ -1,5 +1,6 @@
 import { suppressedDids } from '../../src/moderation.js';
-import { profilePath, validDid } from '../../src/profile.js';
+import { parseProfilePath, profilePath } from '../../src/profile.js';
+import { rememberHandle } from '../../src/addresses.js';
 import { accountName } from '../../src/account-names.js';
 import {
   allowsTheoryView, parseProjectPath, PROJECT, projectPageHolder, projectPath, THEORY, validateProjectRecord,
@@ -11,13 +12,21 @@ const clip = (value, limit) => {
   return characters.length <= limit ? text : `${characters.slice(0, limit - 1).join('').trimEnd()}…`;
 };
 
+// The canonical address uses the handle the identity read verified (#163).
+function noteHandle(identity) {
+  if (identity?.did) rememberHandle(identity.did, identity.handle);
+  return identity;
+}
+
 async function profileMetadata(path, api, hidden) {
-  let did;
-  try { did = decodeURIComponent(path.slice('/profile/'.length)); } catch { return null; }
-  if (!validDid(did) || hidden.has(did)) return null;
+  const address = parseProfilePath(path);
+  if (!address) return null;
+  // A handle address is resolved first; the hidden check is on the DID.
+  const did = address.did || await api.resolveDid(address.handle);
+  if (hidden.has(did)) return null;
   const { record } = await api.readRecord(did);
   if (!record) return null;
-  const identity = await api.readIdentity(did).catch(() => null);
+  const identity = noteHandle(await api.readIdentity(did).catch(() => null));
   // Named as the app names accounts: never by the DID.
   const name = clip(accountName(identity), 100);
   return {
@@ -31,6 +40,8 @@ async function projectMetadata(route, api, hidden) {
   const { actor, key, theoryKey } = route;
   const did = await api.resolveDid(actor);
   if (hidden.has(did)) return null;
+  // Read alongside the record, for the handle in the canonical address.
+  const identityRead = api.readIdentity(did).then(noteHandle, () => null);
   const entry = await api.readProject(did, key);
   if (!entry) return null;
   const project = validateProjectRecord(PROJECT, entry.record);
@@ -55,6 +66,7 @@ async function projectMetadata(route, api, hidden) {
     : '';
   const marker = holder ? theory ? ' (a reconstruction)' : ` (page by ${holder.handle.startsWith('@') ? holder.handle : clip(holder.name, 60)})` : '';
   const summary = theory?.uncertainty ? `Uncertainty: ${theory.uncertainty}` : project.summary;
+  await identityRead;
   return {
     title: `${title}${marker} · ItFtI`,
     description: [attribution, context, summary].filter(Boolean).join(' ') || `Read about ${name} on ItFtI.`,

@@ -3,6 +3,8 @@ import mapleDesk from './maple-desk.json' with { type: 'json' };
 export const owner = 'did:web:maple-desk.example';
 export const projectKey = '3mwcj3b6uak2f';
 export const projectUrl = `/project/${encodeURIComponent(owner)}/${projectKey}`;
+// The same page by handle, as the app links it once the handle is known (#163).
+export const handleProjectUrl = `/project/maple-desk.example/${projectKey}`;
 export const movedKey = '3mwcj3b6uak2g';
 export const recentKey = '3mwcj3b6uak34';
 export const inferredTheoryKey = '3mwcj3b6uak35';

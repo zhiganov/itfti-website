@@ -9,8 +9,10 @@ import { organisationView, quickly, readOrganisation, showOrganisation } from '.
 import { contributorHidden, suppressedDids } from './moderation.js';
 import {
   allowsTheoryView, funderHost, funderPath, fundingForProject, handoverAgrees, InvalidProjectRecord, parseProjectPath, PROJECT, THEORY, projectPageHolder,
-  projectPath, recordRef, sortFunding, validateProjectRecord,
+  permanentProjectPath, projectPath, recordRef, sortFunding, validateProjectRecord,
 } from './projects.js';
+import { HandleNotFoundError } from './api.js';
+import { handleGoneMessage, knownHandle } from './addresses.js';
 import { supportCounts, tocLinks } from './toc-mermaid.mjs';
 import { theoryDiagram } from './theory-diagram.js';
 import { areaTags } from './area-view.js';
@@ -242,6 +244,9 @@ export function projectByline(did, label, project, editPath = '') {
 // its byline, so only an unclaimed page repeats it here.
 export function projectSource(project, projectUri, source, onRefresh, publisher = '') {
   const who = publisher ? `${publisher}, ` : '';
+  // The DID address, which outlives a handle change (#163).
+  const ref = recordRef(projectUri, PROJECT);
+  const permanent = ref && validDid(ref.actor) ? permanentProjectPath(ref.actor, ref.key) : '';
   return el('section', { className: 'record-source' },
     el('h2', {}, 'About this record'),
     el('p', {}, project.unclaimed
@@ -249,7 +254,9 @@ export function projectSource(project, projectUri, source, onRefresh, publisher 
       : `${publisher ? `Published by ${publisher}. ` : ''}Not certified by ItFtI.`),
     project.unclaimed && el('p', {}, 'Updated ', lastUpdate(project), '.'),
     buttonGroup(source && buttonLink(source, 'Source record', { kind: 'quiet', size: 'sm' }),
+      permanent && buttonLink(permanent, 'Permanent link', { kind: 'quiet', size: 'sm', 'data-permanent': '', 'aria-describedby': 'permanent-link-hint' }),
       button('Refresh', { kind: 'quiet', size: 'sm', onClick: onRefresh })),
+    permanent && el('p', { className: 'hint', id: 'permanent-link-hint' }, 'Keeps working if the handle changes.'),
     collapse('Record address', el('p', { className: 'record-uri' }, projectUri)));
 }
 
@@ -607,7 +614,15 @@ export async function publicProject(main, api, path, options = {}) {
   const { actor, key, theoryKey } = route;
   main.append(notice('Loading…'));
   try {
-    const did = await api.resolveDid(actor);
+    let did;
+    try {
+      did = await api.resolveDid(actor);
+    } catch (error) {
+      if (!(error instanceof HandleNotFoundError)) throw error;
+      // An old handle: say so, without a Try again that can't help.
+      if (main.isConnected) main.replaceChildren(el('h1', { tabindex: '-1' }, 'Couldn’t load.'), notice(handleGoneMessage(actor), true));
+      return;
+    }
     if (!main.isConnected) return;
     if (suppressedDids.has(did)) {
       main.replaceChildren(el('h1', {}, 'This project is unavailable on ItFtI'), link('/privacy', 'About host-level takedowns'));
@@ -638,8 +653,13 @@ export async function publicProject(main, api, path, options = {}) {
     const [holder, publisher] = await Promise.all([
       project.unclaimed && projectPageHolder(api, did),
       !project.unclaimed && !theoryKey && accountLabel(api, did),
+      // A theory version names no one, so read the handle for the address.
+      !project.unclaimed && theoryKey && !knownHandle(did) && api.readIdentity(did).catch(() => null),
     ]);
     if (!main.isConnected) return;
+    // The address with the handle, once it is known (#163).
+    const here = projectPath(did, key, theoryKey);
+    if (knownHandle(did)) options.showAddress?.(here);
     if (theoryKey) {
       const theory = await api.readTheory(did, theoryKey);
       if (!main.isConnected) return;
@@ -698,7 +718,7 @@ export async function publicProject(main, api, path, options = {}) {
       project.contributors?.length && showContributors(contributors, api, project, projectUri, holder),
       fundingShown,
       showHypercerts(othersSay, api, projectUri),
-      showSharedWork(sharedWork, api, did, { path, onSignInAgain: options.signInAgain }),
+      showSharedWork(sharedWork, api, did, { path: here, onSignInAgain: options.signInAgain }),
       organisationRead && organisationEarly === undefined && showOrganisation(organisation, api, did, organisationRead),
       (project.movedFrom ? verifiedOrigin(api, project, projectUri) : Promise.resolve(null)).then(origin => {
         if (main.isConnected) showOrigin(main, origin);

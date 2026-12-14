@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import mapleDesk from '../fixtures/maple-desk.json' with { type: 'json' };
-import { contributor, mockProjectRequests, mockSession, mockSpaceWrites, owner, projectKey, projectUrl, earlierKeys, inferredTheoryKey, movedKey, recentKey, theoryCollection, projectCollection, fundingCollection } from '../fixtures/project-requests.js';
+import { contributor, handleProjectUrl, mockProjectRequests, mockSession, mockSpaceWrites, owner, projectKey, projectUrl, earlierKeys, inferredTheoryKey, movedKey, recentKey, theoryCollection, projectCollection, fundingCollection } from '../fixtures/project-requests.js';
 
 const mermaidModule = /\/(?:\.vite\/deps\/mermaid\.js|assets\/mermaid\.core-[^/]+\.js)(?:\?|$)/;
 const claims = (page) => page.getByRole('list', { name: 'Theory of change in words' });
@@ -90,7 +90,7 @@ test('a moved project only directs people to its replacement', async ({ page }) 
   const seen = await mockProjectRequests(page, { project: { movedFrom: `at://${owner}/${projectCollection}/${movedKey}` } });
   await page.goto(`/project/${encodeURIComponent(owner)}/${movedKey}`);
   await expect(page.getByRole('heading', { name: 'This page moved' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Go to Maple Desk' })).toHaveAttribute('href', projectUrl);
+  await expect(page.getByRole('link', { name: 'Go to Maple Desk' })).toHaveAttribute('href', handleProjectUrl);
   await expect(page.locator('main .lede')).toHaveText('Go to Maple Desk');
   await expect(page.getByText('Now held by @maple-desk.example', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Theory of change', exact: true })).toHaveCount(0);
@@ -120,7 +120,7 @@ test('earlier versions and readings belong to the selected project', async ({ pa
   const readings = seen.filter(entry => entry.path.endsWith('.getRecord') && entry.collection === theoryCollection);
   expect(readings.map(entry => entry.cid)).toEqual([null, null, null]);
   await versions.getByRole('link', { name: /November theory/ }).click();
-  await expect(page).toHaveURL(`${projectUrl}/toc/${earlierKeys[0]}`);
+  await expect(page).toHaveURL(`${handleProjectUrl}/toc/${earlierKeys[0]}`);
   await expect(statedTheory(page).getByRole('heading', { name: 'November theory', exact: true })).toBeVisible();
   await expect(statedTheory(page).locator('time')).toHaveAttribute('datetime', '2026-11-19T12:00:00Z');
   await expect(page.getByRole('heading', { name: 'How Maple Desk helps residents' })).toHaveCount(0);
@@ -159,7 +159,7 @@ test('unclaimed pages show the holder’s matching theories and keep the notice 
   const versions = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Earlier versions', exact: true }) });
   await expect(versions.getByRole('link')).toHaveText([/How Maple Desk helps residents/, /November theory/, /October theory/]);
   await versions.getByRole('link', { name: /November theory/ }).click();
-  await expect(page).toHaveURL(`${projectUrl}/toc/${earlierKeys[0]}`);
+  await expect(page).toHaveURL(`${handleProjectUrl}/toc/${earlierKeys[0]}`);
   await expect(disclosure).toBeVisible();
   await expect(page.getByRole('heading', { name: 'November theory', exact: true })).toBeVisible();
   await expect(page.locator('main time')).toHaveAttribute('datetime', '2026-11-19T12:00:00Z');
@@ -193,7 +193,7 @@ test('home and profile skip Mermaid and profiles link only current projects', as
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.goto(`/profile/${encodeURIComponent(owner)}`);
   const listing = page.getByRole('link', { name: 'Maple Desk', exact: true });
-  await expect(listing).toHaveAttribute('href', projectUrl);
+  await expect(listing).toHaveAttribute('href', handleProjectUrl);
   await expect(page.getByRole('link', { name: 'Old Maple Desk' })).toHaveCount(0);
   expect(mermaidRequests).toEqual([]);
   await listing.click();
@@ -223,7 +223,7 @@ test('a profile lists the projects that name its owner, and only they see how to
   const hide = prompt.getByRole('link', { name: 'Ask to hide me on Maple Desk', exact: true });
   const href = await hide.getAttribute('href');
   expect(href).toMatch(/^mailto:hello@citizeninfra\.org\?subject=Hide%20me%20on%20Maple%20Desk%20on%20ItFtI&body=/);
-  expect(decodeURIComponent(href)).toContain(`My profile: http://127.0.0.1:4175/profile/${encodeURIComponent(contributor)}`);
+  expect(decodeURIComponent(href)).toContain('My profile: http://127.0.0.1:4175/profile/mira.example');
   // The project's own profile doesn't list its own project here.
   await page.goto(`/profile/${encodeURIComponent(owner)}`);
   await expect(page.getByRole('link', { name: 'Maple Desk', exact: true })).toHaveCount(1);
@@ -274,7 +274,7 @@ test('a project run by its holder names the publisher and shows the record sourc
   const byline = page.locator('.project-byline');
   await expect(byline).toHaveText(/^Published by @maple-desk\.example\. Updated .*2026\.$/);
   await expect(byline.getByRole('link', { name: '@maple-desk.example', exact: true }))
-    .toHaveAttribute('href', `/profile/${encodeURIComponent(owner)}`);
+    .toHaveAttribute('href', '/profile/maple-desk.example');
   await expect(byline.locator('time')).toHaveAttribute('datetime', '2026-12-04T12:00:00Z');
   const about = page.locator('section').filter({ has: page.getByRole('heading', { name: 'About this record', exact: true }) });
   await expect(about).toContainText('Published by @maple-desk.example. Not certified by ItFtI.');
@@ -302,7 +302,7 @@ test('an unclaimed page keeps its notice instead of a publisher line', async ({ 
   await expect(about).toContainText('Published by Fictional account (@maple-desk.example), the account that made this page, not by the project.');
   // The notice names the account by name and a handle that links to its profile.
   const notice = page.getByRole('complementary', { name: 'Unclaimed project', exact: true });
-  await expect(notice.getByRole('link', { name: '@maple-desk.example', exact: true })).toHaveAttribute('href', `/profile/${encodeURIComponent(owner)}`);
+  await expect(notice.getByRole('link', { name: '@maple-desk.example', exact: true })).toHaveAttribute('href', '/profile/maple-desk.example');
   // What the outside account linked is said to be theirs, and its support link isn't shown.
   await expect(page.locator('.linked-by .badge')).toHaveText(['Linked by Fictional account (@maple-desk.example)', 'Linked by Fictional account (@maple-desk.example)']);
   await expect(page.getByRole('link', { name: 'Support this project' })).toHaveCount(0);
@@ -607,7 +607,7 @@ test('a reconstruction says who wrote it, how it was made, and what the project 
   await expect(next).toHaveText('Run Maple Desk? Ask for this page to be handed to you. Email us');
   await expect(page.getByText('How accounts work')).toHaveCount(0);
   await expect(next.getByRole('link', { name: 'Email us at hello@citizeninfra.org' })).toHaveAttribute('href',
-    `mailto:hello@citizeninfra.org?subject=${encodeURIComponent('Maple Desk on ItFtI')}&body=${encodeURIComponent(`I run Maple Desk. About this page: http://127.0.0.1:4175${projectUrl}`)}`);
+    `mailto:hello@citizeninfra.org?subject=${encodeURIComponent('Maple Desk on ItFtI')}&body=${encodeURIComponent(`I run Maple Desk. About this page: http://127.0.0.1:4175${handleProjectUrl}`)}`);
   const key = page.getByRole('list', { name: 'Diagram key' });
   await expect(key).toContainText('Impact: where it ends');
   await expect(key).toContainText('Not checked yet, unless the line says otherwise');
@@ -650,7 +650,7 @@ test.describe('shared work on a group’s project page', () => {
     await expect(section(page).getByRole('heading', { name: 'Shared work' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'For members only' })).toBeVisible();
     await expect(section(page).locator('p')).toHaveText('Members only.');
-    await expect(section(page).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', `/edit?return=${encodeURIComponent(projectUrl)}`);
+    await expect(section(page).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', `/edit?return=${encodeURIComponent(handleProjectUrl)}`);
     await section(page).getByRole('link', { name: 'Sign in' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
   });
@@ -779,4 +779,51 @@ test.describe('shared work on a group’s project page', () => {
     await page.waitForLoadState('networkidle');
     await expect(section(page)).toHaveCount(0);
   });
+});
+
+// Handles in page addresses (#163).
+test('a project opened by its DID shows the handle address, and keeps a permanent link', async ({ page }) => {
+  await mockProjectRequests(page);
+  await page.goto(`${projectUrl}?ref=post#funding`);
+  await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(`${handleProjectUrl}?ref=post#funding`);
+  const about = page.locator('section').filter({ has: page.getByRole('heading', { name: 'About this record', exact: true }) });
+  const permanent = about.getByRole('link', { name: 'Permanent link', exact: true });
+  await expect(permanent).toHaveAttribute('href', projectUrl);
+  await expect(permanent).not.toHaveAttribute('target');
+  await expect(permanent).toHaveAccessibleDescription('Keeps working if the handle changes.');
+  // Opening it keeps the DID in the address.
+  await permanent.click();
+  await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
+  await expect(page.locator('.project-byline')).toBeVisible();
+  await expect(page).toHaveURL(projectUrl);
+  // Going back returns to the handle address without a leave warning.
+  await page.goBack();
+  await expect(page).toHaveURL(`${handleProjectUrl}?ref=post#funding`);
+  await expect(page.locator('.project-byline')).toBeVisible();
+  // A theory version, and a handle typed in capitals with an @, end on the same canonical form.
+  await page.goto(`${projectUrl}/toc/${earlierKeys[0]}`);
+  await expect(page.getByRole('heading', { name: 'November theory', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(`${handleProjectUrl}/toc/${earlierKeys[0]}`);
+  await page.goto(`/project/@Maple-Desk.Example/${projectKey}`);
+  await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(handleProjectUrl);
+});
+
+test('a project handle no account has says the link may be out of date', async ({ page }) => {
+  await mockProjectRequests(page);
+  await page.route('https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?*', (route) => route.fulfill({
+    status: 400, json: { error: 'InvalidRequest', message: 'Unable to resolve handle' },
+  }));
+  await page.goto(`/project/old.example/${projectKey}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Couldn’t load.' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveText('No account has the handle @old.example now. Handles can change, so this link may be out of date. Ask whoever shared it for a new one.');
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  // Other failures keep Try again.
+  await page.route('https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?*', (route) => route.fulfill({
+    status: 502, json: { error: 'InternalServerError' },
+  }));
+  await page.goto(`/project/down.example/${projectKey}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Couldn’t load.' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
 });
