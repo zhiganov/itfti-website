@@ -124,9 +124,11 @@ pages take stated theories only.
 
 Agents can also connect to `https://mcp.itfti.org/mcp`. This is a separate
 [AGPL-3.0 server](https://github.com/zhiganov/itfti-server), hosted on Railway.
-Its eight tools cover public reads and search, authenticated preparation,
-browser-confirmed publication and removal, opt-in chat publishing, revoking that
-publishing permission, and sign-out.
+Every call needs sign-in, reads included (itfti-server#85), so chat apps sign
+in when the connector is added. Its tools cover profile and project reads and
+search, drafting, browser-confirmed publication and removal, opt-in chat
+publishing, revoking that publishing permission, and sign-out. Public data
+stays readable without signing in, in this app and through the index API.
 
 The source record stays in its author's PDS. The server also keeps a public
 index, encrypted account sessions, client registrations and pending

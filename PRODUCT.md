@@ -68,7 +68,8 @@ ItF is a tool for builders, not for mature institutions with grant applications 
   `docs/reviews/impact-profiles/security-assessment.md`; website #23 tracks a
   compatible fix.
 - **Hosted profile MCP:** the optional service at `https://mcp.itfti.org/mcp`
-  exposes eight tools for public reads/search, drafting, browser-confirmed
+  needs sign-in for every call, reads included (itfti-server#85), and exposes
+  tools for reads and search, drafting, browser-confirmed
   publication/removal, opt-in chat publishing, connection-only publishing
   revocation and account-wide sign-out. Browser confirmation is the default. A person
   can opt in at sign-in to approving text-only publications, edits and removals
