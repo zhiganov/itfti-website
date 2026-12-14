@@ -24,13 +24,13 @@ for (const [width, direction] of [[390, 'TD'], [1280, 'LR']]) {
     try {
       await page.goto(`/project/maple-desk.example/${projectKey}`, { waitUntil: 'domcontentloaded' });
       await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
-      await expect(page.getByText('Named by the project.', { exact: true })).toBeVisible();
+      await expect(page.getByText('Named by the project', { exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: '@mira.example' })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Project website', exact: true })).toBeVisible();
-      await expect(page.getByRole('link', { name: 'How to support this project' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Support this project' })).toBeVisible();
       // The words are folded under the diagram, and still on the page without it.
       await expect(claims(page)).toBeHidden();
-      await stated.getByText('Every link in words (7)', { exact: true }).click();
+      await stated.getByText('All links as text (7)', { exact: true }).click();
       await expect(claims(page).getByRole('listitem')).toHaveCount(7);
       await expect(stated.getByText('7 links. Supported: 1 · Partly supported: 1 · Not enough evidence: 1 · Evidence conflicts: 1 · Not checked yet: 3.')).toBeVisible();
       // Each link is one short line; its full wording and details unfold inside it.
@@ -38,7 +38,7 @@ for (const [width, direction] of [[390, 'TD'], [1280, 'LR']]) {
       await expect(first.locator('summary')).toHaveText('Weekly drop-in workshops → Residents get help with council forms · Supported');
       await first.locator('summary').click();
       await expect(first).toContainText('How:');
-      await expect(stated.getByText(/the author’s judgement, with reasons. They are not measurements/)).toBeVisible();
+      await expect(stated.getByText('The author’s judgement, not measurements.', { exact: true })).toBeVisible();
       await expect(stated.getByText(/We do not know whether workshop participants/)).toBeVisible();
       await expect(page.locator('.toc-diagram svg')).toHaveCount(0);
     } finally {
@@ -69,7 +69,7 @@ test('a link’s fold shows its nodes’ notes, and a non-HTTPS source stays as 
   links[0].evidence[1].url = 'http://example.org/maple-desk/workshop-notes';
   await mockProjectRequests(page, { theory: { links } });
   await page.goto(projectUrl);
-  await statedTheory(page).getByText('Every link in words (7)', { exact: true }).click();
+  await statedTheory(page).getByText('All links as text (7)', { exact: true }).click();
   const first = claims(page).getByRole('listitem').first();
   await first.locator('summary').click();
   await expect(first).toContainText('Weekly drop-in workshops: Residents can bring council forms to a workshop.');
@@ -91,7 +91,8 @@ test('a moved project only directs people to its replacement', async ({ page }) 
   await page.goto(`/project/${encodeURIComponent(owner)}/${movedKey}`);
   await expect(page.getByRole('heading', { name: 'This page moved' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Go to Maple Desk' })).toHaveAttribute('href', projectUrl);
-  await expect(page.locator('main .lede')).toHaveText('Go to Maple Desk, now held by @maple-desk.example.');
+  await expect(page.locator('main .lede')).toHaveText('Go to Maple Desk');
+  await expect(page.getByText('Now held by @maple-desk.example', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Theory of change', exact: true })).toHaveCount(0);
   expect(seen.some(entry => entry.collection === theoryCollection)).toBe(false);
 });
@@ -129,7 +130,7 @@ test('an edited reading shows a change notice without its content', async ({ pag
   await mockProjectRequests(page, { editedReading: true });
   await page.goto(projectUrl);
   const readings = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Reconstructed by others', exact: true }) });
-  await expect(readings).toContainText('Maple Desk lists these. Other accounts wrote them; Maple Desk hasn’t confirmed them.');
+  await expect(readings.locator('.badge')).toHaveText('Not confirmed by Maple Desk');
   await expect(readings.getByText('Reconstructed by @reader.example (changed by its author since the project listed it)', { exact: true })).toBeVisible();
   await expect(readings.getByText('Reconstructed by @reader.example (withdrawn by its author)', { exact: true })).toHaveCount(0);
   await expect(readings.locator('details')).toHaveCount(0);
@@ -252,7 +253,7 @@ test('if the index fails, Try again loads the list and keeps focus in the sectio
   await page.route('https://mcp.itfti.org/api/projects?*', (route) => (fail ? route.fulfill({ status: 503, json: {} }) : route.fallback()));
   await page.goto(`/profile/${encodeURIComponent(contributor)}`);
   const retry = page.getByRole('button', { name: 'Try again', exact: true });
-  await expect(page.getByRole('status').filter({ hasText: 'Projects that name this person could not be loaded.' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Couldn’t load contributions.' })).toBeVisible();
   fail = false;
   await retry.focus();
   await page.keyboard.press('Enter');
@@ -276,16 +277,17 @@ test('a project run by its holder names the publisher and shows the record sourc
     .toHaveAttribute('href', `/profile/${encodeURIComponent(owner)}`);
   await expect(byline.locator('time')).toHaveAttribute('datetime', '2026-12-04T12:00:00Z');
   const about = page.locator('section').filter({ has: page.getByRole('heading', { name: 'About this record', exact: true }) });
-  await expect(about).toContainText('Published by @maple-desk.example, the account that runs this project.');
+  await expect(about).toContainText('Published by @maple-desk.example. Not certified by ItFtI.');
   await expect(about.locator('time')).toHaveCount(0);
   const order = await page.locator('main > :is(.work-summary, p.hint)').evaluateAll(nodes => nodes.map(node => node.className));
   expect(order.indexOf('work-summary')).toBeLessThan(order.findIndex((name, i) => name === 'hint' && i > 0));
-  await expect(about.getByRole('link', { name: 'Read the source record', exact: true }))
+  await expect(about.getByRole('link', { name: 'Source record', exact: true }))
     .toHaveAttribute('href', /^https:\/\/pds\.example\.org\/xrpc\/com\.atproto\.repo\.getRecord\?.*rkey=3mwcj3b6uak2f/);
+  await about.getByText('Record address', { exact: true }).click();
   await expect(about.getByText(`at://${owner}/org.itfti.project/${projectKey}`, { exact: true })).toBeVisible();
   const reads = () => seen.filter(entry => entry.path.endsWith('.getRecord') && entry.collection === 'org.itfti.project').length;
   const before = reads();
-  await about.getByRole('button', { name: 'Refresh from source' }).click();
+  await about.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
   await expect(page.locator('.project-byline')).toBeVisible();
   expect(reads()).toBe(before + 1);
@@ -302,11 +304,11 @@ test('an unclaimed page keeps its notice instead of a publisher line', async ({ 
   const notice = page.getByRole('complementary', { name: 'Unclaimed project', exact: true });
   await expect(notice.getByRole('link', { name: '@maple-desk.example', exact: true })).toHaveAttribute('href', `/profile/${encodeURIComponent(owner)}`);
   // What the outside account linked is said to be theirs, and its support link isn't shown.
-  await expect(page.getByText('Linked by Fictional account (@maple-desk.example), not by Maple Desk.', { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole('link', { name: 'How to support this project' })).toHaveCount(0);
+  await expect(page.locator('.linked-by .badge')).toHaveText(['Linked by Fictional account (@maple-desk.example)', 'Linked by Fictional account (@maple-desk.example)']);
+  await expect(page.getByRole('link', { name: 'Support this project' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Support', exact: true })).toHaveCount(0);
   await expect(about.locator('time')).toHaveAttribute('datetime', '2026-12-04T12:00:00Z');
-  await expect(about.getByRole('button', { name: 'Refresh from source' })).toBeVisible();
+  await expect(about.getByRole('button', { name: 'Refresh', exact: true })).toBeVisible();
 });
 
 test('a theory address shows neither the publisher line nor the record block', async ({ page }) => {
@@ -352,7 +354,7 @@ test('a project page lists its funding, newest first, with other applications ap
   ] });
   await page.goto(projectUrl);
   const funding = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Funding', exact: true }) });
-  await expect(funding.getByText('Stated by the project.', { exact: true })).toBeVisible();
+  await expect(funding.getByText('Stated by the project', { exact: true })).toBeVisible();
   await expect(funding.getByRole('heading', { name: 'Awarded', exact: true })).toBeVisible();
   const awarded = funding.locator('.funding-list').first().locator('li');
   await expect(awarded).toHaveCount(2);
@@ -402,7 +404,7 @@ test('an open dataset cited as a report or as a theory’s evidence says what it
   await expect(report.getByRole('link', { name: 'Visit data', exact: true })).toHaveAttribute('href', 'https://data.example.org/dataset/library-visits');
   await expect(report.locator('.record-preview')).toHaveText('Dataset: Library visits by branch · Riverside Council · CC-BY-4.0 · 20 August 2024');
   const stated = statedTheory(page);
-  await stated.getByText(/Every link in words/).click();
+  await stated.getByText(/All links as text/).click();
   await claims(page).getByRole('listitem').first().locator('summary').click();
   const evidence = stated.getByRole('link', { name: 'Branch visit counts', exact: true });
   await expect(evidence).toHaveAttribute('href', 'https://data.example.org/dataset/library-visits');
@@ -429,7 +431,7 @@ test('a project page run by its holder shows the holder’s organisation profile
   await mockProjectRequests(page, { cited: organisation });
   await page.goto(projectUrl);
   await expect(page.locator('.organisation-line')).toHaveText('Organisation: Maple Desk CIC · social enterprise · founded 2019');
-  await expect(page.locator('.organisation-source')).toHaveText('From its organisation profile on Certified. ItFtI doesn’t check it.');
+  await expect(page.locator('.organisation-source')).toHaveText('From Certified. Not checked by ItFtI.');
   await expect(page.locator('.organisation-source').getByRole('link', { name: 'Certified', exact: true }))
     .toHaveAttribute('href', `https://certified.app/${owner}`);
   await expect(page.locator('.organisation-line time')).toHaveAttribute('datetime', '2019');
@@ -453,7 +455,7 @@ test('a profile page shows the account’s organisation profile in the name colu
   } });
   await page.goto(`/profile/${encodeURIComponent(owner)}`);
   await expect(page.locator('.identity .organisation-line')).toHaveText('Organisation: Maple Desk CIC · cooperative');
-  await expect(page.locator('.identity .organisation-source')).toContainText('ItFtI doesn’t check it.');
+  await expect(page.locator('.identity .organisation-source')).toContainText('Not checked by ItFtI.');
 });
 
 test('what others say on Hypercerts follows Funding, each with its source, and is absent when there is nothing', async ({ page }) => {
@@ -479,8 +481,8 @@ test('what others say on Hypercerts follows Funding, each with its source, and i
     },
   });
   await page.goto(projectUrl);
-  const others = page.locator('section').filter({ has: page.getByRole('heading', { name: 'What others say about this project', exact: true }) });
-  await expect(others.getByText('Published on Hypercerts by the accounts named. ItFtI doesn’t check them.', { exact: true })).toBeVisible();
+  const others = page.locator('section').filter({ has: page.getByRole('heading', { name: 'What others say', exact: true }) });
+  await expect(others.getByText('Not checked by ItFtI', { exact: true })).toBeVisible();
   const items = others.locator('.hypercerts-list > li');
   await expect(items).toHaveCount(3);
   await expect(others).not.toContainText('Our own notes');
@@ -494,12 +496,12 @@ test('what others say on Hypercerts follows Funding, each with its source, and i
     .toHaveAttribute('href', `https://pdsls.dev/at://${contributor}/org.hypercerts.context.acknowledgement/3lack`);
   // It comes straight after Funding.
   const headings = await page.locator('main h2').allTextContents();
-  expect(headings[headings.indexOf('Funding') + 1]).toBe('What others say about this project');
+  expect(headings[headings.indexOf('Funding') + 1]).toBe('What others say');
   // Unreachable or empty, the page has no such section.
   await mockProjectRequests(page);
   await page.goto(projectUrl);
   await expect(page.getByRole('heading', { name: 'Maple Desk', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'What others say about this project' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'What others say' })).toHaveCount(0);
 });
 
 test('a long list of what others say shows the newest five, then all on request', async ({ page }) => {
@@ -526,7 +528,7 @@ test('an unclaimed page shows only funding with evidence, says who states it, an
   ] });
   await page.goto(projectUrl);
   const funding = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Funding', exact: true }) });
-  await expect(funding).toContainText('Fictional account says Maple Desk received or applied for this funding. Maple Desk hasn’t confirmed it.');
+  await expect(funding).toContainText('Stated by Fictional account. Not confirmed by Maple Desk.');
   await expect(funding).toContainText('With evidence');
   await expect(funding).not.toContainText('Without evidence');
   await mockProjectRequests(page);
@@ -551,8 +553,8 @@ test('without a theory of change, visitors see no theory section and the signed-
   await page.reload();
   // Owner prompts share one form: a panel only the owner sees, naming the account.
   const panel = page.getByRole('complementary', { name: 'For you only' }).filter({ hasText: 'theory of change' });
-  await expect(panel).toContainText('Only you see this. You haven’t published a theory of change for this project yet.');
-  await expect(panel).toContainText('Signed in on this device as @maple-desk.example.');
+  await expect(panel).toContainText('Only you see this. No theory of change yet.');
+  await expect(panel).toContainText('You: @maple-desk.example');
   await expect(panel.getByRole('link', { name: 'Add a theory of change', exact: true })).toHaveAttribute('href', `/projects/edit/${projectKey}?add=theory`);
 });
 
@@ -561,19 +563,21 @@ test('the owner gets an edit link and a list of what the page lacks; visitors se
   await page.goto(projectUrl);
   await expect(page.getByRole('heading', { name: 'About this record', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Edit this project', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0);
   await expect(page.getByRole('complementary', { name: 'For you only' })).toHaveCount(0);
 
   await page.evaluate((did) => localStorage.setItem('itfti.signedInDid', did), owner);
   await page.reload();
-  await expect(page.locator('.project-byline').getByRole('link', { name: 'Edit this project', exact: true }))
-    .toHaveAttribute('href', `/projects/edit/${projectKey}`);
-  const missing = page.getByRole('complementary', { name: 'For you only' }).filter({ hasText: 'doesn’t have yet' });
-  await expect(missing).toContainText('Only you see this. Your page doesn’t have yet:');
-  await expect(missing.getByRole('listitem')).toHaveText(['Add funding', 'Link a report', 'Add a support link']);
+  const edit = page.locator('.project-byline').getByRole('link', { name: 'Edit this project', exact: true });
+  await expect(edit).toHaveAttribute('href', `/projects/edit/${projectKey}`);
+  await expect(edit).toHaveText('Edit');
+  const missing = page.getByRole('complementary', { name: 'For you only' }).filter({ has: page.locator('.owner-add') });
+  await expect(missing).toContainText('Only you see this.');
+  await expect(missing.getByRole('link')).toHaveText(['Add funding', 'Link a report', 'Add a support link']);
   await expect(missing.getByRole('link', { name: 'Add funding', exact: true })).toHaveAttribute('href', `/projects/edit/${projectKey}#funding`);
   await expect(missing.getByRole('link', { name: 'Link a report', exact: true })).toHaveAttribute('href', `/projects/edit/${projectKey}#reports`);
-  await expect(missing).toContainText('Visitors don’t see empty sections.');
-  await expect(missing).toContainText('Signed in on this device as @maple-desk.example.');
+  await expect(missing).not.toContainText('Visitors don’t see empty sections.');
+  await expect(missing).toContainText('You: @maple-desk.example');
 });
 
 test('an unclaimed page offers its holder a reconstruction, and a theory address still says when nothing is there', async ({ page }) => {
@@ -592,13 +596,17 @@ test('a reconstruction says who wrote it, how it was made, and what the project 
   await mockProjectRequests(page, { project: { unclaimed: true }, theory: { method } });
   await page.goto(projectUrl);
   const section = page.locator('section.work-section').filter({ has: page.getByRole('heading', { name: 'Theory of change, reconstructed by Fictional account', exact: true }) });
-  await expect(section.locator('.toc-byline')).toHaveText('Written by Fictional account (@maple-desk.example). Maple Desk hasn’t confirmed it.');
+  await expect(section.locator('.toc-byline')).toHaveText('Reconstructed by Fictional account (@maple-desk.example). Not confirmed by Maple Desk.');
   const about = page.getByRole('region', { name: 'About this reconstruction' });
   await expect(about).toContainText('Fictional account wrote it from outside the project.');
   await expect(about).toContainText(method);
   await expect(about).not.toContainText('public sources');
-  const next = page.getByRole('region', { name: 'Run Maple Desk?' });
-  await expect(next.getByRole('link', { name: 'hello@citizeninfra.org' })).toHaveAttribute('href',
+  await expect(about.locator('details')).not.toHaveAttribute('open', '');
+  // One line in the notice says how to ask for the page, by email.
+  const next = page.getByRole('complementary', { name: 'Unclaimed project', exact: true }).locator('.claim-line');
+  await expect(next).toHaveText('Run Maple Desk? Ask for this page to be handed to you. Email us');
+  await expect(page.getByText('How accounts work')).toHaveCount(0);
+  await expect(next.getByRole('link', { name: 'Email us at hello@citizeninfra.org' })).toHaveAttribute('href',
     `mailto:hello@citizeninfra.org?subject=${encodeURIComponent('Maple Desk on ItFtI')}&body=${encodeURIComponent(`I run Maple Desk. About this page: http://127.0.0.1:4175${projectUrl}`)}`);
   const key = page.getByRole('list', { name: 'Diagram key' });
   await expect(key).toContainText('Impact: where it ends');

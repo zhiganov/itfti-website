@@ -1,0 +1,17 @@
+/* Project page spacing for the daisyUI buttons, badges and collapses (#158). */
+.owner-panel .button-group,
+.project-offer > .btn { margin-top: 12px; }
+.record-source .button-group,
+.record-source .collapse { margin-top: 16px; }
+.record-source .collapse .record-uri { margin-top: 0; }
+.linked-by { margin-bottom: 12px; }
+.work-section > h2 + p > .badge:only-child { margin-bottom: 4px; }
+.load-failed .btn,
+.claim-line .btn { margin-inline-start: 8px; }
+.toc-about { border-top: 0; padding-top: 0; }
+.moved-holder { margin-top: 8px; }
+
+/* On phones the claim button sits on its own line under the sentence. */
+@media (max-width: 560px) {
+  .claim-line .btn { display: flex; width: fit-content; margin: 12px 0 0; }
+}

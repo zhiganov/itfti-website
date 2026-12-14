@@ -1,4 +1,4 @@
-import { el, field, supportLinkField } from './dom.js';
+import { button, el, field, supportLinkField } from './dom.js';
 import { areasField } from './area-view.js';
 import { contributorPicker } from './contributor-picker.js';
 import { normaliseArea } from './profile.js';
@@ -84,8 +84,8 @@ export function projectForm(fields, { api, suggestions, onInput, onSubmit, chang
         el('p', { id: 'unclaimed-help', className: 'hint' }, handover
           // A page usually moves to the project's own account, but can also
           // move between two accounts that don't run it.
-          ? 'Leave this unticked if your account runs the project. Tick it if you don’t run it either: the page then stays unclaimed.'
-          : 'The public page will say your account made it and the project hasn’t claimed it. Your theory of change shows as your reconstruction. Funding shows only with an evidence link. The project can ask to have the page handed to it.')),
+          ? 'Tick if you don’t run it either.'
+          : 'The page says you made it, and your theory shows as a reconstruction. Funding needs evidence links.')),
       field('Summary', 'summary', fields.summary, { multiline: true, rows: '4', maxlength: '3000', help: 'Up to 300 characters.' }),
       areasField(fields.areas, suggestions),
       field('Project status', 'status', fields.status, { options, optionLabel: (value) => value || 'No status' }),
@@ -96,19 +96,15 @@ export function projectForm(fields, { api, suggestions, onInput, onSubmit, chang
           el('legend', {}, `Link ${index + 1}`),
           field('Link label', `links.${index}.label`, entry.label, { required: true, maxlength: '600' }),
           field('Link URL', `links.${index}.url`, entry.url, { type: 'url', required: true, maxlength: '2048' }),
-          el('button', { type: 'button', className: 'text-button', onClick: () => changeRows('links', index) }, `Remove link ${index + 1}`),
+          button(`Remove link ${index + 1}`, { kind: 'quiet', size: 'sm', onClick: () => changeRows('links', index) }),
         )),
-        fields.links.length < 8 && el('button', {
-          type: 'button', className: 'button secondary small', onClick: () => changeRows('links'),
-        }, 'Add a project link'),
+        fields.links.length < 8 && button('Add a project link', { kind: 'secondary', size: 'sm', onClick: () => changeRows('links') }),
       ),
       el('section', { className: 'editor-section', id: 'reports', tabindex: '-1' },
         el('h2', {}, 'Reports & learning'),
         el('p', {}, 'Link only reports that are approved for public sharing.'),
         fields.reports.map((report, index) => reportEditor(report, index, () => changeRows('reports', index), { records: true, error: reportError?.index === index ? reportError.message : '' })),
-        fields.reports.length < 10 && el('button', {
-          type: 'button', className: 'button secondary small', onClick: () => changeRows('reports'),
-        }, 'Add a report link'),
+        fields.reports.length < 10 && button('Add a report link', { kind: 'secondary', size: 'sm', onClick: () => changeRows('reports') }),
       ),
       el('section', { className: 'editor-section' },
         el('h2', {}, 'Support'),
@@ -116,7 +112,7 @@ export function projectForm(fields, { api, suggestions, onInput, onSubmit, chang
         // Shown or hidden as the ownership box changes.
         el('p', { className: 'hint support-unclaimed', hidden: !fields.unclaimed }, 'Pages for projects you don’t run don’t show a support link.'),
       ),
-      el('button', { type: 'submit', className: 'button' }, 'Review before publishing'),
+      button('Review before publishing', { type: 'submit' }),
     ),
   );
 }

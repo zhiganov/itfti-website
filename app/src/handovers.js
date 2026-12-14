@@ -1,4 +1,4 @@
-import { el, link } from './dom.js';
+import { badge, buttonGroup, buttonLink, link } from './dom.js';
 import { accountName } from './account-names.js';
 import { suppressedDids } from './moderation.js';
 import { PROJECT, projectPageHolder, projectPath } from './projects.js';
@@ -28,15 +28,15 @@ export function offerRow(entry) {
   return {
     text: [link(projectPath(entry.did, entry.key), entry.record.name), `, offered by ${accountName(entry)}.`],
     step: entry.mine
-      ? el('p', { className: 'hint' }, 'You started your page: ', link(editorPath(entry.mine), 'open it'), `. ${accountName(entry)} still needs to mark theirs moved.`)
-      : link(`${editorPath()}?from=${encodeURIComponent(entry.uri)}`, `Start your page from ${entry.record.name}`, { className: 'button secondary small' }),
+      ? buttonGroup(buttonLink(editorPath(entry.mine), 'Open your page', { kind: 'secondary', size: 'sm' }), badge(`Waiting for ${accountName(entry)}`))
+      : buttonLink(`${editorPath()}?from=${encodeURIComponent(entry.uri)}`, `Start your page from ${entry.record.name}`, { kind: 'secondary', size: 'sm' }),
   };
 }
 
 export function waitingRow({ key, record, page }) {
   return {
     text: [`${accountName(page)} started their page from ${record.name}: `, link(projectPath(page.did, page.key), page.record.name), '.'],
-    step: link(`${editorPath(key)}#handover`, `Mark ${record.name} moved`, { className: 'button secondary small' }),
+    step: buttonLink(`${editorPath(key)}#handover`, `Mark ${record.name} moved`, { kind: 'secondary', size: 'sm' }),
   };
 }
 
@@ -44,7 +44,7 @@ export function waitingRow({ key, record, page }) {
 export async function pendingRow(api, { key, record }) {
   const name = await projectPageHolder(api, record.offeredTo).then(({ handle }) => handle).catch(() => 'the other account');
   return {
-    text: [link(editorPath(key), record.name), `, offered to ${name}. They haven’t started their page yet.`],
+    text: [link(editorPath(key), record.name), ' ', badge(`Offered to ${name}: not started`)],
     step: null,
   };
 }

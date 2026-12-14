@@ -55,6 +55,21 @@ typography:
     fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.6
+  app-button:
+    fontFamily: "Zilla Slab, Rockwell, serif"
+    fontSize: "1.0625rem"
+    fontWeight: 700
+    lineHeight: 1.2
+  app-button-small:
+    fontFamily: "Zilla Slab, Rockwell, serif"
+    fontSize: "1rem"
+    fontWeight: 700
+    lineHeight: 1.2
+  badge:
+    fontFamily: "Libre Franklin, system-ui, sans-serif"
+    fontSize: "0.8125rem"
+    fontWeight: 600
+    lineHeight: 2
 rounded:
   none: "0px"
 spacing:
@@ -90,12 +105,40 @@ components:
     backgroundColor: "{colors.red-wash}"
     textColor: "{colors.seal-red}"
     rounded: "{rounded.none}"
+  app-button:
+    backgroundColor: "{colors.seal-red}"
+    textColor: "{colors.paper}"
+    typography: "{typography.app-button}"
+    rounded: "{rounded.none}"
+    padding: "12px 22px"
+    height: "44px"
+  app-button-hover:
+    backgroundColor: "{colors.seal-red-deep}"
+    textColor: "{colors.paper}"
+  app-button-secondary:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.seal-red}"
+    typography: "{typography.app-button}"
+    rounded: "{rounded.none}"
+    padding: "12px 22px"
+    height: "44px"
+  app-button-small:
+    typography: "{typography.app-button-small}"
+    padding: "8px 16px"
+    height: "44px"
   text-button:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.seal-red}"
+    typography: "{typography.app-button-small}"
     rounded: "{rounded.none}"
-    padding: "10px 0"
+    padding: "8px 0"
     height: "44px"
+  badge:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.seal-red}"
+    typography: "{typography.badge}"
+    rounded: "{rounded.none}"
+    padding: "2px 6px"
   funding-preview:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.seal-red}"
@@ -113,7 +156,7 @@ The site is one impression of the ItFtI seal. The seal itself is the only frame:
 
 There is one ink and one paper. The page is red on near-white; the shared footer reverses that same pair into paper on red. Shape is square. Depth is flat. The real seal logo is the focal image on the home page.
 
-Status is told by line form, not by colour or badges. A solid rule means it is built and usable today. A dashed rule means a draft not yet adopted, or something planned.
+Status is told by line form, not by colour. A solid rule means it is built and usable today. A dashed rule means a draft not yet adopted, or something planned. In the app, a badge may state one short fact about a record, but never whether it is built, a draft or planned.
 
 **Key Characteristics:**
 - One ink, one paper, no second colour.
@@ -136,11 +179,11 @@ One red on one paper. Tints are not used except for a code wash.
 - **Red Wash** (#f0e4e2): background of inline `code` only.
 
 ### Named Rules
-**The One Ink Rule.** Seal red and paper are the whole palette. The shared footer reverses them into paper on red. Do not add a second colour, a grey, or a gradient.
+**The One Ink Rule.** Seal red and paper are the whole palette. The shared footer reverses them into paper on red. Do not add a second colour, a grey, or a gradient. The one exception is dated and owner-approved: the app's December layer on public project pages (see The December layer).
 
 **The No Texture Rule.** Do not imitate ink bleed, stamp grain or paper texture. The seal is the real asset; the page does not fake its material.
 
-**The Line Form Rule.** Status is carried by rule style. Solid 8px rule: built and usable today. Dashed 8px rule: draft not yet adopted, or planned. Never use colour or a badge for status.
+**The Line Form Rule.** Status is carried by rule style. Solid 8px rule: built and usable today. Dashed 8px rule: draft not yet adopted, or planned. Never use colour for status. A badge never says built, draft or planned: the rule says it.
 
 ## Typography
 
@@ -179,7 +222,7 @@ Flat. No box-shadows at all. Depth comes from thick rules and filled blocks. Hov
 
 ## Shapes
 
-Square. Radius is 0 everywhere. Borders are 2px (rows), 3px to 4px (blocks, frames, ghost buttons) and 8px (status rules, two-sided panels). Dashed is used only for draft or planned status.
+Square. Radius is 0 everywhere. Borders are 2px (rows), 3px to 4px (blocks, frames, ghost buttons) and 8px (status rules, two-sided panels). Dashed is used only for draft or planned status, and for disabled controls ("not now").
 
 ## Components
 
@@ -217,22 +260,49 @@ The close is a full-width seal-red field, outside the inset page wrapper, with p
 Footer display type uses its own local roles above, not a larger global heading scale: 3–6rem on desktop and 2.4–4rem on phones, with 14px secondary notes. The support action is a square paper slab with red text; paper focus outlines remain visible against the field. All ordinary footer links inherit paper, including hover, and selection reverses to red on paper. No new colour, shadow, texture, raster asset or client script is introduced.
 
 ### App (app.itfti.org)
-The app shares the site's ink, paper, slab heads and square controls. Its own stylesheet (`app/src/styles.css`) sets local values: filled buttons with a 3px border and 12px 22px padding, inputs with a 2px border at least 48px high, and a 1280px content width. Sections are divided by 2px or 4px rules. Context panels are topped by an 8px rule. Status is said in words, never in a badge.
+The app shares the site's ink, paper, slab heads and square controls. It runs daisyUI 5 on Tailwind 4 with one theme, "itfti" (`app/src/app.css`): every daisyUI colour is the seal red on paper, radius 0, depth 0, no noise. Only the pieces the app uses are built: buttons, badges, collapsing sections, join, modal and loading. There is no Tailwind preflight and no daisyUI reset. `app/src/styles.css` stays the base layer for layout and type: inputs with a 2px border at least 48px high, a 1280px content width, sections divided by 2px or 4px rules, and context panels topped by an 8px rule.
+
+Pages don't pick daisyUI classes. They use the helpers in `app/src/dom.js`: `button(label, { kind, size })` and `buttonLink(href, label, …)` with kind primary, secondary, quiet or danger and size `sm`; `buttonGroup(...)`; `badge(text)`; `collapse(title, …)`; and `notice(text, error)`.
+
+Copy is short (owner-approved 2026-12-13, "fewer words, more buttons"). An action is a button. A fact about a record is a badge. An explainer is folded in a collapsing section.
+
+#### Buttons
+- **Every button** is Zilla Slab 700 at 1.0625rem, line height 1.2, with a 3px border, 12px 22px padding and at least 44px high. Small (`sm`) is 1rem with 8px 16px padding, still at least 44px. Focus is a 3px ink outline at a 4px offset. Colour changes take 0.25s on the site's ease-out curve.
+- **Primary** is the ink slab: paper text, deep red on hover. **Secondary** is paper with the 3px ink border; hover fills it with ink. **Danger** draws the same as secondary, since every theme colour is the ink; it marks the confirming step of a removal.
+- **Quiet** is a text button: no border, no fill and no side padding, so it lines up with the column. It is underlined 2px at 0.22em and turns deep red on hover.
+- **Disabled** stays in full ink on paper with a 3px dashed border; a quiet button gets a dashed underline. Never faded.
+- **The byline's Edit** is a quiet button set in the byline's own type at 600 weight. It stays inline; its 12px block padding gives a 44px target without making the line taller.
+- **A button group** wraps, with gaps of 8px by 12px. When it holds a quiet button the column gap is 24px.
+
+#### Badges
+**The Badge Rule.** A badge states one short fact about a record or a field: who stated it ("Stated by the project", "Linked by Name (@handle)"), its state ("New", "Hidden", "Moved", "Offered", "Published") or a form fact ("Required", "Optional"). A badge is never a link or a button. Whether something is built, a draft or planned is still told by line form, never by a badge.
+- A 1px ink rule, no fill, no colour, no icon. Libre Franklin 600 at 0.8125rem, line height 2, padding about 2px 6px, square.
+- It is inline and wraps like words; each line keeps its own tight rule, never a wide box.
+- It sits at least 12px from a control.
+
+#### Notices
+A notice is text between two 2px rules, with 16px above and below the words. An error notice is an alert in 600 weight. Loading says "Loading…".
+
+#### Collapsing sections
+One style everywhere: the daisyUI collapse with a chevron, built on `details` and `summary`, so it works without script. The title is as wide as its label, with no side padding; the chevron sits right after the label. The label is underlined 2px like a link. The hit area is at least 44px high. The content has no side padding. A section that already holds a value opens by itself.
+
+#### Load failures
+A part of a page that can't be read says so in a few words, such as "Couldn't load." or "Couldn't load funding.", followed by a small secondary "Try again" button.
 
 #### Diagrams, disabled controls and states
 - **Theory-of-change diagrams** follow The One Ink Rule. Every node is paper with an ink rule; node kinds differ by rule weight, style and shape, not fill: activities and outputs 1px, outcomes 2px, conditions dashed, and impacts 3px with double side bars, the end point. Boxes show a short label; the full label opens on tap, click or Enter. Line style carries support (thick supported, plain partly supported, dotted the rest), so words sit only on assessed links and conditions. Edge labels sit on paper with a little room around the words. The shared generator's light fills are mapped to ink in the app (`inkDiagram` in `app/src/theory-diagram.js`).
-- **Disabled controls** stay in full ink, never a faded tint. A dashed rule says "not now" (The Line Form Rule): a dashed border on buttons, a dashed underline on text buttons. Placeholders are ink in italic.
-- **A report's state** (Withdrawn, Corrected) is a bold word on its own line, not a bordered badge.
+- **Disabled controls** stay in full ink, never a faded tint. A dashed rule says "not now" (The Line Form Rule): a 3px dashed border on buttons, a dashed underline on quiet buttons. Placeholders are ink in italic.
+- **A report's state** (Withdrawn, Corrected) is a bold word on its own line, above the report's title.
 - **List items** wrap like paragraphs (`text-wrap: pretty`), so a single word isn't left on a last line. Theory claims keep a 62ch measure.
 
 #### Theory section
 A theory of change reads like a short report. On an unclaimed page it is headed "Theory of change, reconstructed by [holder]". The app calls a theory of change written by someone other than the project "reconstructed by [name]" in headings and bylines, and "a reconstruction" where a short noun is needed (Artem, 2026-12-12). In order:
-1. The title (h3), then on a reconstruction a bold line: "Written by [holder]. [Project] hasn't confirmed it."
+1. The title (h3), then on a reconstruction a bold line: "Reconstructed by [holder]. Not confirmed by [Project]."
 2. A hint line: "Published [date] · [period]".
-3. "Main uncertainty:" in bold, then the count by support in words ("14 links, none checked against evidence yet."), with a hint saying support labels are the author's judgement when any link is labelled.
-4. The diagram: a key of only the kinds and lines it uses, one line on how to read it, "Where it ends:" naming the impact with a "Show the end" text button when the diagram scrolls. It opens at the start.
-5. "Every link in words (N)" folded: one short line per link in the diagram's words; each unfolds to its full wording, how, assumptions and evidence. It is the diagram's text alternative and opens by itself if the diagram can't be drawn.
-6. On a reconstruction, "How it was reconstructed" (who, the record's method, the sources it cites) and on an unclaimed page "Run [project]?" with the contact email, each after a 2px rule.
+3. "Main uncertainty:" in bold, then the count by support in words ("14 links, none checked against evidence yet."), with the hint "The author's judgement, not measurements." when any link is labelled.
+4. The diagram: a key of only the kinds and lines it uses, "Tap a box to read it in full.", then "Where it ends:" naming the impact with a quiet "Show the end" button when the diagram scrolls. It opens at the start.
+5. "All links as text (N)", a collapsing section: one short line per link in the diagram's words; each unfolds to its full wording, how, assumptions and evidence. It is the diagram's text alternative and opens by itself if the diagram can't be drawn.
+6. On a reconstruction, "How it was reconstructed", a collapsing section: who, the record's method, the sources it cites. Asking for an unclaimed page is in the page's notice, not here (see Unclaimed page attribution).
 
 Visible support words are supported, partly supported, not enough evidence, evidence conflicts and not checked yet. Prose here keeps a 60ch measure.
 
@@ -240,12 +310,12 @@ Visible support words are supported, partly supported, not enough evidence, evid
 Dates are en-GB long dates in UTC, such as "4 December 2026". Each is a `time` element carrying the ISO datetime.
 
 #### Provenance byline
-A hint line (0.875rem) under a project's h1: "Published by [account link]. Updated [date]." On an unclaimed page the disclosure replaces it. That aside says who made the page and that the project hasn't claimed it, and closes with a 2px rule. The date stays on one line. Under the byline the project's summary comes first, then its status in hint size.
+A hint line (0.875rem) under a project's h1: "Published by [account link]. Updated [date]." The holder also sees a quiet "Edit" button at its end. On an unclaimed page the disclosure replaces it. That aside says who made the page and that the project hasn't claimed it, and closes with a 2px rule. The date stays on one line. Under the byline the project's summary comes first, then its status in hint size.
 
 #### Organisation line
 When the account holding a page runs the project, or on its profile page, and the account has a Hypercerts organisation profile with a legal name, one group follows the byline (on a profile page, the bio in the name column). Both lines are hint size:
 - "Organisation: [legal name] · [type] · [place] · founded [year]". Parts the profile leaves out are left out. The legal name is cut at about 120 characters, at a word. Up to three types show: the lexicon's own examples in plain words ("social enterprise", "NGO"), anything else as its author wrote it. The place is the location's name, or the country for a country code.
-- "From its organisation profile on Certified. ItFtI doesn't check it." "Certified" links to the organisation's page on certified.app (`https://certified.app/[did]`).
+- "From Certified. Not checked by ItFtI." "Certified" links to the organisation's page on certified.app (`https://certified.app/[did]`).
 
 The founding year is a `time` element, kept on one line with "founded".
 
@@ -253,59 +323,61 @@ The group has no gap to the byline, and the usual 24px before the summary. The p
 
 #### Organisation section in the profile editor
 "Organisation", the last section of Edit your profile (#136). It's once per account, because an organisation profile belongs to the account. It sits after a 4px rule, apart from the profile's own review, and is published on its own:
-- **Two hints under the heading:** "Optional. Funders use these to check eligibility." and "Published on its own, not with your impact profile."
-- **Fields:** "Legal name" (help: "Needed to save the others."), "Type of organisation" (a select with sentence-case labels; "Not given" when empty), "Founded" (a year, 1000 to this year, no placeholder), and "Where it's based" (a country select).
+- **The heading** is "Organisation" with an "Optional" badge, then one hint: "Funders use this to check eligibility."
+- **Fields:** "Legal name" with a "Required" badge (hidden from screen readers; the field is `aria-required`), "Type of organisation" (a select with sentence-case labels; "Not given" when empty), "Founded" (a year, 1000 to this year, no placeholder), and "Where it's based" (a country select).
 - **Preview and approval,** as in Per-record publishing:
   - an h3 "This is how it will read on your pages", then the Organisation line in a dashed rule
   - when the account has no Certified public profile, a hint under the dashed rule, outside it: "Also creates your public name on Certified: [name]."
   - "I approve this organisation profile for anyone to read." before "Save organisation profile". Its error sits right under the box.
 - **Errors show once, under their field.** The status notice carries only saves and failures.
 - **Without the permission,** the notice asks to sign in again. "Sign in again" is the only live control. The values typed come back on return, with focus on the section. Unsaved profile edits are confirmed before leaving.
-- **When a profile exists,** a "Remove organisation profile" text button asks in place, below a 2px rule, with a filled "Remove organisation profile" button and a ghost "Keep it".
+- **When a profile exists,** a quiet "Remove organisation profile" button asks in place, below a 2px rule, with a danger "Remove organisation profile" button and a secondary "Keep it".
 - **Disabled controls stay in full ink with a dashed border,** the checkbox included, as Disabled controls says.
 
 #### About this record
-The colophon closes every project page, after the same 4px rule as the other sections; its text keeps an 850px measure. It names who published the record ("Published by @handle, the account that runs this project.", or "…, the account that made this page, not by the project.") and says ItFtI does not certify its claims. A claimed page gives the update date once, in its byline; an unclaimed page has no byline, so the colophon gives it. Then a link to the source record, the record URI at 0.8125rem, and a "Refresh from source" text button. On profile pages the project list is placed before it, so provenance still closes the page.
+The colophon closes every project page, after the same 4px rule as the other sections; its text keeps an 850px measure. A claimed page says "Published by [publisher]. Not certified by ItFtI." An unclaimed page says "Published by Name (@handle), the account that made this page, not by the project. Claims and linked reports belong to their authors; ItFtI does not certify them." A claimed page gives the update date once, in its byline; an unclaimed page has no byline, so the colophon gives it. Then quiet "Source record" and "Refresh" buttons, and the record URI at 0.8125rem folded under "Record address". On a profile page the line "Updated [date] · Not certified by ItFtI" is followed by "About this record" as a collapsing section; the project list is placed before it, so provenance still closes the page.
 
 #### Unclaimed page attribution
-- The account that made an unclaimed page is named "Name (@handle)", the handle linking to its ItFtI profile, in the notice, the theory byline ("Written by Name (@handle). [Project] hasn't confirmed it.") and About this record. A display name alone can be set to anything, such as the project's own name.
-- Project links and reports on an unclaimed page say "Linked by Name (@handle), not by [project]." under their heading. The support link isn't shown at all: nobody should give through a route the project didn't set. The editor says so under the field when "I don't run this project" is ticked.
-- "Reconstructed by others" opens with "[Project] lists these. Other accounts wrote them; [project] hasn't confirmed them.", and each byline names the project.
+- The account that made an unclaimed page is named "Name (@handle)", the handle linking to its ItFtI profile, in the notice, the theory byline ("Reconstructed by Name (@handle). Not confirmed by [Project].") and About this record. A display name alone can be set to anything, such as the project's own name.
+- The notice says "Name (@handle) made this page. [Project] hasn't claimed it.", adding "and didn't write the theory of change below" when there is one. Then "Run [Project]? Ask for this page to be handed to you." with a small secondary "Email us" button: an email to ItFtI that names the page.
+- Project links and reports on an unclaimed page carry a "Linked by Name (@handle)" badge under their heading. The support link isn't shown at all: nobody should give through a route the project didn't set. The editor says so under the field when "I don't run this project" is ticked: "Pages for projects you don't run don't show a support link."
+- "Reconstructed by others" opens with a "Not confirmed by [Project]" badge, and each byline names the project.
 - Link previews carry provenance in the title, since many cards show only the title: "[Project] (page by @handle) · ItFtI" and "[Theory] (a reconstruction) · ItFtI". A description starts "Page made by Name (@handle), not by [project]." An account is never named by its DID.
 
 #### Viewer-aware prompts
 Public pages show visitors the record and nothing about what's missing. The account that holds a page gets next steps on it, keyed to the device's signed-in hint (`itfti.signedInDid`). The hint isn't a sign-in: owner text is only links and prompts, nothing private, and every change goes through the editor's real sign-in. Without the hint, pages show the visitor view.
-- **Edit links** are bold text links: "Edit this project" at the end of the project byline, "Edit this page" under an unclaimed page's notice, and "Edit your profile" under the profile's name and handle.
-- **Owner panels** use one form, the context panel: 8px top rule, the page's measure (68ch, or 850px on profiles), `aria-label="For you only"`, opening with a bold "Only you see this." and ending with "Signed in on this device as @handle." so a stale hint on a shared computer explains itself. The theory prompt, the contributor prompt and the lists below all use it.
-- **What's missing** is one panel, not a prompt in each empty slot: "Your page doesn't have yet:" (or "Your profile…"), a list of links ("Add funding", "Link a report", "Add a support link", "Add a project"), then "Visitors don't see empty sections." On a project page it sits after the project's details, where Funding would sit, before Contributors; on a profile, before Projects. Links open the editor on the right tab and field (`#funding`, `#reports`, `#support`), and the profile's on its reports or support field.
-- **A missing profile**, seen by its own account, says "You haven't published an ItFtI profile yet. Visitors see this page until you do." with one primary slab, "Create your profile".
-- **Load failures** in a page's parts say what failed and offer a "Try again" text button.
+- **Edit** is a quiet "Edit" button at the end of the project byline (named "Edit this project" for screen readers) and under an unclaimed page's notice ("Edit this page"). A profile has a small secondary "Edit profile" button under its name and handle.
+- **Owner panels** use one form, the context panel: 8px top rule, the page's measure (68ch, or 850px on profiles), `aria-label="For you only"`, opening with a bold "Only you see this." and ending with the hint "You: @handle", so a stale hint on a shared computer explains itself. The theory prompt, the contributor prompt and the lists below all use it.
+- **What's missing** is one panel, not a prompt in each empty slot: "Only you see this." and a group of small secondary buttons ("Add funding", "Link a report", "Add a support link", "Add a project"). On a project page it sits after the project's details, where Funding would sit, before Contributors; on a profile, before Projects. The buttons open the editor on the right tab and field (`#funding`, `#reports`, `#support`), and the profile's on its reports or support field.
+- **A missing profile**, seen by its own account, says "Only you see this. Not published yet." with one primary button, "Create your profile".
+- **Load failures** in a page's parts follow Load failures above.
 
 #### Project editor tabs
-- The editor has no side panel. Under the title: "Back to your projects" and "Open public project" as a link row. At the end: who holds the project and "Signed in as @handle", after a 2px rule.
+- The editor has no side panel. Under the title: "Back to your projects" and "Open public project" as a link row. At the end, after a 2px rule: "Public once published." and "Signed in as @handle".
 - One slab tab per record type: Details, Theory of change, Funding, and Handover and removal (only once the project exists). They use the Install Commands tabs: 4px-bordered, the selected one filled, at least 44px high, arrow keys, Home and End. At 560px and below they sit two to a row with shared borders, and an odd last tab takes the whole row; words never break mid-word.
-- Each tab publishes only its own record, with its own review and approval, so each view has one primary slab. The Details tab says "Your theory of change and funding are published from their own tabs." When other tabs hold drafts, the details preview says "This publishes the project details only. Your theory of change and funding drafts publish from their own tabs." and the result says "Published to your account. Still waiting: your theory of change and 2 funding entries, in their own tabs."
+- Each tab publishes only its own record, with its own review and approval, so each view has one primary slab. A preview opens with a "Preview" badge. When other tabs hold drafts, the details preview adds "Details only. Other drafts publish from their tabs." and the result is "Published." followed by a badge for each waiting part, such as "Waiting: your theory of change" and "Waiting: 2 funding entries".
 - A result is said where the action happened: import and its discards inside "What your draft brought", a discard in a tab at the top of that tab, and focus moves there.
 - A tab with work waiting says so in its name, in body type after a middle dot: "Theory of change · 1 draft", "Funding · 2 drafts", "Details · from your draft". On phones the mark sits on its own line.
 - Switching tabs never redraws: forms keep what was typed.
-- On a new project, Theory of change and Funding say "Publish the project details first." and keep their waiting drafts.
-- The Theory of change tab lists every version that belongs to the page, including ones the page doesn't show (a reconstruction while the page says the account runs the project), marked "Not shown on the page while it says your account runs the project." Removal and handover cover them too. A details preview that would hide versions says so first.
+- On a new project, Theory of change says "Publish the details first." and keeps its waiting draft.
+- The Theory of change tab lists every version that belongs to the page, including ones the page doesn't show (a reconstruction while the page says the account runs the project), marked with a "Hidden" badge whose title says "Not shown on the page while it says your account runs the project." Removal and handover cover them too. A details preview that would hide versions says so first: "This hides 1 theory version."
 
 #### Drafts in the editor
-- The import sits above the tabs: "Import a draft from ItF", open on a new project and closed on an existing one. It says a draft can hold project details, a theory of change and funding entries, and that each part is published on its own.
-- After an import, "What your draft brought" (h3, inside a 2px dashed rule) lists each part: "Project details: updated · Review in Details", "Theory of change: waiting · Review in Theory of change", "2 funding entries: waiting · Review in Funding". Each Review button opens its tab and moves focus there. Buttons, not hash links, so the page keeps the draft.
+- The import sits above the tabs as a collapsing section, "Import a draft from ItF", open on a new project and closed on an existing one. It says "Each part goes to its own tab. You review each before publishing.", offers a quiet "Get ItF" button and a primary "Import draft".
+- After an import, "What your draft brought" (h3, inside a 2px dashed rule) lists each part: its name in bold, a state badge ("Updated" or "Waiting"), then quiet buttons: "Review" (named for its part) and, for details, "Discard". Each Review button opens its tab and moves focus there. Buttons, not hash links, so the page keeps the draft.
 - A waiting theory of change shows first in its tab, inside a 2px dashed rule: "Waiting: [title], from your draft", with "Review and publish" and "Discard". If it no longer fits the page (a reconstruction on a page the account runs), the reason shows under it, and its review is refused; the details still publish.
-- Waiting funding drafts are listed under "Waiting from your draft (N)" above the published entries and any open form. Each row is drawn as the project page would show it, without links, inside a 2px dashed rule, says "Awarded" when it is, and says "Evidence: [site]" or "No evidence link yet." After one is published, one notice: "Funding entry published. Next waiting: [funder] · Review", with focus on Review.
+- Waiting funding drafts are listed under "Waiting from your draft (N)", with an "On this device" badge, above the published entries and any open form. Each row is drawn as the project page would show it, without links, inside a 2px dashed rule, says "Awarded" when it is, and says "Evidence: [site]" or "No evidence link yet." After one is published, one notice: "Funding entry published. Next waiting: [funder] · Review", with focus on Review.
 - Imported details, a waiting theory and a new project's funding are kept on this device until each is published or discarded, like funding drafts. They count as unsaved work for the leave warning and survive signing in again. While signing in again, for funding or for the project, the drafts and published entries stay in view with every control disabled except Sign in again.
 
 #### Handing a page over
-- **The holder's section** is the Handover and removal tab, before Remove this project. Your projects links to it with `#handover`, which opens that tab. Idle, it shows the three steps as a short numbered list, then the account lookup. Once offered, it says so in one line, says we don't notify them, and gives the start link in a read-only field with a Copy button.
+- **The holder's section** is the Handover and removal tab, before Remove this project. Your projects links to it with `#handover`, which opens that tab. Idle, it shows the account lookup, with the three steps folded under "How a handover works". Once offered, it says "They'll see it when they sign in. We don't email them: send this link." and gives the start link in a read-only field with a "Copy link" button. A quiet "Withdraw offer" button follows.
 - **A step that can't be undone** opens below a 2px rule, starts with "You can't undo this." in bold, and receives focus before its button can be pressed. Cancel paths return focus to the control that reopens the step. Errors from these steps show inside the section, not at the top of the page.
 - **Offer and start-from panels** (the public prompt to the offered account, the new owner's "Starting from" panel, and the new owner's status note) are context panels: an 8px top rule, 68ch measure, no bottom rule. Choices inside them are radio rows with a bold label and a hint line under it.
 - **Starting from an offered page** keeps the old page's "I don't run this project" setting, with a hint: unticked if your account runs the project, ticked if you don't run it either. Ticked, the theory can only come across as the new holder's reconstruction or be left out.
-- **Your projects** lists "Waiting for you" (pages you offered that the other account has started from, each with a "Mark [page] moved" button to the editor's handover step) and "Offered to you" (pages offered to your account, each with "Start your page from this one"), above Published projects. Both come from the public index, so the editor checks each step again.
-- **A moved page** says "This page moved" and links to the new page with its holder. In the holder's editor, records the move left behind are listed under "Left in your account", each with a Remove text button. Your projects lists moved pages under their own "Moved" heading.
-- **About this record** on a page started from another names it in the second paragraph: "This page started from [page], a page [holder] made. That page now links here." It appears only once the holder has marked the old page moved.
+- **Your projects** lists "Waiting for you" (pages you offered that the other account has started from, each with a "Mark [page] moved" button to the editor's handover step) and "Offered to you" (pages offered to your account, each with "Start your page from [page]"), above Published projects. Published projects carry an "Offered" or "Ready to move" badge where it applies. Both come from the public index, so the editor checks each step again.
+- **A moved page** says "This page moved", then a primary "Go to [page]" button and the hint "Now held by [holder]". In the holder's editor, records the move left behind are listed under "Left in your account" ("Hidden everywhere. You can remove them."), each with a quiet Remove button. Your projects lists moved pages under their own "Moved" heading, each with a "Moved" badge.
+- **The offered account** sees a panel on the public page: "[Holder] offered you this page." in bold, a "Start your page from it" button, and "Don't want it? Tell [holder]."
+- **About this record** on a page started from another names it in the second paragraph: "Moved here from [page] ([holder])." It appears only once the holder has marked the old page moved.
 
 #### Funding list
 A Funding section with up to two h3 sub-heads: Awarded, then Other applications. Each entry is one list item:
@@ -314,7 +386,7 @@ A Funding section with up to two h3 sub-heads: Awarded, then Other applications.
 - An entry not awarded says its outcome in words on its own hint line: Waiting for a decision, Not funded or Withdrawn.
 - An Evidence link on its own line. A screen-reader-only span adds the entry's name, such as "for Riverside Trust, 2025". A cited record is described under it (see Cited records).
 
-On a claimed page a hint under the heading says "Stated by the project." Outcome is grouping and words, never colour or a badge (The Line Form Rule).
+On a claimed page a "Stated by the project" badge sits under the heading. Outcome is told by grouping and words, never colour.
 
 #### Cited records
 Funding evidence and report links can cite a public ATProto record (#130). The link keeps its own text ("Evidence", the report title) and its own style. Once the page has loaded, the record is described under it:
@@ -329,15 +401,15 @@ Funding evidence and report links can cite a public ATProto record (#130). The l
 In the funding editor, the evidence field takes a web link, a Bluesky post or Smoke Signal event link, or an at:// address. Its hint says so in one sentence. When the field is left it is checked, and the same line, or "We couldn't find that record. Check the link and try again.", shows under it. The editor's preview leaves out a link the check refused.
 
 #### What others say
-A section right after Funding, "What others say about this project" (#140). It holds Hypercerts records that point at the page, read from Hypercerts' public API:
-- **A hint under the heading says where they come from:** "Published on Hypercerts by the accounts named. ItFtI doesn't check them."
+A section right after Funding, "What others say" (#140). It holds Hypercerts records that point at the page, read from Hypercerts' public API:
+- **A badge under the heading:** "Not checked by ItFtI".
 - **Each item is one body-size line that says what the record is and who signed it:**
   - "Review published by [publisher] · [date]", plus " · evaluators named: …" only when they aren't just the publisher. The summary follows as a quotation, as in Cited records, within the 68ch measure.
   - "[Kind] added by [name] · [date]: [title]". The kind is the record's own (Evidence, Report, Update, Testimonial, Audit, Methodology), never more. The title links to the attachment's web link when it has one.
   - "[name] acknowledged this page · [date]".
 - **Under each item, tight against it:** a hint "Published by [name] via Hypercerts". "Hypercerts" links to the original record and carries a screen-reader-only label naming the item.
 - **Dates and names** follow Record dates and Cited records: a no-break space before each dot, never a DID. Handles stay whole unless longer than the line: hyphens in them don't break.
-- **The newest five show,** then a secondary "Show all N" button. It appends the rest and moves focus to the first new item.
+- **The newest five show,** then a small secondary "Show all N" button. It appends the rest and moves focus to the first new item.
 - **The page holder's own records,** hidden accounts, comments and declined acknowledgements are left out.
 - **With nothing to show, or when the API can't be read,** there is no section at all.
 
@@ -351,22 +423,22 @@ A section after Contributors on a project page held by an Atmosphere group (#117
 - **Own items:** small text buttons under the member's own lines, "Remove" and, on their open needs, "Mark met", each with the item named for screen readers. "Remove" asks in place: "Remove" (primary) and "Keep it". Other members' items carry no controls. A failed change says "Couldn't save."
 - **Expired needs** (past their "Until") don't show.
 #### Unclaimed attribution
-On an unclaimed page the funding hint is replaced by a full sentence at body size: "[Holder] says [project] received or applied for this funding. [Project] hasn't confirmed it. Each entry links to its evidence." Provenance is said in full, never shortened into a hint. Only entries with an evidence link show. The editor's preview uses the same sentence.
+On an unclaimed page the badge is replaced by a sentence at body size: "Stated by [holder]. Not confirmed by [Project]." Provenance is said in words, never shortened into a hint. Only entries with an evidence link show. The editor's preview uses the same sentence.
 
 #### Funder page
 `/funder/<host>` gathers what projects say about one funder. It is never the funder's own page:
-- The h1 is the funder's name as projects give it. Names from projects that run their own page count first, then the most common, so one record can't rename a funder. The host stays visible as the link text "Website: <host>".
-- The lede comes straight after: "ItFtI built this page from what projects say. The funder didn't write it."
-- "Projects that say this funder supported them" lists awarded entries only. Each row follows the project list item: the name link and status, the first summary line, then "Funding: programme · year · kind", who states it, and the Evidence link.
-- A claimed row says "Stated by @handle, which runs the project." in hint size. An unclaimed row shows only with evidence and says it in full, at body size: "@handle made <project>'s page and says it had this funding. <project> hasn't confirmed it."
-- No amounts, no totals, no ranking.
-- It closes with "Is something missing or wrong?": a link for the funder to publish a funder file, a link to report a wrong statement, and a link for builders to add funding to their projects.
+- The h1 is the funder's name as projects give it. Names from projects that run their own page count first, then the most common, so one record can't rename a funder.
+- The lede comes straight after, as a notice: "From what projects say. Not written by the funder." Then a small secondary "Website" button to the funder's site.
+- "Projects it funded, as they say" lists awarded entries only. Each row follows the project list item: the name link and status, the first summary line, then "Funding: programme · year · kind", who states it, and the Evidence link.
+- A claimed row says "Stated by @handle." in hint size. An unclaimed row shows only with evidence and says "Stated by Name (@handle)" at body size, with a "Not confirmed by the project" badge.
+- No amounts, no totals, no ranking. More rows load with a "More" button.
+- It closes with "Something missing or wrong?", a collapsing section with three small secondary buttons: "Publish a funder file", "Report a mistake" and "Add funding to your project".
 
 #### Project list item
-Used on profile and area pages. The project name as a link, then its status in hint size after a middle dot. Below, the first non-empty line of the summary, capped at 68ch. On area pages a hint line names the holder: "Published by @handle", or "Page made by @handle, not by the project" for an unclaimed page. More rows load with a secondary button under the list; focus moves to the first new row.
+Used on profile and area pages. The project name as a link, then its status in hint size after a middle dot. Below, the first non-empty line of the summary, capped at 68ch. On area pages a hint line names the holder: "By Name (@handle)", with a "Not by the project" badge for an unclaimed page. More rows load with a secondary "More" button under the list; focus moves to the first new row.
 
 #### Text buttons
-Row actions are text buttons: Edit, Remove, Review and publish, Discard, Refresh from source, and suggested tags. No border or fill. Red text with a 2px underline at 0.22em offset, 10px vertical padding, at least 44px high. In a row they wrap in one line with 4px by 20px gaps. Each one names its row for screen readers, such as "Edit Riverside Trust, 2025". Filled and secondary slabs are kept for a form's own actions and for adding a record.
+Row actions are quiet buttons (see Buttons): Edit, Remove, Review, Discard, Refresh, Source record, Sign out and suggested tags. No border, fill or side padding. Zilla Slab 700 in ink with a 2px underline at 0.22em offset, 8px vertical padding at small size, at least 44px high. In a button group they wrap with a 24px column gap. Each one names its row for screen readers, such as "Edit Riverside Trust, 2025". Primary and secondary buttons are kept for a form's own actions and for adding a record.
 
 #### Accounts and account search
 An account is named by its display name, then its @handle, then "Unnamed account". A DID is never shown in place of an account; it appears only inside a record's own address under "About this record".
@@ -375,42 +447,50 @@ Wherever someone finds a person (homepage lookup, sign-in, handover, contributor
 - Suggestions show a 32px square photo in a 2px ink frame, the display name in 600 and the @handle. An account without a photo shows its initial in paper on an ink square. Unverified handles (handle.invalid) are never offered. A typed DID still works but is never suggested.
 - The list opens in the flow under the field (2px rule, 2px rules between rows), so it never covers the help line or the next button. The highlighted row is a solid ink fill; hover and arrow keys move the same highlight. While newer results load, the list keeps its rows under a dashed rule and the status says "Searching…".
 - Enter takes the highlighted or the only match. With several and none highlighted, it highlights the first and says how many there are. With the list open, the focus ring sits inside the field.
-- What choosing does is said in the help line: the homepage opens the profile, sign-in continues to sign-in, handover checks the account, contributors adds the person.
+- Choosing acts at once: the homepage opens the profile, sign-in continues to sign-in, handover checks the account, contributors adds the person. Help lines stay short, such as "Such as name.bsky.social, or type your name." or "Only people who agreed. Type a name or handle."
 - On a phone the field scrolls to the top when its suggestions would open under the keyboard.
 - Errors follow the form rule: under the field, 600 weight, tied with aria-describedby and aria-invalid, focus on the field.
-- Contributors are a list of people, each with photo, name, handle and a Remove text button. A person is checked as they are added ("Checking…" in the hint line), then stored by DID. A handle that can't be checked keeps its row with the problem in words.
+- Contributors are a list of people, each with photo, name, handle and a quiet Remove button. A person is checked as they are added ("Checking…" in the hint line), then stored by DID. A handle that can't be checked keeps its row with the problem in words.
 
 #### Named as a contributor
 A profile lists the other accounts' project pages that name this person as a contributor, under "Named as a contributor", after the person's own Projects. A body-size sentence says: "These projects name this person as a contributor. Where they've confirmed it, their part is shown." On an account without an ItFtI profile, a second sentence says the list comes from other people's project pages.
 - Rows are project list rows. A row the person has confirmed shows their part as its main line, "Confirmed: [what they did]" in 600 weight at body size, with kind · status · dates as a hint under it. An unconfirmed claimed row adds the hint "Named by the project; not confirmed." An unclaimed page's naming is said in full at body size: "Named by @holder, which made this page. The project hasn't claimed it."
-- The project page's Contributors list shows the same "Confirmed:" line and details under a person's name, only for parts that point at that page.
-- The person named, signed in on this device, sees a context panel under the list (8px top rule, aside labelled "For you only", opening "Only you see this."). Each project is a row with its name in bold, then "Confirm your part in [project]" (secondary button), or "Change your part" and "Remove your part" (text buttons) once confirmed, then "Ask to hide me on [project]" (an email whose body carries the page and their profile). A closing hint explains hiding: ItFtI stops showing them on that project's page and on this list; the project's own record isn't changed. Hidden pairs live in `app/src/moderation.js` (`hiddenContributors`).
+- The project page's Contributors list opens with a badge, "Named by the project" or, on an unclaimed page, "Named by Name (@handle)". It shows the same "Confirmed:" line and details under a person's name, only for parts that point at that page.
+- The person named, signed in on this device, sees a context panel under the list (8px top rule, aside labelled "For you only", opening "Only you see this."). Each project is a row with its name in bold, then "Confirm your part in [project]" (small secondary button), or "Change your part" and "Remove your part" (quiet buttons) once confirmed, then "Ask to hide me on [project]" (an email whose body carries the page and their profile). A closing hint explains hiding: ItFtI stops showing them on that project's page and on this list; the project's own record isn't changed. Hidden pairs live in `app/src/moderation.js` (`hiddenContributors`).
 - **Other contributions:** parts the person published for projects that don't name them, on their profile only. Each row: the project (linked when it's a page), what they did at body size, details as a hint, then provenance said in full at body size: "Described by them. [Project] doesn't list them as a contributor." If the project page has moved or is gone, only "Described by them." Parts for hidden or taken-down pages don't show.
-- If the index can't be read, a hint says so with a "Try again" text button.
+- If the index can't be read: "Couldn't load contributions." and a small secondary "Try again" button.
 
 #### Your part in a project
-`/contributions/new?project=` is where a signed-in person publishes, changes or removes their part (an `org.itfti.contribution` record in their own account whose `project.uri` is the project page's address). It follows the per-record publishing pattern: h1 "Your part in [project]" with Sign out, a lede that says whether the project names them, one hint "What you did is required; everything else is optional.", then fields (What you did, up to 120 characters; Kind of work; Status: Still doing it / Done / Some time ago; More detail, up to 500; From and Until months). "This is how it will read" shows the part inside a 2px dashed rule, drawn by the same code as the public row: confirmed on a page that names them, otherwise as Other contributions would show it. Errors sit under their field, tied with aria-describedby and aria-invalid, and take focus; the approval box's error sits under the box. Once published the part shows without the dashed rule, with "Change your part" and "Remove your part". Removing asks in place, "Remove your part in [project]?", with a filled "Remove your part" and a secondary "Keep your part"; a link with `&remove=1` opens that question directly. Confirming needs its own approval, so earlier sign-ins are asked to sign in again before they can publish.
+`/contributions/new?project=` is where a signed-in person publishes, changes or removes their part (an `org.itfti.contribution` record in their own account whose `project.uri` is the project page's address). It follows the per-record publishing pattern: h1 "Your part in [project]" with a quiet Sign out, then a lede. When the project names them: "Say what you did for [project]." with a "Confirmed on the project page" badge; otherwise "[project] doesn't list you. Your part shows on your profile only." Then fields (What you did, up to 120 characters; Kind of work; Status: Still doing it / Done / Some time ago; More detail, up to 500, help "Optional"; From and Until months). "Preview" (h2) shows the part inside a 2px dashed rule, drawn by the same code as the public row: confirmed on a page that names them, otherwise as Other contributions would show it. Errors sit under their field, tied with aria-describedby and aria-invalid, and take focus; the approval box's error sits under the box. Once published the page shows a "Published" badge with the project link, then the part without the dashed rule, a "Confirmed" or "Other contributions" badge, and its actions: a secondary "Change", a quiet "Remove" and a quiet "See on your profile". Removing asks in place, "Remove your part in [project]?", with a danger "Remove" and a secondary "Keep"; a link with `&remove=1` opens that question directly. Confirming needs its own approval, so earlier sign-ins see "This needs a new approval." and an "Allow access" button before they can publish.
 
 #### Notifications
-`/notifications` lists what involves the signed-in account, read from the public index, in three groups, each a work section with a hint under its h2:
-- **Waiting for you:** pages offered to you ("Start your page from [project]") and pages that started from yours ("Mark [project] moved"), as secondary buttons.
-- **Waiting for someone else:** offers you already started from, and your offers the other account hasn't started yet. No button.
+`/notifications` lists what involves the signed-in account, read from the public index, in four groups, each a work section under its h2:
+- **Waiting for you:** pages offered to you ("Start your page from [project]") and pages that started from yours ("Mark [project] moved"), as small secondary buttons.
+- **Waiting for someone else:** hint "Nothing to do yet." Offers you already started from ("Open your page" and a "Waiting for [account]" badge), and your offers the other account hasn't started yet (an "Offered to [account]: not started" badge).
 - **Projects that list your reconstruction:** other projects showing a theory of change you reconstructed, with its title; no button.
-- **Projects that name you:** the project name is the link, with "Confirm your part in [project]" until you have.
+- **Projects that name you:** a small secondary "Your profile" button under the heading. The project name is the link, with "Confirm your part in [project]" until you have. An unclaimed page adds a "Made by Name (@handle)" badge.
 
-Handover rows use the same sentences and steps as Your projects (`app/src/handovers.js`). Rows sit between 2px rules at a 68ch measure, each with a "Page updated [date]" hint. An event this device hasn't shown before starts with "New:" in 600 weight; seen events are remembered by event, not date, so an edit doesn't make one new again. The page is headed by the h1 and a Sign out text button, focus lands on the h1, and a closing hint says the list comes from the index, what's seen stays on this device, and no emails are sent.
+Handover rows use the same steps as Your projects (`app/src/handovers.js`). Rows sit between 2px rules at a 68ch measure, each with its date as a hint. An event this device hasn't shown before starts with a "New" badge; seen events are remembered by event, not date, so an edit doesn't make one new again. The page is headed by the h1 and a quiet Sign out button, and focus lands on the h1. It closes with "About this list", a collapsing section saying the list comes from the index, and the hint "Kept on this device only. We don't send emails."
 
-The navigation marks the current page with `aria-current="page"` and a 4px underline instead of 2px. The navigation shows "Notifications" only on a device with a signed-in account, with the count in words, "Notifications (2 new)", counting new events that need a step or name you. Any project write clears the cached count, and a count read that started before the page was seen is dropped.
+The navigation marks the current page with `aria-current="page"` and a 4px underline instead of 2px. The navigation shows "Notifications" only on a device with a signed-in account. New events add a badge with the count after the word ("new" for screen readers), counting new events that need a step or name you. Any project write clears the cached count, and a count read that started before the page was seen is dropped.
 
 #### Per-record publishing
 Each funding entry is its own public record, published on its own, not with the project review. The editor shows how one record is published:
-- The form opens with its h3 focused. One hint says which fields are required; everything else is optional. No asterisks.
+- The form opens with its h3 focused. Each required field has a "Required" badge after its label, hidden from screen readers since the field itself is required. On a page for a project the account doesn't run, one hint also says "The funder, its website, the outcome and an evidence link are required. Everything else is optional." No asterisks.
 - Labels sit above fields and help sits below. Amount and currency share a row (2fr to 1fr, 16px gap), on phones too.
-- Rarely needed fields sit in a details disclosure. It opens when it already holds a value.
+- Rarely needed fields sit in a collapsing section. It opens when it already holds a value.
 - "This is how it will read on the project page" (slab h4), then a live preview inside a 2px dashed rule (12px 16px padding). It is drawn by the same code as the public page, attribution included. Dashed means draft: The Line Form Rule at panel weight.
 - An explicit approval checkbox (22px, red accent): "I approve this entry for anyone to read." Publishing without it shows an error and moves focus to the box.
 - An error appears directly under its field: 600 weight, 6px above, tied to the field with aria-describedby and aria-invalid. Focus moves to that field. Progress and results go to a live notice between 2px rules.
-- Remove asks in place, with a filled "Remove entry" and a secondary "Keep entry". Keep returns focus to the row's Edit button. Cancel returns it to Edit, or to Add funding for a new entry.
+- Remove asks in place, with "Remove entry" and "Keep entry" buttons. Keep returns focus to the row's Edit button. Cancel returns it to Edit, or to Add funding for a new entry.
+
+#### The December layer
+A dated, owner-approved exception to The One Ink Rule (`app/src/festive.css`). `main.js` adds the `festive` class to `html` from 1 December to 6 January; deleting that line, or the file and its import, turns it off. It shows only on public project pages (`.project-view`), never in the editor or elsewhere:
+- **Snow** behind the site header: small snow dots drifting down over 22s, at 0.85 opacity, behind the words.
+- **A holly sprig** right after the h1: two pine leaves and three seal-red berries, 56px by 28px. The title is as wide as its words, with 64px of room on the right.
+- **A pine stripe** 64px by 8px, 16px above the start of the theory of change section's rule, 4px clear of it. Only that section, the page's centrepiece.
+
+Two colours exist only here: pine #24583b and snow #b7c2c9. No gold, no star. It is decoration only: pseudo-elements, so nothing reaches screen readers, takes a click, moves the layout or loads a file. With reduced motion the snow stands still.
 
 ## Do's and Don'ts
 
@@ -428,5 +508,5 @@ Each funding entry is its own public record, published on its own, not with the 
 - **Don't** imitate ink texture, bleed or paper grain.
 - **Don't** put a kicker or eyebrow label above a heading.
 - **Don't** use cards, rounded corners or soft shadows.
-- **Don't** use colour or badges to show status.
+- **Don't** use colour to show status, and don't use a badge where a solid or dashed rule already says it.
 - **Don't** redraw the seal by hand. Use the traced asset.

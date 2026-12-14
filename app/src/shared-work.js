@@ -1,4 +1,4 @@
-import { el, field } from './dom.js';
+import { button as daisyButton, buttonLink, el, field } from './dom.js';
 import { auth as defaultAuth } from './auth.js';
 import { handleOf, NO_HANDLE } from './account-names.js';
 import { KINDS, STATUSES } from './contributions.js';
@@ -66,7 +66,7 @@ function heading() {
 
 function signInLink(path) {
   const href = `${SIGN_IN_PATH}?${new URLSearchParams({ return: path })}`;
-  return el('a', { href, className: 'button secondary small' }, 'Sign in');
+  return buttonLink(href, 'Sign in', { kind: 'secondary', size: 'sm' });
 }
 
 // Fills slot with the section when the project's account is a group; leaves
@@ -110,9 +110,8 @@ export async function showSharedWork(slot, api, groupDid, {
     }
     return names.get(did);
   };
-  const textButton = (label, context, onClick) => el('button', { type: 'button', className: 'text-button', disabled: busy, onClick },
-    label, el('span', { className: 'sr-only' }, ` ${context}`));
-  const button = (label, onClick, secondary = true) => el('button', { type: 'button', className: secondary ? 'button secondary small' : 'button small', disabled: busy, onClick }, label);
+  const textButton = (label, context, onClick) => daisyButton([label, el('span', { className: 'sr-only' }, ` ${context}`)], { kind: 'quiet', size: 'sm', disabled: busy, onClick });
+  const button = (label, onClick, secondary = true) => daisyButton(label, { kind: secondary ? 'secondary' : 'primary', size: 'sm', disabled: busy, onClick });
 
   // Runs one change; on "no permission" asks again, otherwise says it failed.
   const change = async (work, after) => {
@@ -186,7 +185,7 @@ export async function showSharedWork(slot, api, groupDid, {
         first?.focus();
       });
     } }, ...fields, el('div', { className: 'actions' },
-      el('button', { type: 'submit', className: 'button small', disabled: busy }, 'Share'),
+      daisyButton('Share', { type: 'submit', size: 'sm', disabled: busy }),
       button('Cancel', () => { form = null; typed = {}; failure = ''; render(); slot.querySelector('.shared-work-add button')?.focus(); })));
   };
 
@@ -228,14 +227,14 @@ export async function showSharedWork(slot, api, groupDid, {
         return 'no-permission';
       }
       draw(el('p', { role: 'alert', tabindex: '-1' }, 'Couldn’t load.'), el('div', { className: 'actions' },
-        el('button', { type: 'button', className: 'button secondary small', onClick: async (event) => {
+        daisyButton('Try again', { kind: 'secondary', size: 'sm', onClick: async (event) => {
           // One retry at a time; focus goes to the heading only when it worked.
           event.currentTarget.disabled = true;
           const outcome = await load();
           const focus = outcome === 'failed' ? slot.querySelector('[role="alert"]') : slot.querySelector('h2');
           if (outcome !== 'failed') focus?.setAttribute('tabindex', '-1');
           focus?.focus();
-        } }, 'Try again')));
+        } })));
       return 'failed';
     }
   };

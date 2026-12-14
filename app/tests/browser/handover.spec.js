@@ -81,7 +81,7 @@ test('the holder offers a page to another account, then withdraws the offer', as
   await accountInput.press('Enter');
   await expect(page.locator('#handover-confirm')).toHaveText('Offer this page to @reader.example?');
   await expect(page.locator('#handover-confirm')).toBeFocused();
-  await expect(handover(page).getByRole('link', { name: 'Check their Bluesky profile (opens in a new tab)' })).toHaveAttribute('href', 'https://bsky.app/profile/reader.example');
+  await expect(handover(page).getByRole('link', { name: 'View profile (opens in a new tab)' })).toHaveAttribute('href', 'https://bsky.app/profile/reader.example');
   // Controls the lookup disabled are usable again, including the reused Funding ones.
   await openTab(page, 'Funding');
   await expect(page.getByRole('button', { name: 'Add funding', exact: true })).toBeEnabled();
@@ -102,7 +102,7 @@ test('the holder offers a page to another account, then withdraws the offer', as
   await namedButton(handover(page), 'Check again').click();
   await expect(page.getByText('@reader.example hasn’t started their page yet.', { exact: true })).toBeVisible();
 
-  await namedButton(handover(page), 'Withdraw the offer').click();
+  await namedButton(handover(page), 'Withdraw offer').click();
   await expect(page.getByText('Offer withdrawn.', { exact: true })).toBeVisible();
   await expect(handover(page).getByLabel('Their Bluesky account', { exact: true })).toBeVisible();
   expect(account.writes).toHaveLength(2);
@@ -122,8 +122,9 @@ test('the offered account sees the offer on the public page, and nobody else doe
   await page.evaluate((did) => localStorage.setItem('itfti.signedInDid', did), reader);
   await page.reload();
   const prompt = page.getByRole('complementary', { name: 'Offered to you' });
-  await expect(prompt).toContainText(`${holderName} offered this page to your account.`);
-  await expect(prompt.getByRole('link', { name: 'Start your page from this one' })).toHaveAttribute('href', startUrl);
+  await expect(prompt).toContainText(`${holderName} offered you this page.`);
+  await expect(prompt).toContainText(`Don’t want it? Tell ${holderName}.`);
+  await expect(prompt.getByRole('link', { name: 'Start your page from it' })).toHaveAttribute('href', startUrl);
 });
 
 test('the offered account starts its own page, then adopts the theory from its tab and brings funding across', async ({ page, mockAccount }) => {
@@ -134,16 +135,16 @@ test('the offered account starts its own page, then adopts the theory from its t
 
   const panel = page.getByRole('region', { name: `Starting from ${mapleDesk.project.name}` });
   await expect(panel).toBeFocused();
-  await expect(panel).toContainText('One funding entry is copied as a draft.');
+  await expect(panel).toContainText('1 funding draft: review it under Funding after publishing.');
   await expect(panel.getByRole('link', { name: 'Read it (opens in a new tab)' })).toHaveAttribute('href', `/project/${encodeURIComponent(owner)}/${projectKey}/toc/${recentKey}`);
   await expect(page.getByLabel('Project name', { exact: true })).toHaveValue(mapleDesk.project.name);
   // The old page was the project's own, so the new one is too, unless ticked.
   await expect(page.getByRole('checkbox', { name: "I don't run this project" })).not.toBeChecked();
-  await expect(page.getByText('Leave this unticked if your account runs the project.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Tick if you don’t run it either.', { exact: false })).toBeVisible();
   await expect(panel.getByRole('radio', { name: /Publish it as your project’s theory of change/ })).toBeChecked();
   // A stated theory can't become someone else's outside reading.
   await expect(panel.getByRole('radio', { name: /Keep it as/ })).toHaveCount(0);
-  await expect(panel).toContainText('Also copied: a theory of change another account reconstructed, which this page lists.');
+  await expect(panel).toContainText('Also copied (1)');
   await expect(panel).toContainText(`${holderName} (@maple-desk.example) offered you this page.`);
   await expect(panel).toContainText('External Maple reading, by @reader.example');
 
@@ -291,10 +292,10 @@ test('the holder marks the page moved, and the new page then says where it start
   await page.goto(`/project/${encodeURIComponent(owner)}/${projectKey}`);
   await expect(page.getByRole('heading', { level: 1, name: 'This page moved' })).toBeVisible();
   await page.goto(newPublic);
-  await expect(page.locator('.record-origin')).toHaveText(`This page started from ${mapleDesk.project.name}, a page ${holderName} made. That page now links here.`);
+  await expect(page.locator('.record-origin')).toHaveText(`Moved here from ${mapleDesk.project.name} (${holderName}).`);
   await expect(page.locator('.record-source > h2 + p + .record-origin')).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Reconstructed by others' })).toBeVisible();
-  await expect(page.getByText('Reconstructed by @maple-desk.example')).toBeVisible();
+  await expect(page.getByText('Reconstructed by @maple-desk.example', { exact: true })).toBeVisible();
 });
 
 test('the holder isn’t offered a page that doesn’t start from theirs', async ({ page, mockAccount }) => {
@@ -346,11 +347,11 @@ test('withdrawing after their page exists asks first, and their editor then says
   }, reader);
   await page.goto(editorProjectUrl);
   await openTab(page, 'Handover and removal');
-  await namedButton(handover(page), 'Withdraw the offer').click();
+  await namedButton(handover(page), 'Withdraw offer').click();
   await expect(page.locator('#withdraw-warning')).toBeFocused();
   await expect(page.locator('#withdraw-warning')).toHaveText('@reader.example has already published a page from this one. If you withdraw, their page stays, but this page won’t link to it.');
   expect(account.writes).toEqual([]);
-  await namedButton(handover(page), 'Withdraw the offer').click();
+  await namedButton(handover(page), 'Withdraw offer').click();
   await expect(page.getByText('Offer withdrawn.', { exact: true })).toBeVisible();
   expect(account.writes[0].body.record).not.toHaveProperty('offeredTo');
 });
@@ -378,8 +379,8 @@ test('Your projects lists pages offered to you, then says when you have started 
     $type: projectCollection, name: 'Maple Desk (own account)', movedFrom: oldUri, createdAt: '2026-12-05T10:00:00Z',
   }, reader);
   await page.reload();
-  await expect(offered).toContainText(`You started your page: open it. ${holderName} still needs to mark theirs moved.`);
-  await expect(offered.getByRole('link', { name: 'open it' })).toHaveAttribute('href', `/projects/edit/${newKey}`);
+  await expect(offered).toContainText(`Waiting for ${holderName}`);
+  await expect(offered.getByRole('link', { name: 'Open your page' })).toHaveAttribute('href', `/projects/edit/${newKey}`);
   expect(account.writes).toEqual([]);
 });
 
@@ -404,7 +405,7 @@ test('the holder’s offer says where the other account will see it', async ({ p
   const account = await mockAccount({ existing: true });
   offerTo(account, reader);
   await page.goto(editorProjectUrl);
-  await expect(handover(page)).toContainText('It shows on their Notifications and Your projects pages when they sign in with @reader.example.');
+  await expect(handover(page)).toContainText('They’ll see it when they sign in. We don’t email them: send this link.');
 });
 
 test('Notifications groups what needs the account by what it asks, and marks only unseen events new', async ({ page, mockAccount }) => {
@@ -418,11 +419,12 @@ test('Notifications groups what needs the account by what it asks, and marks onl
   await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeFocused();
   const step = page.getByRole('region', { name: 'Waiting for you' });
   await expect(step.getByRole('listitem')).toHaveCount(1);
-  await expect(step).toContainText(`New: ${mapleDesk.project.name}, offered by ${holderName}.`);
-  await expect(step).toContainText('Page updated 6 December 2026');
+  await expect(step).toContainText(`New ${mapleDesk.project.name}, offered by ${holderName}.`);
+  await expect(step.locator('time')).toHaveText('6 December 2026');
   await expect(step.getByRole('link', { name: `Start your page from ${mapleDesk.project.name}` })).toHaveAttribute('href', startUrl);
   const named = page.getByRole('region', { name: 'Projects that name you' });
-  await expect(named).toContainText('New: Repair Café names you as a contributor.');
+  await expect(named).toContainText('New Repair Café names you as a contributor.');
+  await expect(named.getByRole('link', { name: 'Your profile', exact: true })).toHaveAttribute('href', /^\/profile\//);
   await expect(named.getByRole('link', { name: 'Confirm your part in Repair Café' })).toHaveAttribute('href', /^\/contributions\/new\?project=/);
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
   // An edit to a page already seen doesn't make it new again.
@@ -431,14 +433,14 @@ test('Notifications groups what needs the account by what it asks, and marks onl
   }, contributor);
   await page.reload();
   await expect(named).toContainText('Repair Café names you as a contributor.');
-  await expect(page.locator('main')).not.toContainText('New:');
+  await expect(page.locator('main .notification .badge')).toHaveCount(0);
   // Once they've started their page, the offer waits on the holder instead.
   account.store(projectCollection, newKey, {
     $type: projectCollection, name: 'Maple Desk (own account)', movedFrom: oldUri, createdAt: '2026-12-09T10:00:00Z',
   }, reader);
   await page.reload();
   await expect(page.getByRole('region', { name: 'Waiting for you' })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Waiting for someone else' })).toContainText(`You started your page: open it. ${holderName} still needs to mark theirs moved.`);
+  await expect(page.getByRole('region', { name: 'Waiting for someone else' })).toContainText(`Waiting for ${holderName}`);
   expect(account.writes).toEqual([]);
 });
 
@@ -446,17 +448,17 @@ test('the navigation counts what is new, and the holder sees offers still waitin
   const account = await mockAccount({ existing: true });
   offerTo(account, reader);
   await page.goto('/notifications');
-  await expect(page.getByRole('region', { name: 'Waiting for someone else' })).toContainText(`${mapleDesk.project.name}, offered to @reader.example. They haven’t started their page yet.`);
+  await expect(page.getByRole('region', { name: 'Waiting for someone else' })).toContainText(`${mapleDesk.project.name} Offered to @reader.example: not started`);
   account.store(projectCollection, newKey, {
     $type: projectCollection, name: 'Maple Desk (own account)', movedFrom: oldUri, createdAt: '2026-12-05T10:00:00Z',
   }, reader);
   // A write elsewhere in the app would clear the cached count; a new page load does too.
   await page.goto('/privacy');
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
-  await expect(nav.getByRole('link', { name: 'Notifications (1 new)' })).toBeVisible();
-  await nav.getByRole('link', { name: 'Notifications (1 new)' }).click();
+  await expect(nav.getByRole('link', { name: 'Notifications 1 new', exact: true })).toBeVisible();
+  await nav.getByRole('link', { name: 'Notifications 1 new', exact: true }).click();
   const step = page.getByRole('region', { name: 'Waiting for you' });
-  await expect(step).toContainText(`New: @reader.example started their page from ${mapleDesk.project.name}: Maple Desk (own account).`);
+  await expect(step).toContainText(`New @reader.example started their page from ${mapleDesk.project.name}: Maple Desk (own account).`);
   await expect(step.getByRole('link', { name: `Mark ${mapleDesk.project.name} moved` })).toHaveAttribute('href', `${editorProjectUrl}#handover`);
   await expect(nav.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
 });
@@ -477,7 +479,7 @@ test('Notifications lists projects that show your reconstruction, and the naviga
   }, contributor);
   await page.goto('/notifications');
   const listed = page.getByRole('region', { name: 'Projects that list your reconstruction' });
-  await expect(listed).toContainText('New: Repair Café lists your reconstruction “How the desk helps”.');
+  await expect(listed).toContainText('New Repair Café lists your reconstruction “How the desk helps”.');
   await expect(listed.getByRole('button')).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Notifications', exact: true })).toHaveAttribute('aria-current', 'page');
   await page.goto('/projects/edit');

@@ -1,4 +1,4 @@
-import { el, link, notice } from './dom.js';
+import { badge, button, buttonGroup, buttonLink, collapse, el, link, notice } from './dom.js';
 import { CONTACT_EMAIL, CONTACT_MAIL } from './config.js';
 import { httpsUrl, profilePath, validDid } from './profile.js';
 import { linkedText, reportView } from './views.js';
@@ -28,20 +28,25 @@ function section(title, ...body) {
   return el('section', { className: 'work-section' }, el('h2', {}, title), body);
 }
 
+// "Couldn't load." and a Try again button, for a part of the page that can
+// be read again on its own.
+function loadFailed(text, onRetry) {
+  return el('p', { className: 'hint load-failed', role: 'status' }, text, ' ', button('Try again', { kind: 'secondary', size: 'sm', onClick: onRetry }));
+}
+
 // The owner's view of their own page: next steps visitors never see. The
 // signed-in hint lives on this device and isn't a sign-in, so the panel names
 // the account it was left for; the editor checks the real sign-in.
 export function ownerPanel(handle, ...body) {
   return el('aside', { className: 'project-offer owner-panel', 'aria-label': 'For you only' }, ...body,
-    typeof handle === 'string' && handle.startsWith('@') && el('p', { className: 'hint' }, `Signed in on this device as ${handle}.`));
+    typeof handle === 'string' && handle.startsWith('@') && el('p', { className: 'hint' }, `You: ${handle}`));
 }
 
-// What a page doesn't have yet, each with a link to add it.
-export function missingPanel(handle, noun, missing) {
-  return ownerPanel(handle,
-    el('p', {}, el('strong', {}, 'Only you see this.'), ` Your ${noun} doesn’t have yet:`),
-    el('ul', { className: 'owner-missing' }, missing.map(([href, label]) => el('li', {}, link(href, label)))),
-    el('p', { className: 'hint' }, 'Visitors don’t see empty sections.'));
+// What a page doesn't have yet, a button for each.
+export function missingPanel(handle, missing) {
+  const group = buttonGroup(...missing.map(([href, label]) => buttonLink(href, label, { kind: 'secondary', size: 'sm' })));
+  group.classList.add('owner-add');
+  return ownerPanel(handle, el('p', {}, el('strong', {}, 'Only you see this.')), group);
 }
 
 const linkCount = (count) => count === 1 ? '1 link' : `${count} links`;
@@ -86,7 +91,7 @@ function linkItem(entry, sameSupport) {
   const full = (entry.from !== entry.fromShort || entry.to !== entry.toShort) && el('p', {}, `${entry.from} → ${entry.to}.`);
   const details = linkDetails(entry).filter(Boolean);
   if (!full && !details.length) return el('li', {}, el('p', { className: 'toc-claim' }, line));
-  return el('li', {}, el('details', { className: 'toc-link' }, el('summary', {}, line), full, details));
+  return el('li', {}, collapse(line, { className: 'toc-link' }, full, details));
 }
 
 const sourcesOf = (record) => [...new Map(record.links.flatMap(({ evidence = [] }) => evidence)
@@ -95,41 +100,40 @@ const sourcesOf = (record) => [...new Map(record.links.flatMap(({ evidence = [] 
 // The diagram leads. Every link in words stays on the page, folded under it,
 // as the diagram's text alternative. A reconstruction says who wrote it first,
 // how it was made last, and what the project can do about it.
-function theoryContent(record, { holder = null, projectName = '', unclaimed = false, pageUrl = '' } = {}) {
+function theoryContent(record, { holder = null, projectName = '' } = {}) {
   const links = tocLinks(record);
   const sameSupport = new Set(links.map(({ support }) => support)).size === 1;
   const sources = sourcesOf(record);
-  const name = projectName || 'The project';
-  const mailto = `${CONTACT_MAIL}?subject=${encodeURIComponent(`${projectName || 'A project'} on ItFtI`)}${pageUrl
-    ? `&body=${encodeURIComponent(`I run ${projectName || 'this project'}. About this page: ${window.location.origin}${pageUrl}`)}` : ''}`;
+  const name = projectName || 'the project';
   return [
-    holder && el('p', { className: 'toc-byline' }, `Written by ${holder.label || holder.name}. ${name} hasn’t confirmed it.`),
+    holder && el('p', { className: 'toc-byline' }, `Reconstructed by ${holder.label || holder.name}. Not confirmed by ${name}.`),
     el('p', { className: 'hint' }, record.createdAt && ['Published ', recordDate(record.createdAt)], record.createdAt && record.period && ' · ', record.period),
     record.uncertainty && el('p', { className: 'toc-uncertainty' }, el('strong', {}, 'Main uncertainty: '), record.uncertainty),
     el('p', { className: 'toc-support' }, supportLine(record),
       supportCounts(record).some(({ label }) => label !== 'not checked yet')
-        && el('span', { className: 'hint' }, 'Support labels are the author’s judgement, with reasons. They are not measurements.')),
+        && el('span', { className: 'hint' }, 'The author’s judgement, not measurements.')),
     links.length > 0 && theoryDiagram(record),
-    links.length > 0 && el('details', { className: 'toc-words' },
-      el('summary', {}, `Every link in words (${links.length})`),
+    links.length > 0 && collapse(`All links as text (${links.length})`, { className: 'toc-words' },
       el('ol', { className: 'toc-claims', 'aria-label': 'Theory of change in words' }, links.map((entry) => linkItem(entry, sameSupport)))),
     holder && el('section', { className: 'toc-about', 'aria-label': 'About this reconstruction' },
-      el('h3', {}, 'How it was reconstructed'),
-      el('p', {}, `${holder.name} wrote it from outside the project.`),
-      record.method ? el('p', {}, record.method) : el('p', { className: 'hint' }, 'It doesn’t say how it was made.'),
-      sources.length > 0 && el('p', {}, 'Sources it cites: ', sources.map((source, index) => [index > 0 && ', ', sourceLink(source)]), '.')),
-    unclaimed && el('section', { className: 'toc-next', 'aria-labelledby': 'toc-next-title' },
-      el('h3', { id: 'toc-next-title' }, `Run ${projectName || 'this project'}?`),
-      el('p', {}, 'Email ', link(mailto, CONTACT_EMAIL), ' to have this page handed to your account. You can then publish this reconstruction as your own, correct it, or add evidence for links not checked yet.'),
-      el('p', { className: 'hint' }, 'Your account is a Bluesky account. ', link('/#account-creation', 'How accounts work'), '.')),
+      collapse('How it was reconstructed',
+        el('p', {}, `${holder.name} wrote it from outside the project.`),
+        record.method ? el('p', {}, record.method) : el('p', { className: 'hint' }, 'It doesn’t say how it was made.'),
+        sources.length > 0 && el('p', {}, 'Sources it cites: ', sources.map((source, index) => [index > 0 && ', ', sourceLink(source)]), '.'))),
   ];
+}
+
+// The one way to ask for an unclaimed page: an email to ItFtI, saying which page.
+function claimMailto(projectName = '', pageUrl = '') {
+  return `${CONTACT_MAIL}?subject=${encodeURIComponent(`${projectName || 'A project'} on ItFtI`)}${pageUrl
+    ? `&body=${encodeURIComponent(`I run ${projectName || 'this project'}. About this page: ${window.location.origin}${pageUrl}`)}` : ''}`;
 }
 
 // On an unclaimed page, what the outside account linked is said to be theirs,
 // and its support link isn't shown: nobody should give through a route the
 // project didn't set (itfti-website#147).
 export function projectDetails(record, holder = null) {
-  const linkedBy = record.unclaimed && holder && el('p', { className: 'hint' }, `Linked by ${holder.label || holder.name}, not by ${record.name}.`);
+  const linkedBy = record.unclaimed && holder && el('p', { className: 'linked-by' }, badge(`Linked by ${holder.label || holder.name}`));
   return [
     record.summary && el('p', { className: 'work-summary' }, linkedText(record.summary)),
     record.status && el('p', { className: 'hint' }, 'Status: ', record.status),
@@ -137,9 +141,9 @@ export function projectDetails(record, holder = null) {
     record.links?.length > 0 && section('Project links', linkedBy, el('ul', { className: 'plain-links' },
       record.links.map(entry => el('li', {}, link(httpsUrl(entry.url), entry.label))))),
     record.reports?.length > 0 && section('Reports & learning', linkedBy && linkedBy.cloneNode(true),
-      el('p', { className: 'hint reports-note' }, 'Report bases are declared by the author; see each report for its review.'),
+      el('p', { className: 'hint reports-note' }, 'Basis set by the author.'),
       el('ul', { className: 'reports' }, record.reports.map(reportView))),
-    record.supportProfile && !record.unclaimed && section('Support', link(httpsUrl(record.supportProfile), 'How to support this project')),
+    record.supportProfile && !record.unclaimed && section('Support', buttonLink(httpsUrl(record.supportProfile), 'Support this project')),
   ];
 }
 
@@ -180,7 +184,7 @@ export function fundingItem({ record }) {
 // Said in full on unclaimed pages, and in the editor's preview of them.
 export function fundingAttribution(holder, projectName) {
   return el('p', { className: 'funding-attribution' },
-    `${holder || 'The account that made this page'} says ${projectName || 'this project'} received or applied for this funding. ${projectName || 'The project'} hasn’t confirmed it. Each entry links to its evidence.`);
+    `Stated by ${holder || 'the account that made this page'}. Not confirmed by ${projectName || 'the project'}.`);
 }
 
 // On an unclaimed page the holder's statements show only with public evidence,
@@ -191,7 +195,7 @@ export function fundingSection(entries, { unclaimed = false, holder = '', projec
   const other = sorted.filter(({ record }) => record.outcome !== 'awarded');
   if (!sorted.length) return null;
   return section('Funding',
-    unclaimed ? fundingAttribution(holder, projectName) : el('p', { className: 'hint' }, 'Stated by the project.'),
+    unclaimed ? fundingAttribution(holder, projectName) : el('p', {}, badge('Stated by the project')),
     awarded.length > 0 && [el('h3', { className: 'funding-group' }, 'Awarded'),
       el('ul', { className: 'plain-links funding-list' }, awarded.map(fundingItem))],
     other.length > 0 && [el('h3', { className: 'funding-group' }, 'Other applications'),
@@ -210,26 +214,28 @@ async function showFunding(slot, api, did, projectUri, project, holder, onShown 
     return count;
   } catch {
     if (slot.isConnected) {
-      slot.replaceChildren(el('p', { className: 'hint', role: 'status' }, 'Funding could not be loaded. ',
-        el('button', { type: 'button', className: 'text-button', onClick: async () => {
-          await showFunding(slot, api, did, projectUri, project, holder, onShown);
-          // Keep focus here: the section on success, else the new Try again.
-          const target = slot.querySelector('h2') || slot.querySelector('button');
-          if (target) {
-            if (target.tagName === 'H2') target.setAttribute('tabindex', '-1');
-            target.focus();
-          } else slot.parentElement?.querySelector('.owner-missing a')?.focus();
-        } }, 'Try again')));
+      slot.replaceChildren(loadFailed('Couldn’t load funding.', async () => {
+        await showFunding(slot, api, did, projectUri, project, holder, onShown);
+        // Keep focus here: the section on success, else the new Try again.
+        const target = slot.querySelector('h2') || slot.querySelector('button');
+        if (target) {
+          if (target.tagName === 'H2') target.setAttribute('tabindex', '-1');
+          target.focus();
+        } else slot.parentElement?.querySelector('.owner-add a')?.focus();
+      }));
     }
     onShown(null);
     return null;
   }
 }
 
+// The holder's edit button. Its name starts with what it shows, "Edit".
+const editButton = (href, label) => buttonLink(href, 'Edit', { kind: 'quiet', size: 'sm', className: 'owner-edit', 'aria-label': label });
+
 export function projectByline(did, label, project, editPath = '') {
   return el('p', { className: 'hint project-byline' },
     'Published by ', link(profilePath(did), label), '. Updated ', lastUpdate(project), '.',
-    editPath && [' ', link(editPath, 'Edit this project', { className: 'owner-edit' })]);
+    editPath && [' ', editButton(editPath, 'Edit this project')]);
 }
 
 // Names who published the record. A claimed page already gives the date in
@@ -240,14 +246,14 @@ export function projectSource(project, projectUri, source, onRefresh, publisher 
     el('h2', {}, 'About this record'),
     el('p', {}, project.unclaimed
       ? `Published by ${who}the account that made this page, not by the project. Claims and linked reports belong to their authors; ItFtI does not certify them.`
-      : `Published by ${who}the account that runs this project. Claims and linked reports belong to their authors; ItFtI does not certify them.`),
+      : `${publisher ? `Published by ${publisher}. ` : ''}Not certified by ItFtI.`),
     project.unclaimed && el('p', {}, 'Updated ', lastUpdate(project), '.'),
-    source && link(source, 'Read the source record'),
-    el('p', { className: 'record-uri' }, projectUri),
-    el('button', { className: 'text-button', type: 'button', onClick: onRefresh }, 'Refresh from source'));
+    buttonGroup(source && buttonLink(source, 'Source record', { kind: 'quiet', size: 'sm' }),
+      button('Refresh', { kind: 'quiet', size: 'sm', onClick: onRefresh })),
+    collapse('Record address', el('p', { className: 'record-uri' }, projectUri)));
 }
 
-export async function contributorSection(api, contributors, unclaimed, projectUri = '') {
+export async function contributorSection(api, contributors, unclaimed, projectUri = '', holderName = '') {
   const names = await Promise.all([...new Set(contributors)].map(async did => {
     if (suppressedDids.has(did) || contributorHidden(projectUri, did)) return null;
     // A contributor is named by handle. A value that isn't a DID is left out.
@@ -261,24 +267,24 @@ export async function contributorSection(api, contributors, unclaimed, projectUr
     return el('li', {}, link(profilePath(did), label), part && confirmedLine(part.record));
   }));
   return names.some(Boolean) ? section('Contributors',
-    el('p', { className: 'hint' }, unclaimed ? 'Named by the account that made this page.' : 'Named by the project.'),
+    el('p', {}, badge(!unclaimed ? 'Named by the project' : holderName ? `Named by ${holderName}` : 'Named by the account that made this page')),
     el('ul', { className: 'plain-links' }, names)) : null;
 }
 
-async function showContributors(slot, api, project, projectUri) {
-  const view = await contributorSection(api, project.contributors, project.unclaimed, projectUri);
+async function showContributors(slot, api, project, projectUri, holder) {
+  const view = await contributorSection(api, project.contributors, project.unclaimed, projectUri, holder?.label || holder?.name);
   if (slot.isConnected && view) slot.replaceChildren(view);
 }
 
-export function unclaimedNotice(project, holder, hasTheory) {
+export function unclaimedNotice(project, holder, hasTheory, pageUrl = '') {
   return el('aside', { className: 'project-disclosure', 'aria-label': 'Unclaimed project' },
     el('p', {}, el('strong', {}, holder.name),
       holder.did && holder.handle?.startsWith('@') && holder.handle !== holder.name && [' (', link(profilePath(holder.did), holder.handle), ')'],
       ' made this page. ',
       project.name, " hasn't claimed it",
       el('span', { className: 'project-reading-attribution', hidden: !hasTheory }, " and didn't write the theory of change below"), '.'),
-    el('p', {}, `If you run ${project.name} and want this page claimed, changed or removed, email `,
-      link(CONTACT_MAIL, CONTACT_EMAIL), '.'));
+    el('p', { className: 'claim-line' }, `Run ${project.name}? Ask for this page to be handed to you. `,
+      buttonLink(claimMailto(project.name, pageUrl), 'Email us', { kind: 'secondary', size: 'sm', 'aria-label': `Email us at ${CONTACT_EMAIL}` })));
 }
 
 export function projectTheories(theories, projectUri, project) {
@@ -292,22 +298,24 @@ const theoryTitle = (holder) => holder ? `Theory of change, reconstructed by ${h
 
 // A project without a theory of change shows no theory section to visitors:
 // an absence is not news about the project. Its own address still says so.
-export function theorySection(record, holder, { version = false, projectName = '', pageUrl = '' } = {}) {
+export function theorySection(record, holder, { version = false, projectName = '' } = {}) {
   const kind = holder ? 'reconstructed theory of change' : 'stated theory of change';
   if (!record && !version) return null;
-  return section(theoryTitle(holder), record ? [
+  const view = section(theoryTitle(holder), record ? [
     el('h3', {}, record.title),
-    theoryContent(record, { holder, projectName, unclaimed: !!holder, pageUrl }),
+    theoryContent(record, { holder, projectName }),
   ] : el('p', {}, `No ${kind} at this address.`));
+  view.classList.add('toc-section');
+  return view;
 }
 
 // Only for the signed-in account that holds the project.
 function startTheory(holder, key, handle) {
   return ownerPanel(handle,
     el('p', {}, el('strong', {}, 'Only you see this.'), ' ', holder ? 'You haven’t reconstructed this project’s theory of change yet.'
-      : 'You haven’t published a theory of change for this project yet.'),
-    link(`/projects/edit/${encodeURIComponent(key)}?add=${holder ? 'reading' : 'theory'}`,
-      holder ? 'Add a reconstructed theory of change' : 'Add a theory of change', { className: 'button secondary' }));
+      : 'No theory of change yet.'),
+    buttonLink(`/projects/edit/${encodeURIComponent(key)}?add=${holder ? 'reading' : 'theory'}`,
+      holder ? 'Add a reconstructed theory of change' : 'Add a theory of change', { kind: 'secondary' }));
 }
 
 async function showTheory(slot, api, did, key, projectUri, project, holder, handle) {
@@ -326,7 +334,13 @@ async function showTheory(slot, api, did, key, projectUri, project, holder, hand
     return current?.record;
   } catch {
     if (slot.isConnected) {
-      slot.replaceChildren(section(theoryTitle(holder), notice('Theories of change could not be loaded.', true)));
+      slot.replaceChildren(section(theoryTitle(holder), loadFailed('Couldn’t load.', async () => {
+        await showTheory(slot, api, did, key, projectUri, project, holder, handle);
+        // Keep focus here: the first heading on success, else the new Try again.
+        const target = slot.querySelector('.load-failed button') || slot.querySelector('h2');
+        if (target?.tagName === 'H2') target.setAttribute('tabindex', '-1');
+        target?.focus();
+      })));
     }
   }
 }
@@ -357,7 +371,7 @@ async function readingView(api, reference, projectUris, projectName = '') {
     throw error;
   }
   if (record.view !== 'inferred' || !projectUris.includes(record.project.uri)) return null;
-  return el('details', { className: 'toc-reading' }, el('summary', {}, label),
+  return collapse(label, { className: 'toc-reading' },
     el('h3', {}, record.title), theoryContent(record, { holder: { name: author }, projectName }));
 }
 
@@ -367,7 +381,7 @@ async function showReadings(slot, api, readings, projectUris, projectName = '') 
   const views = await Promise.all(readings.map(reference => readingView(api, reference, projectUris, projectName)));
   if (slot.isConnected && views.some(Boolean)) {
     slot.replaceChildren(section('Reconstructed by others',
-      projectName && el('p', { className: 'hint' }, `${projectName} lists these. Other accounts wrote them; ${projectName} hasn’t confirmed them.`), views));
+      projectName && el('p', {}, badge(`Not confirmed by ${projectName}`)), views));
   }
 }
 
@@ -418,18 +432,17 @@ async function verifiedOrigin(api, project, projectUri) {
 function showOrigin(main, origin) {
   const published = main.querySelector('.record-source > h2 + p');
   if (!origin || !published) return;
-  published.after(el('p', { className: 'record-origin' }, 'This page started from ',
-    link(projectPath(origin.did, origin.key), origin.pageName), `, a page ${origin.name} made. That page now links here.`));
+  published.after(el('p', { className: 'record-origin' }, 'Moved here from ',
+    link(projectPath(origin.did, origin.key), origin.pageName), ` (${origin.name}).`));
 }
 
 // Shown only to the account a page is offered to. The hint is not a sign-in;
 // the editor checks the offer against the real session.
 function offerPrompt(project, projectUri, holderName) {
   return el('aside', { className: 'project-offer', 'aria-label': 'Offered to you' },
-    el('p', {}, el('strong', {}, `${holderName} offered this page to your account.`),
-      ' Start your own page from it and choose what to keep. Then they mark this page moved, and anyone who opens it finds a link to yours.'),
-    link(`/projects/edit/new?from=${encodeURIComponent(projectUri)}`, 'Start your page from this one', { className: 'button' }),
-    el('p', { className: 'hint' }, 'If you don’t want it, tell them. They can withdraw the offer.'));
+    el('p', {}, el('strong', {}, `${holderName} offered you this page.`)),
+    buttonLink(`/projects/edit/new?from=${encodeURIComponent(projectUri)}`, 'Start your page from it'),
+    el('p', { className: 'hint' }, `Don’t want it? Tell ${holderName}.`));
 }
 
 // A project that names this person, with who named them. An unclaimed page's
@@ -454,8 +467,8 @@ export function otherPartItem(part, own, { checked = true } = {}) {
     partDetails(part.record) && el('p', { className: 'hint' }, partDetails(part.record)),
     el('p', { className: 'contribution-source' }, checked ? `Described by them. ${name} doesn’t list them as a contributor.` : 'Described by them.'),
     own && ref && el('p', { className: 'part-actions' },
-      link(confirmPath(partProject(part.record)), 'Change your part', { className: 'text-button', 'aria-label': `Change your part in ${name}` }),
-      link(confirmPath(partProject(part.record), { remove: true }), 'Remove your part', { className: 'text-button', 'aria-label': `Remove your part in ${name}` })));
+      buttonLink(confirmPath(partProject(part.record)), 'Change your part', { kind: 'quiet', size: 'sm', 'aria-label': `Change your part in ${name}` }),
+      buttonLink(confirmPath(partProject(part.record), { remove: true }), 'Remove your part', { kind: 'quiet', size: 'sm', 'aria-label': `Remove your part in ${name}` })));
 }
 
 // Only for the person named, on their own profile. The hint is not a sign-in:
@@ -473,9 +486,9 @@ function namedPrompt(named, did, parts, handle) {
         el('p', {}, el('strong', {}, record.name)),
         parts.has(uri)
           ? el('p', { className: 'part-actions' },
-            link(confirmPath(uri), 'Change your part', { className: 'text-button', 'aria-label': `Change your part in ${record.name}` }),
-            link(confirmPath(uri, { remove: true }), 'Remove your part', { className: 'text-button', 'aria-label': `Remove your part in ${record.name}` }))
-          : link(confirmPath(uri), `Confirm your part in ${record.name}`, { className: 'button secondary small' }),
+            buttonLink(confirmPath(uri), 'Change your part', { kind: 'quiet', size: 'sm', 'aria-label': `Change your part in ${record.name}` }),
+            buttonLink(confirmPath(uri, { remove: true }), 'Remove your part', { kind: 'quiet', size: 'sm', 'aria-label': `Remove your part in ${record.name}` }))
+          : buttonLink(confirmPath(uri), `Confirm your part in ${record.name}`, { kind: 'secondary', size: 'sm' }),
         el('p', {}, link(mailto(record, href), `Ask to hide me on ${record.name}`)));
     })),
     el('p', { className: 'hint' }, 'Don’t want to be shown on one? Ask ItFtI to hide it: we stop showing you on that project’s page and on this list. The project’s own record isn’t changed. The hide links open an email; you can also write to ', link(CONTACT_MAIL, CONTACT_EMAIL), ' with the project’s address.'));
@@ -529,16 +542,15 @@ async function showContributions(slot, api, did, { hasProfile = true, handle = '
       el('ul', { className: 'plain-links project-list' }, others.map(({ part, checked }) => otherPartItem(part, own, { checked })))));
   } catch {
     if (slot.isConnected) {
-      slot.append(el('p', { className: 'hint', role: 'status' }, 'Projects that name this person could not be loaded. ',
-        el('button', { type: 'button', className: 'text-button', onClick: async () => {
-          await showContributions(slot, api, did, { hasProfile, handle });
-          // Keep focus in the section: its heading on success, else the new Try again.
-          const heading = slot.querySelector('h2');
-          if (heading) {
-            heading.setAttribute('tabindex', '-1');
-            heading.focus();
-          } else slot.querySelector('button')?.focus();
-        } }, 'Try again')));
+      slot.append(loadFailed('Couldn’t load contributions.', async () => {
+        await showContributions(slot, api, did, { hasProfile, handle });
+        // Keep focus in the section: its heading on success, else the new Try again.
+        const heading = slot.querySelector('h2');
+        if (heading) {
+          heading.setAttribute('tabindex', '-1');
+          heading.focus();
+        } else slot.querySelector('button')?.focus();
+      }));
     }
   }
 }
@@ -564,21 +576,20 @@ export async function showProfileProjects(main, api, did, { hasProfile = true, r
       const projects = (await api.listProjects(did)).filter(({ record: project }) => !project.movedTo);
       if (!slot.isConnected) return;
       const missing = own ? gaps(projects) : [];
-      slot.replaceChildren(...[missing.length && missingPanel(handle, 'profile', missing),
+      slot.replaceChildren(...[missing.length && missingPanel(handle, missing),
         projects.length && section('Projects', el('ul', { className: 'plain-links project-list' }, projects.map(({ key, record: project }) =>
           projectListItem(projectPath(did, key), project))))].filter(Boolean));
     } catch {
       if (!slot.isConnected) return;
       const missing = own ? gaps(null) : [];
-      slot.replaceChildren(...[missing.length && missingPanel(handle, 'profile', missing),
-        el('p', { className: 'hint', role: 'status' }, 'Projects could not be loaded. ',
-          el('button', { type: 'button', className: 'text-button', onClick: async () => {
-            await draw();
-            // Keep focus here: the Projects heading on success, else the new Try again.
-            const target = slot.querySelector('h2') || slot.querySelector('[role="status"] button') || slot.querySelector('.owner-missing a');
-            if (target?.tagName === 'H2') target.setAttribute('tabindex', '-1');
-            target?.focus();
-          } }, 'Try again'))].filter(Boolean));
+      slot.replaceChildren(...[missing.length && missingPanel(handle, missing),
+        loadFailed('Couldn’t load projects.', async () => {
+          await draw();
+          // Keep focus here: the Projects heading on success, else the new Try again.
+          const target = slot.querySelector('h2') || slot.querySelector('[role="status"] button') || slot.querySelector('.owner-add a');
+          if (target?.tagName === 'H2') target.setAttribute('tabindex', '-1');
+          target?.focus();
+        })].filter(Boolean));
     }
   };
   await draw();
@@ -586,14 +597,15 @@ export async function showProfileProjects(main, api, did, { hasProfile = true, r
 
 export async function publicProject(main, api, path, options = {}) {
   document.title = 'Project · ItFtI';
-  main.classList.add('project-page');
+  // project-view marks the public page only; the editor shares project-page.
+  main.classList.add('project-page', 'project-view');
   const route = parseProjectPath(path);
   if (!route) {
     main.append(el('h1', {}, 'This project address is incomplete'));
     return;
   }
   const { actor, key, theoryKey } = route;
-  main.append(notice('Reading the project from the account that holds it…'));
+  main.append(notice('Loading…'));
   try {
     const did = await api.resolveDid(actor);
     if (!main.isConnected) return;
@@ -613,8 +625,9 @@ export async function publicProject(main, api, path, options = {}) {
       // account isn't hidden. Otherwise the page just says it moved.
       const moved = await verifiedMove(api, project, `at://${did}/${PROJECT}/${key}`);
       if (!main.isConnected) return;
-      main.replaceChildren(el('h1', {}, 'This page moved'), ...(moved ? [el('p', { className: 'lede' },
-        link(projectPath(moved.did, moved.key), `Go to ${moved.name}`), `, now held by ${moved.holder}.`)] : []));
+      main.replaceChildren(el('h1', {}, 'This page moved'), ...(moved ? [
+        el('p', { className: 'lede' }, buttonLink(projectPath(moved.did, moved.key), `Go to ${moved.name}`)),
+        el('p', { className: 'hint moved-holder' }, `Now held by ${moved.holder}`)] : []));
       return;
     }
     const projectUri = `at://${did}/${PROJECT}/${key}`;
@@ -633,7 +646,7 @@ export async function publicProject(main, api, path, options = {}) {
       const record = theory && validateProjectRecord(THEORY, theory.record);
       const selected = record?.project.uri === projectUri && allowsTheoryView(record.view, project) ? record : null;
       main.replaceChildren(...[el('h1', {}, project.name),
-        holder && unclaimedNotice(project, holder, !!selected), link(projectPath(did, key), 'Back to the project'),
+        holder && unclaimedNotice(project, holder, !!selected, projectPath(did, key)), link(projectPath(did, key), 'Back to the project'),
         theorySection(selected, holder, { version: true, projectName: project.name, pageUrl: projectPath(did, key) })].filter(Boolean));
       await previewRecords(main, api);
       return;
@@ -641,15 +654,15 @@ export async function publicProject(main, api, path, options = {}) {
     const contributors = el('div');
     // Members' shared work, when a group holds the page (#117).
     const sharedWork = el('div');
-    const funding = el('div', {}, el('p', { className: 'hint' }, 'Reading funding…'));
+    const funding = el('div', {}, el('p', { className: 'hint' }, 'Loading…'));
     // What people using Hypercerts apps say about the page, after Funding (#140).
     const othersSay = el('div');
     const organisation = el('div', { className: 'organisation-slot' });
     const organisationEarly = organisationRead && await quickly(organisationRead);
     if (organisationEarly) organisation.replaceChildren(organisationView(organisationEarly, did));
-    const theory = el('div', {}, notice('Reading the theory of change…'));
+    const theory = el('div', {}, notice('Loading…'));
     const readings = el('div');
-    const disclosure = holder && unclaimedNotice(project, holder, false);
+    const disclosure = holder && unclaimedNotice(project, holder, false, projectPath(did, key));
     const refresh = () => {
       main.replaceChildren();
       void publicProject(main, api, path, options);
@@ -664,7 +677,7 @@ export async function publicProject(main, api, path, options = {}) {
     const ownHandle = own ? (holder ? holder.handle : publisher) : '';
     const missing = el('div');
     main.replaceChildren(...[el('h1', {}, project.name), disclosure || projectByline(did, publisher, project, own ? editPath : ''), organisation,
-      own && disclosure && el('p', { className: 'hint project-byline' }, link(editPath, 'Edit this page', { className: 'owner-edit' })),
+      own && disclosure && el('p', { className: 'hint project-byline' }, editButton(editPath, 'Edit this page')),
       offered, ...projectDetails(project, holder), own && missing, funding, othersSay, contributors, sharedWork, theory, readings,
       projectSource(project, projectUri, result.source, refresh, publisher || holder?.label)].filter(Boolean));
     // Funding decides the first gap, so the panel waits for it, and is drawn again after a retry.
@@ -675,14 +688,14 @@ export async function publicProject(main, api, path, options = {}) {
         !project.reports?.length && [`${editPath}#reports`, 'Link a report'],
         !project.supportProfile && !project.unclaimed && [`${editPath}#support`, 'Add a support link'],
       ].filter(Boolean);
-      missing.replaceChildren(...(gaps.length ? [missingPanel(ownHandle, 'page', gaps)] : []));
+      missing.replaceChildren(...(gaps.length ? [missingPanel(ownHandle, gaps)] : []));
     };
     const fundingShown = showFunding(funding, api, did, projectUri, project, holder, fillMissing);
     await Promise.all([
       showTheory(theory, api, did, key, projectUri, project, holder, ownHandle).then(record => {
         if (record && disclosure?.isConnected) disclosure.querySelector('.project-reading-attribution').hidden = false;
       }),
-      project.contributors?.length && showContributors(contributors, api, project, projectUri),
+      project.contributors?.length && showContributors(contributors, api, project, projectUri, holder),
       fundingShown,
       showHypercerts(othersSay, api, projectUri),
       showSharedWork(sharedWork, api, did, { path, onSignInAgain: options.signInAgain }),
@@ -697,7 +710,13 @@ export async function publicProject(main, api, path, options = {}) {
     // Say what each cited record is, once the sections that cite them are in.
     if (main.isConnected) await previewRecords(main, api);
   } catch (error) {
-    if (main.isConnected) main.replaceChildren(el('h1', {}, error instanceof InvalidProjectRecord
-      ? "This project record can't be shown" : 'The project could not be loaded'));
+    if (!main.isConnected) return;
+    if (error instanceof InvalidProjectRecord) main.replaceChildren(el('h1', {}, "This project record can't be shown"));
+    else {
+      main.replaceChildren(el('h1', { tabindex: '-1' }, 'Couldn’t load.'), buttonGroup(button('Try again', { kind: 'secondary', onClick: () => {
+        main.replaceChildren();
+        void publicProject(main, api, path, options);
+      } })));
+    }
   }
 }

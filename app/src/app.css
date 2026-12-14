@@ -1,0 +1,174 @@
+/* itfti-website#158: Tailwind CSS 4 and daisyUI 5 across the app.
+   styles.css keeps layout and type (DESIGN.md) in the lowest layer; buttons,
+   badges, collapsing sections and dialogs come from daisyUI, themed
+   below. No preflight and no daisyUI reset: styles.css is the base. */
+@layer legacy, theme, base, components, utilities;
+
+@import "./styles.css" layer(legacy);
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+/* The app's own modules are scanned. Only the daisyUI components listed below
+   are built, so words such as "label" or "footer" in the code don't turn into
+   components that Mermaid's SVG or the site footer would pick up. */
+@source "./*.js";
+
+/* Only the components the app uses; no reset, no noise texture. */
+@plugin "daisyui" {
+  themes: itfti --default;
+  include: rootcolor, button, badge, collapse, join, modal, loading;
+  logs: false;
+}
+
+/* DESIGN.md: one seal-red ink on paper, square, flat. Every status colour is
+   the ink too: status is said by rule weight and style, never by colour. */
+@plugin "daisyui/theme" {
+  name: "itfti";
+  default: true;
+  color-scheme: light;
+  --color-base-100: #f7f5f2;
+  --color-base-200: #f7f5f2;
+  --color-base-300: #f3e6e3;
+  --color-base-content: #890405;
+  --color-primary: #890405;
+  --color-primary-content: #f7f5f2;
+  --color-secondary: #5e0203;
+  --color-secondary-content: #f7f5f2;
+  --color-accent: #890405;
+  --color-accent-content: #f7f5f2;
+  --color-neutral: #890405;
+  --color-neutral-content: #f7f5f2;
+  --color-info: #890405;
+  --color-info-content: #f7f5f2;
+  --color-success: #890405;
+  --color-success-content: #f7f5f2;
+  --color-warning: #890405;
+  --color-warning-content: #f7f5f2;
+  --color-error: #890405;
+  --color-error-content: #f7f5f2;
+  --radius-selector: 0rem;
+  --radius-field: 0rem;
+  --radius-box: 0rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 2px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@theme {
+  --font-display: "Zilla Slab", Rockwell, serif;
+  --font-body: "Libre Franklin", system-ui, sans-serif;
+  --color-ink: #890405;
+  --color-ink-hover: #5e0203;
+  --color-paper: #f7f5f2;
+}
+
+/* daisyUI buttons in the slab style: Zilla Slab, ink fill, deep red on hover.
+   daisyUI 5 puts its components in nested layers inside Tailwind's utilities
+   layer, so overrides go in that layer too (a components layer would lose). */
+@layer utilities {
+  /* DESIGN.md App buttons: a 3px border, 12px 22px padding, at least 44px. */
+  .btn {
+    --size: 44px;
+    --btn-p: 22px;
+    --fontsize: 1.0625rem;
+    height: auto;
+    min-height: 44px;
+    padding-block: 12px;
+    border-width: 3px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    line-height: 1.2;
+    text-decoration: none;
+    transition: background-color .25s cubic-bezier(0.16, 1, 0.3, 1), color .25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .btn:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 4px; }
+  /* Smaller words and padding, the same 44px hit area. */
+  .btn-sm { --btn-p: 16px; --fontsize: 1rem; padding-block: 8px; }
+  .btn-primary:hover { --btn-bg: var(--color-ink-hover); --btn-border: var(--color-ink-hover); }
+  .btn-outline:hover { --btn-fg: var(--color-paper); }
+  /* Quiet: a text button lined up with the column, underlined, no fill. */
+  .btn-ghost {
+    padding-inline: 0;
+    border-width: 0;
+    text-decoration: underline;
+    text-underline-offset: .22em;
+    text-decoration-thickness: 2px;
+  }
+  .btn-ghost:hover { --btn-bg: transparent; --btn-border: transparent; color: var(--color-ink-hover); }
+  /* The byline's Edit is a bold text link in the line's own type; its
+     padding gives a 44px target without making the line taller. */
+  .project-byline .btn {
+    display: inline;
+    min-height: 0;
+    padding-block: 12px;
+    font: inherit;
+    font-weight: 600;
+    vertical-align: baseline;
+  }
+  /* Disabled stays in full ink: a dashed rule says "not now" (DESIGN.md). */
+  .btn:is(:disabled, [disabled], .btn-disabled, [aria-disabled=true]),
+  .btn:is(:disabled, [disabled], .btn-disabled, [aria-disabled=true]):hover {
+    --btn-bg: var(--color-paper);
+    --btn-border: var(--color-ink);
+    --btn-border-style: dashed;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    border-style: dashed;
+    opacity: 1;
+    cursor: not-allowed;
+    pointer-events: auto;
+    translate: none;
+  }
+  .btn-ghost:is(:disabled, [disabled]) { text-decoration-style: dashed; }
+
+  /* Badges are labels, not controls: a 1px rule, small sans. A long one
+     wraps like words, each line in its own tight rule, never a wide box. */
+  .badge {
+    display: inline;
+    height: auto;
+    padding: 2px 6px;
+    border-width: 1px;
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: .8125rem;
+    line-height: 2;
+    white-space: normal;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  /* Never flush against a control. */
+  .badge + .btn, .btn + .badge { margin-inline-start: 12px; }
+  .publish-state { margin-top: 12px; }
+
+  /* Collapsing sections: the label on the column edge, the chevron right
+     after it, nothing extra while closed. */
+  .collapse { width: auto; margin-block: 12px; }
+  .collapse > .collapse-title {
+    width: fit-content;
+    max-width: 100%;
+    min-height: 44px;
+    padding: 10px 28px 10px 0;
+    margin: 0;
+    cursor: pointer;
+  }
+  .collapse-arrow > .collapse-title::after { inset-inline-end: 6px; }
+  .collapse:has(> summary:focus-visible) { outline: none; }
+  .collapse > .collapse-title:focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
+  .collapse > .collapse-content { padding-inline: 0; }
+  /* Each link in words sits right under the one before. */
+  .collapse.toc-link { margin-block: 0; }
+  .collapse[open] > .collapse-content { padding-bottom: 8px; }
+}
+
+/* daisyUI's .btn display rule would beat the hidden attribute. */
+.btn[hidden], .badge[hidden] { display: none; }
+
+/* A row of buttons that wraps on small screens. */
+.button-group { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+/* Quiet buttons have no side padding, so they need a wider gap. */
+.button-group:has(> .btn-ghost) { column-gap: 24px; }
+
+@import "./ui-project-page.css";
+@import "./festive.css";
