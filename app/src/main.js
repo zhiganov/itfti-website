@@ -23,6 +23,7 @@ import { ownerPanel, publicProject, recordDate, showProfileProjects } from './pr
 import { organisationView, quickly, readOrganisation, showOrganisation } from './organisation.js';
 import { createOrganisationEditor } from './organisation-editor.js';
 import { editProject, listEditableProjects, PROJECTS_PATH, projectEditorPath } from './project-editor.js';
+import { editGuild, editSupport, guildEditRoute } from './guild-editor.js';
 import { validRkey } from './projects.js';
 import { collectReports, reportEditor } from './report-fields.js';
 import { AREA_PREFIX, areasField, publicArea } from './area-view.js';
@@ -68,8 +69,11 @@ function projectPageReturn(path) {
   return (validDid(actor) || validHandle(actor)) && validRkey(match[2]) ? path : null;
 }
 
+// Your projects and its editors: a project page, the guild, or a support.
 function projectEditRoute(path) {
   if (path === PROJECTS_PATH) return { list: true };
+  const guild = guildEditRoute(path);
+  if (guild) return guild;
   if (!path.startsWith(`${PROJECTS_PATH}/`)) return null;
   try {
     const key = decodeURIComponent(path.slice(PROJECTS_PATH.length + 1));
@@ -295,7 +299,7 @@ function loginView(main, message = '', { returnTo, account = '', signedOut = fal
     el('p', { className: 'lede' }, 'Sign in with the account that will hold your record.'),
     el('p', {}, 'ItFtI never sees your password.'),
     collapse('What ItFtI can change',
-      el('p', {}, 'The app asks to write profile, project, theory-of-change, funding and contribution records, and your organisation profile on Certified.')),
+      el('p', {}, 'The app asks to write profile, project, theory-of-change, funding, contribution, guild and support records, and your organisation profile on Certified.')),
     el('p', {}, 'Signed in before? Approve the new access.'),
   );
   const status = el('div', { 'aria-live': 'polite' });
@@ -676,7 +680,8 @@ async function projectEditor(main, path, route, version) {
   session = signedIn;
   const ownsRoute = () => version === routeVersion && session === signedIn;
   const loginAgain = () => loginView(main, '', { returnTo: location.pathname, account: signedIn.sub });
-  const permitted = await hasProjectScope(signedIn);
+  // The guild's editors ask for their own approval (#162).
+  const permitted = route.guild || route.support || await hasProjectScope(signedIn);
   if (!ownsRoute()) return;
   if (!permitted) {
     main.replaceChildren(el('h1', {}, 'Your projects'),
@@ -690,6 +695,7 @@ async function projectEditor(main, path, route, version) {
     api, signedIn, navigate, ownsRoute, loginAgain,
     reload: () => { dirty = false; render(); },
     replaceEditorKey: (key) => replacePath(projectEditorPath(key)),
+    replacePath,
     setDirty: (value) => { dirty = value; },
     // A finished write can change what needs you, so count again next time.
     setWorking: (value) => { writing = value; if (!value) forgetNotificationCount(); },
@@ -707,6 +713,8 @@ async function projectEditor(main, path, route, version) {
     },
   };
   if (route.list) await listEditableProjects(main, context);
+  else if (route.guild) await editGuild(main, context);
+  else if (route.support) await editSupport(main, context, route.key);
   else await editProject(main, context, route.key);
 }
 
@@ -826,7 +834,7 @@ function privacy(main) {
     el('h2', {}, 'What publication means'),
     el('p', {}, 'Preview and approve the impact content before it is written. Browser confirmation is the default for agent writes: you confirm the exact action on mcp.itfti.org, signed in as the same account.'),
     el('p', {}, 'At sign-in, Allow this app to publish or remove text-only ItFtI records lets that client publish, edit and remove your profile, projects and theory text after you approve each exact change in chat. New theory-of-change diagrams still need your browser. The client must show the account and the exact change and wait for your approval. The server checks the grant, the change and the record revision; it relies on the client for the approval itself. Some apps run tools without asking unless you change their settings, so set this connection’s write tools to ask every time. Existing connections keep browser confirmation until you opt in.'),
-    el('p', {}, 'The app and the MCP request access to your ItFtI profile, project, theory-of-change and funding records. The app also asks for your contribution records, so you can confirm your part in a project. Neither gets access to your Bluesky bio, posts, follows or private messages. The app reads public names and bios from Bluesky.'),
+    el('p', {}, 'The app and the MCP request access to your ItFtI profile, project, theory-of-change and funding records. The app also asks for your contribution records, so you can confirm your part in a project, and your guild and support records, so a guild can say which projects it supports. Neither gets access to your Bluesky bio, posts, follows or private messages. The app reads public names and bios from Bluesky.'),
     el('p', {}, 'Unpublishing deletes the ItFtI record from your PDS. Refreshing this app then reads its absence. A successful MCP profile removal also removes the profile’s index entry after verifying the source is gone. Changes made elsewhere reach the index through network updates and may take longer. Other services may already have copied the public record; deletion cannot recall those copies.'),
     el('h2', {}, 'Claims, corrections and takedowns'),
     el('p', {}, 'Profiles are accounts of work published by their authors. ItFtI does not certify impact or verify linked claims. Authors can correct their record or unpublish it.'),

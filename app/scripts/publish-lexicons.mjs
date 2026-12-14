@@ -27,6 +27,8 @@ export const PUBLISH = [
   'org.itfti.funding.json',
   'org.itfti.theoryOfChange.json',
   'org.itfti.contribution.json',
+  'org.itfti.group.json',
+  'org.itfti.supports.json',
   'draft/org.itfti.work.json',
 ];
 const PLC = 'https://plc.directory';

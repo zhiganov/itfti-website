@@ -29,7 +29,7 @@ async function mapLimited(items, limit, task) {
 // The project page a support points at: { record } when it was read,
 // { missing: true } when it can't be found or read, or {} when the support
 // names no project page (or one ItFtI doesn't show), so only its name shows.
-async function readSupportedPage(api, record) {
+export async function readSupportedPage(api, record) {
   const page = supportedPage(record);
   if (!page || suppressedDids.has(page.did)) return {};
   try {
@@ -40,6 +40,16 @@ async function readSupportedPage(api, record) {
     return { missing: true };
   }
 }
+
+// The guild record's own parts, as its page shows them under the byline.
+// The editor's preview draws the same.
+export const guildDetails = (group) => projectDetails(group, null, { supportLabel: 'Support this guild', linksLabel: 'Guild links' }).filter(Boolean);
+
+export const guildByline = (did, holder, group) => el('p', { className: 'hint project-byline' },
+  'Guild by ', link(profilePath(did), holder.label), '. Updated ', recordDate(group.updatedAt || group.createdAt), '.');
+
+// A list of supported projects, as the guild page shows it.
+export const supportList = (...items) => el('ul', { className: 'plain-links project-list guild-supports' }, ...items);
 
 // One supported project. One-sided: the row says nothing the project agreed to.
 export function supportItem({ record }, page, now = Date.now()) {
@@ -63,7 +73,7 @@ async function showSupports(slot, api, did) {
     const now = Date.now();
     slot.replaceChildren(...(entries.length ? [
       el('p', { className: 'hint' }, 'The guild says it supports these. The projects haven’t confirmed it.'),
-      el('ul', { className: 'plain-links project-list guild-supports' }, entries.map((entry, index) => supportItem(entry, pages[index], now))),
+      supportList(entries.map((entry, index) => supportItem(entry, pages[index], now))),
     ] : [el('p', {}, 'No projects listed yet.')]));
   } catch {
     if (!slot.isConnected) return;
@@ -131,9 +141,8 @@ export async function publicGuild(main, api, path, options = {}) {
   const supports = el('div');
   main.replaceChildren(
     el('h1', {}, name),
-    el('p', { className: 'hint project-byline' },
-      'Guild by ', link(profilePath(did), holder.label), '. Updated ', recordDate(group.updatedAt || group.createdAt), '.'),
-    ...projectDetails(group, null, { supportLabel: 'Support this guild', linksLabel: 'Guild links' }).filter(Boolean),
+    guildByline(did, holder, group),
+    ...guildDetails(group),
     el('section', { className: 'work-section' }, el('h2', {}, 'Projects it supports'), supports),
     recordColophon({
       lines: el('p', {}, `Published by ${holder.label}. Not certified by ItFtI.`),

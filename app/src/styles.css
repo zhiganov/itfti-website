@@ -446,3 +446,22 @@ nav a[aria-current="page"] { text-decoration-thickness: 4px; }
 .toc-evidence { margin-block: 8px; }
 .toc-evidence ul { margin: 4px 0 0; padding-left: 0; list-style: none; }
 .toc-evidence li + li { margin-top: 6px; }
+
+/* Your guild on Your projects, and its editors (#162). */
+.guild-own .guild-own-name { font-family: var(--display); font-size: 1.375rem; font-weight: 700; margin-bottom: 12px; }
+.guild-own > .button-group { margin-top: 12px; }
+.guild-own > .hint + .button-group { margin-top: 12px; }
+.guild-own-supports { margin-top: 28px; padding-left: 0; list-style: none; max-width: 68ch; }
+.guild-own-supports li { padding-block: 12px; border-top: 2px solid var(--ink); }
+.guild-own-supports li + li { margin-top: 0; }
+.guild-own-supports li:last-child { border-bottom: 2px solid var(--ink); }
+.guild-own-supports .button-group { margin-top: 4px; }
+.guild-confirm p { margin-top: 8px; font-weight: 600; }
+.guild-confirm .actions { margin-top: 12px; }
+.guild-status:empty { display: none; }
+.guild-status { margin-bottom: 16px; }
+.guild-preview { padding: 16px 20px; border: 2px dashed var(--ink); }
+.support-preview { max-width: 850px; }
+.support-preview .project-list { margin: 0; padding-left: 20px; }
+
+.guild-editor-body, .support-editor-body { max-width: 68ch; }
