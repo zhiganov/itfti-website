@@ -4,7 +4,7 @@
   "defs": {
     "main": {
       "type": "record",
-      "description": "A guild's statement that it supports a project. One-sided: it says nothing about the project's agreement, and gives the guild no say over the project.",
+      "description": "A guild's statement that it supports a project. One-sided: it says nothing about the project's agreement, and gives the guild no say over the project. Name the project as contribution records do: give the uri of its org.itfti.project record when it has a page, since one account can hold several projects.",
       "key": "tid",
       "record": {
         "type": "object",
@@ -14,8 +14,8 @@
         ],
         "properties": {
           "project": {
-            "type": "string",
-            "format": "did"
+            "type": "ref",
+            "ref": "org.itfti.defs#projectRef"
           },
           "covers": {
             "type": "string",

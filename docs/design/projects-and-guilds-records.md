@@ -72,7 +72,7 @@ Names are proposals. They follow the live `org.itfti.profile`.
 | `org.itfti.need` | a contributor or the project | `tid` | public repo, or an `org.itfti.work` space | As in the sketch. A need in a space reaches only its readers, which solves the sketch's "members-only needs" gap. |
 | `org.itfti.decision` | the project, or an approver | `tid` | an `org.itfti.work` space, or public | One decision on an exact version: what was decided (a strong reference: URI plus CID), the rule used, who approved (DIDs) and the outcome (`approved`, `rejected`, `deferred`). From ItF#16's model. |
 | `org.itfti.concern` | the person raising it | `tid` | wherever the decision is | An objection or open concern, in its author's own words and repo, pointing at the decision. A withdrawn concern is updated to `withdrawn`, not deleted, so the record keeps it. That's the gap community-admin#175 found in Community Admin. |
-| `org.itfti.supports` | a guild | `tid` | public repo, or the guild's space | "This guild supports this project": the project's DID, what the support covers, and a period. One-sided: it says nothing about the project's agreement. |
+| `org.itfti.supports` | a guild | `tid` | public repo, or the guild's space | "This guild supports this project": the project (a `projectRef`, with the uri of its `org.itfti.project` record when it has a page, since one account can hold several; changed from a bare DID on 2026-12-14), what the support covers, and a period. One-sided: it says nothing about the project's agreement. |
 
 ### Three layers that describe an account
 
