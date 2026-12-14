@@ -36,6 +36,14 @@ button:disabled { cursor: not-allowed; border-style: dashed; }
 .brand img { display: block; }
 nav, .footer-links { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; }
 nav { font-weight: 600; font-size: .9rem; }
+/* The menu button exists only where the links fold away (#170): square, flat,
+   in the ink, three drawn lines. Filled while the list is open. */
+.menu-button { display: none; align-items: center; justify-content: center; gap: 8px; min-width: 48px; min-height: 48px; padding: 0 10px; border: 3px solid var(--ink); background: var(--paper); color: var(--ink); }
+.menu-button svg { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 2.5; }
+.menu-button:hover { background: var(--ink); color: var(--paper); }
+.menu-button[aria-expanded="true"] { background: var(--ink); color: var(--paper); }
+.menu-count:empty, .menu-button[aria-expanded="true"] .menu-count { display: none; }
+.menu-count .badge { color: inherit; border-color: currentColor; }
 main { min-height: 60vh; padding-block: clamp(36px, 5vw, 72px) 72px; }
 main > h1 { margin-bottom: 24px; }
 .site-footer { border-top: 4px solid var(--ink); padding-block: 28px 40px; font-size: .875rem; }
@@ -346,11 +354,19 @@ main > .record, .record-source > *, .profile-page > div > .work-section { max-wi
   .editor-tabs button { min-width: 0; margin: 0 -4px -4px 0; border-bottom: 4px solid var(--ink); padding-inline: 10px; overflow-wrap: normal; hyphens: manual; }
   .editor-tabs button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+/* Where the links no longer fit in one row beside the logo, they fold behind
+   the menu button and open as a full-width column under it, still inside the
+   header's rule. */
+@media (max-width: 720px) {
+  .site-header { flex-wrap: wrap; gap: 16px; padding-block: 16px; }
+  .menu-button { display: flex; margin-inline-start: auto; }
+  .site-header > nav { display: none; flex: 1 0 100%; flex-direction: column; align-items: stretch; gap: 0; font-size: 1rem; }
+  .menu-button[aria-expanded="true"] + nav { display: flex; }
+  .site-header > nav a { display: flex; align-items: center; gap: 8px; min-height: 44px; border-top: 2px solid var(--ink); }
+}
 @media (max-width: 520px) {
-  .site-header { align-items: start; gap: 16px; }
   .brand { font-size: 1.4rem; gap: 10px; }
   .brand img { width: 36px; height: 36px; }
-  nav { flex-direction: column; align-items: start; gap: 8px; }
   .lookup { flex-direction: column; align-items: stretch; }
   .lookup > .button { margin-top: 0; }
   .field-pair { grid-template-columns: 1fr; gap: 0; }
