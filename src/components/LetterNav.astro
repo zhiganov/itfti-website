@@ -2,7 +2,13 @@
 // Navigation is the name: each of the five letters I-t-F-t-I opens one part of the site.
 interface Props { current?: "home" | "itf" | "loop" | "fti" | "together" }
 const { current } = Astro.props;
-const letters = [
+const letters = current === "home" ? [
+  { id: "home", glyph: "I", label: "Home", shortLabel: "Home", href: "/" },
+  { id: "install", glyph: "t", label: "Use ItF", shortLabel: "Use ItF", href: "#install" },
+  { id: "together", glyph: "F", label: "Together", shortLabel: "Together", href: "#together" },
+  { id: "atproto", glyph: "t", label: "Your data", shortLabel: "Your data", href: "#atproto" },
+  { id: "fti", glyph: "I", label: "Funders", shortLabel: "Funders", href: "#fti" },
+] : [
   { id: "home", glyph: "I", label: "Home", shortLabel: "Home", href: "/" },
   { id: "itf", glyph: "t", label: "Impact to Funding", shortLabel: "Builders", href: "/itf" },
   { id: "loop", glyph: "F", label: "How the two meet", shortLabel: "The loop", href: "/#loop" },

@@ -1,10 +1,15 @@
 ---
 import CopyButton from "./CopyButton.astro";
 
+interface Props {
+  host?: "claude" | "codex" | "opencode";
+  version?: string;
+}
+const { host, version: tag = "v0.8.0" } = Astro.props;
+
 // Short install commands, matching the ItF README and installation guide (docs/install.md).
 // Claude Code: the plugin. Codex and OpenCode: the skills CLI pinned to the release tag,
-// with a one-line clone as the fallback. Update the tag here when a new release is checked.
-const tag = "v0.8.0";
+// with a one-line clone as the fallback.
 const repo = "https://github.com/zhiganov/impact-to-funding";
 const clone = (folder: string) => `git clone --depth 1 --branch ${tag} ${repo} ${folder}/impact-to-funding`;
 const hosts = [
@@ -39,17 +44,21 @@ claude plugin install itf@impact-to-funding`,
     alt: clone(".opencode/skills"),
   },
 ];
+const choices = host ? hosts.filter((option) => option.id === host) : hosts;
 ---
-<div class="install" data-install>
-  <div class="tabs" role="tablist" aria-label="Choose your agent" hidden data-tabs>
-    {hosts.map((h, i) => (
-      <button type="button" role="tab" id={`tab-${h.id}`} aria-controls={`panel-${h.id}`}
-        aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1}>{h.name}</button>
-    ))}
-  </div>
-  {hosts.map((h) => (
-    <section class="panel" id={`panel-${h.id}`} role="tabpanel" aria-labelledby={`tab-${h.id}`} data-panel>
-      <h3 class="panel-name">{h.name}</h3>
+<div class="install" data-install={host ? undefined : ""}>
+  {!host && (
+    <div class="tabs" role="tablist" aria-label="Choose your agent" hidden data-tabs>
+      {choices.map((h, i) => (
+        <button type="button" role="tab" id={`tab-${h.id}`} aria-controls={`panel-${h.id}`}
+          aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1}>{h.name}</button>
+      ))}
+    </div>
+  )}
+  {choices.map((h) => (
+    <section class="panel" id={host ? undefined : `panel-${h.id}`} role={host ? undefined : "tabpanel"}
+      aria-labelledby={host ? undefined : `tab-${h.id}`} data-panel={host ? undefined : ""}>
+      {!host && <h3 class="panel-name">{h.name}</h3>}
       <p class="step">{h.step}</p>
       <div class="code">
         <pre><code>{h.command}</code></pre>
@@ -59,7 +68,7 @@ claude plugin install itf@impact-to-funding`,
       {h.alt && <p class="fine">No Node.js? Clone the release instead: <code class="alt">{h.alt}</code></p>}
     </section>
   ))}
-  <p class="fine">The Codex and OpenCode commands install into this project only. Both agents were checked to find v0.8.0, without a model run. <a href="https://github.com/zhiganov/impact-to-funding/blob/main/docs/install.md">Installation guide</a>: exact checked commits, personal installs, updates.</p>
+  {!host && <p class="fine">The Codex and OpenCode commands install into this project only. Both agents were checked to find v0.8.0, without a model run. <a href="https://github.com/zhiganov/impact-to-funding/blob/main/docs/install.md">Installation guide</a>: exact checked commits, personal installs, updates.</p>}
 </div>
 
 <style>

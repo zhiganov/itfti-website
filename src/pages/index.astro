@@ -1,29 +1,24 @@
 ---
 import Base from "../layouts/Base.astro";
-import InstallCommands from "../components/InstallCommands.astro";
+import HomepageAppPicker from "../components/HomepageAppPicker.astro";
 
-const repo = "https://github.com/zhiganov/impact-to-funding";
+const itfVersion = "v0.10.0";
 const makes = [
   ["Ask for support", "a request built from your evidence, with funders' calls checked open or closed."],
   ["Check a claim", "before it goes public, with what counts against it."],
-  ["Explain your impact", "a theory of change, from scratch or from records you have."],
+  ["Explain your impact", "a theory of change, from scratch or from records you have, drawn as a diagram on your project page."],
   ["Learn from others", "how their work held up, null results included."],
   ["Get sponsored", "GitHub Sponsors profiles and tiers."],
   ["Find a way in", "your skills for existing organisations."],
   ["Show your results", "a badge and card for a public report."],
 ];
 const together = [
-  { rule: "rule-solid", title: "Profiles", text: "Your impact profile, in your own Bluesky account. Publishing, editing and removal are tested in the app.", link: ["https://app.itfti.org", "app.itfti.org"] },
+  { rule: "rule-solid", title: "Profiles", text: "Your impact profile, in your own account. Publishing, editing and removal are tested in the app." },
+  { rule: "rule-solid", title: "Projects", text: "A page for each project, with its theory of change, funding and who it involves." },
+  { rule: "rule-solid", title: "Guilds", text: "A guild publishes the projects it supports; their pages show who supports them." },
   { rule: "rule-solid", title: "Mentors", text: "ItF helps you find mentors, including people you don't know yet, and draft a request you send. A shared pool is planned." },
-  { rule: "rule-dash", title: "Guilds", text: "See each other's work and needs in your community's dashboard. Planned." },
+  { rule: "rule-dash", title: "Groups", text: "Projects with several members. Being tested." },
   { rule: "rule-dash", title: "Matchmaking", text: "Organisations post needs; builders find work. Format public, matching planned.", link: ["/fti/needs", "Needs format"] },
-];
-const atproto = [
-  ["Keep your record", "Your profile is saved in your own account, not in an ItFtI database. If ItFtI stopped, the record would still be there."],
-  ["Take it with you", "ATProto lets an account move to another provider and keep its identity, so your profile goes with it."],
-  ["Skip another password", "Sign in with an account you may already have. ItFtI never sees your password."],
-  ["Let anyone read it", "Funders and others read published profiles without an account. Any app can build on them."],
-  ["Keep Bluesky separate", "ItFtI can only change its own profile record: not your posts, follows or messages. You never have to post."],
 ];
 const manifest = `{
   "profile": "fti.discovery/0.1-draft",
@@ -44,20 +39,12 @@ const manifest = `{
       alt="The ItFtI seal: the letters I, t, F, t, I form the walls of a maze, with an entrance at the bottom and an exit at the top." />
     <div class="copy">
       <h1 id="hero-title">Find the way from impact to funding.</h1>
-      <p class="lede">A skill that helps builders make an honest case for support, and a file format that lets funders say what they support.</p>
+      <p class="lede">ItF is a set of playbooks for the AI assistant you already use. It helps you work out where your skills are useful, show what difference your work makes, and ask for the support to keep going.</p>
       <div class="entry-actions">
-        <a class="slab" href="#install"><span>Builders: <span class="action-phrase">install ItF</span></span></a>
-        <a class="slab-ghost" href="/fti/publish"><span>Funders: publish <span class="action-phrase">with FtI</span></span></a>
+        <a class="slab" href="#install">Use ItF in your app</a>
+        <a class="funder-link" href="/fti/publish">Funders: publish with FtI</a>
       </div>
-      <p class="entry-note">ItF is free and open source.</p>
-      <div class="lane rule-solid">
-        <h2><a href="/itf">Impact to Funding</a> <span>builders · experimental</span></h2>
-        <p>A skill for your AI agent.</p>
-      </div>
-      <div class="lane rule-dash">
-        <h2><a href="/fti">Funding to Impact</a> <span>funders · draft 0.1</span></h2>
-        <p>A file funders publish on their own site. Looking for its first funders.</p>
-      </div>
+      <p class="entry-note">Free and open source. Experimental.</p>
     </div>
   </section>
 
@@ -68,63 +55,39 @@ const manifest = `{
     </div>
   </section>
 
-  <section class="course itf grid" id="itf" aria-labelledby="itf-title">
-    <div class="head">
-      <h2 id="itf-title">Impact to Funding</h2>
-      <p class="tag rule-solid">For builders. Experimental, v0.8.0.</p>
+  <section class="course grid" id="install" aria-labelledby="install-title">
+    <div class="head" id="itf">
+      <h2 id="install-title">Use ItF in your app</h2>
+      <p class="tag rule-solid">For builders. Experimental, {itfVersion}.</p>
     </div>
     <div class="body">
-      <p class="big">Claims that hold up, lessons from others' work, and funders that fit.</p>
-      <h3>What it helps you do</h3>
+      <HomepageAppPicker version={itfVersion} />
+    </div>
+  </section>
+
+  <section class="course grid" aria-labelledby="makes-title">
+    <h2 id="makes-title" class="head">What it helps you do</h2>
+    <div class="body">
       <dl class="publishes">
         {makes.map(([k, v]) => (<div><dt>{k}</dt><dd>{v}</dd></div>))}
       </dl>
-      <h3 id="install">Install</h3>
-      <p>For Claude Code, Codex CLI or OpenCode. <a href="/itf#limits">Limits</a>.</p>
-      <InstallCommands />
-      <p class="actions">
-        <a class="slab-ghost" href="/itf">How it works</a><a class="slab-ghost" href={repo}>ItF on GitHub</a>
-      </p>
-    </div>
-  </section>
-
-  <section class="course loop grid" id="loop" aria-labelledby="loop-title">
-    <h2 id="loop-title" class="head">How the two meet</h2>
-    <div class="body">
-      <ol class="sides">
-        <li><h3>Impact → funding</h3><p>A builder says what they do and what would help it continue.</p></li>
-        <li><h3>Funding → impact</h3><p>A funder says what it supports, for whom, how much and by when.</p></li>
-      </ol>
-    </div>
-  </section>
-
-  <section class="course fti grid" id="fti" aria-labelledby="fti-title">
-    <div class="head">
-      <h2 id="fti-title">Funding to Impact</h2>
-      <p class="tag rule-dash">For funders. Draft 0.1, looking for its first funders.</p>
-    </div>
-    <div class="body">
-      <p class="big">Can I tell whether this funder supports work like mine, before I apply?</p>
-      <p>A funder publishes <code>fti-manifest.json</code> on its own site. People and agents read it. Built on <a href="https://commongrants.org/">CommonGrants</a>.</p>
-      <pre class="snippet"><code>{manifest}</code></pre>
-      <p class="actions"><a class="slab" href="/fti/publish">Publish with FtI</a><a class="slab-ghost" href="/fti/format">The file format</a></p>
+      <figure class="exhibit" aria-labelledby="exhibit-caption">
+        <div class="window">
+          <div class="bar" aria-hidden="true">app.itfti.org/project/…</div>
+          <img src="/examples/project-fictional.webp" width="1260" height="3330" loading="lazy"
+            alt="The fictional Maple Desk project page, with its theory of change diagram, support from Lantern Guild, and a Hypercerts review under What others say." />
+        </div>
+        <figcaption id="exhibit-caption">A fictional project page at app.itfti.org.</figcaption>
+      </figure>
     </div>
   </section>
 
   <section class="course together grid" id="together" aria-labelledby="together-title">
     <div class="head">
       <h2 id="together-title">Together</h2>
-      <p class="tag rule-solid">Built on ATProto. Your records stay in your own account. <a href="#atproto">Why</a>.</p>
+      <p class="tag rule-solid">Built on ATProto. Your records stay in your own account.</p>
     </div>
     <div class="body">
-      <figure class="exhibit shot">
-        <div class="window">
-          <div class="bar" aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><span class="url">app.itfti.org/profile/…</span></div>
-          <img src="/examples/profile-fictional.png" width="900" height="650" loading="lazy"
-            alt="A fictional impact profile for Alex Example: what they're working on, areas of impact, and a report marked independently evaluated." />
-        </div>
-        <figcaption>A fictional profile at app.itfti.org.</figcaption>
-      </figure>
       <ul class="ledger">
         {together.map((t) => (
           <li class={t.rule}><strong>{t.title}.</strong> {t.text}{t.link && <> <a href={t.link[0]}>{t.link[1]}</a></>}</li>
@@ -136,17 +99,45 @@ const manifest = `{
 
   <section class="course atproto grid" id="atproto" aria-labelledby="atproto-title">
     <div class="head">
-      <h2 id="atproto-title">Why a Bluesky account?</h2>
-      <p class="tag rule-solid">Only to publish a profile. The skill and reading profiles need no account.</p>
+      <h2 id="atproto-title">Your data, open to other apps</h2>
+      <p class="tag rule-solid">Only to publish. Using ItF and reading pages need no account.</p>
     </div>
     <div class="body">
-      <p class="big">Your impact profile should outlast this project.</p>
-      <p>Profiles use <a href="https://atproto.com/">ATProto</a>, the open protocol Bluesky is built on. A Bluesky account is an ATProto account.</p>
-      <dl class="publishes">
-        {atproto.map(([k, v]) => (<div><dt>{k}</dt><dd>{v}</dd></div>))}
-      </dl>
+      <p class="big">Your record should outlast this project, and other apps can add to it.</p>
+      <div class="ecosystem">
+        <section aria-labelledby="own-title">
+          <h3 id="own-title">You own it</h3>
+          <ul class="detail-list">
+            <li><strong>Keep your record:</strong> it's saved in your own account, not an ItFtI database. If ItFtI stopped, it would still be there.</li>
+            <li><strong>Take it with you:</strong> move to another provider and keep your identity.</li>
+            <li><strong>Sign in with what you have:</strong> ItFtI never sees your password, and can only change its own records, never your posts.</li>
+          </ul>
+        </section>
+        <section aria-labelledby="other-apps-title">
+          <h3 id="other-apps-title">Other apps can add to it</h3>
+          <ul class="detail-list">
+            <li class="rule-solid"><strong>Hypercerts:</strong> When people publish an evaluation, evidence or an acknowledgement of your project in a Hypercerts app, your project page shows it, linked to the original. ItFtI reads Hypercerts' open records; it doesn't rank or endorse them.</li>
+            <li class="rule-solid"><strong>Bluesky:</strong> ItF can use your public posts as signs of your work, when you point it at them.</li>
+            <li class="rule-dash"><strong>Tangled and other ATProto apps:</strong> code contributions and records from other apps could feed in the same way. Not built yet.</li>
+          </ul>
+        </section>
+      </div>
       <p>New to Bluesky? Creating an account is free. Bluesky handles sign-up and your password, and signing up publishes nothing. Accounts from other ATProto providers work too.</p>
       <p class="actions"><a class="slab-ghost" href="https://app.itfti.org/edit#account-creation">Create an account</a></p>
+    </div>
+  </section>
+
+  <section class="course grid" id="fti" aria-labelledby="fti-title">
+    <div class="head">
+      <h2 id="fti-title">Funding to Impact</h2>
+      <p class="tag rule-dash">For funders. Draft 0.1, looking for its first funders.</p>
+    </div>
+    <div class="body" id="loop">
+      <p class="big">Can I tell whether this funder supports work like mine, before I apply?</p>
+      <p>ItF works from the builder's side. FtI works from the funder's: a funder says what it supports, for whom, how much and by when.</p>
+      <p>A funder publishes <code>fti-manifest.json</code> on its own site. People and agents read it. Built on <a href="https://commongrants.org/">CommonGrants</a>.</p>
+      <pre class="snippet"><code>{manifest}</code></pre>
+      <p class="actions"><a class="slab" href="/fti/publish">Publish with FtI</a><a class="slab-ghost" href="/fti/format">The file format</a></p>
     </div>
   </section>
 </Base>
@@ -156,15 +147,8 @@ const manifest = `{
   .seal { grid-column: 1 / span 6; width: 100%; height: auto; max-height: min(64svh, 640px); object-fit: contain; }
   .copy { grid-column: 7 / span 6; }
   .lede { font-size: var(--step-1); line-height: 1.4; margin-top: 0.7em; }
-  .lane { margin-top: 22px; padding-top: 10px; }
-  .lane h2 { font-size: var(--step-1); }
-  .lane h2 a { text-decoration: none; }
-  .lane h2 a:hover { text-decoration: underline; }
-  .lane h2 span { font-family: var(--body); font-weight: 600; font-size: max(12px, 0.55em); letter-spacing: 0.12em; text-transform: uppercase; margin-left: 0.5em; white-space: nowrap; }
-  .lane p { margin-top: 6px; }
-  .entry-actions { margin-top: 24px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-  .entry-actions a { display: flex; align-items: center; justify-content: center; min-height: 48px; text-align: center; line-height: 1.2; }
-  .action-phrase { white-space: nowrap; }
+  .entry-actions { margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+  .funder-link { display: inline-flex; align-items: center; min-height: 44px; }
   .entry-note { margin-top: 10px; font-size: 0.9rem; }
 
   .head { grid-column: 1 / span 4; align-self: start; position: sticky; top: 24px; }
@@ -172,18 +156,8 @@ const manifest = `{
   .big { font-family: var(--display); font-weight: 500; font-size: var(--step-1); line-height: 1.3; max-width: 34ch; }
   .tag { margin-top: 14px; padding-top: 10px; font-weight: 600; max-width: 26ch; }
 
-  .example { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 8px solid var(--red); }
-  .example > div { padding: 22px 24px; max-width: none; }
-  .example > div + div { border-left: 8px solid var(--red); }
-  .example h3 { margin-bottom: 0.4em; }
-  .hosts { max-width: 560px; }
   .fine { font-size: 0.9rem; }
   .actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 0.4em; }
-
-  .sides { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 8px solid var(--red); }
-  .sides li { padding: 22px 24px; max-width: none; }
-  .sides li + li { border-left: 8px solid var(--red); }
-  .sides h3 { margin-bottom: 0.4em; }
 
   .publishes { display: grid; gap: 0; }
   .publishes div { display: grid; grid-template-columns: 10.5em 1fr; gap: 16px; padding: 0.7em 0; border-bottom: 2px solid var(--red); }
@@ -192,34 +166,29 @@ const manifest = `{
 
   .ledger { list-style: none; padding: 0; display: grid; gap: 24px; }
   .ledger li { padding-top: 14px; }
-  .exhibit { margin: 0; display: grid; gap: 8px; }
-  .exhibit img { width: 100%; max-width: 560px; height: auto; display: block; }
+  .ecosystem { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 32px; }
+  .detail-list { list-style: none; padding: 0; margin-top: 16px; display: grid; gap: 14px; }
+  .detail-list li { padding-top: 10px; }
+  .detail-list li:not([class]) { border-top: 2px solid var(--red); }
+  .exhibit { margin: 0; display: grid; gap: 12px; }
+  .exhibit img { width: 100%; height: auto; display: block; padding-inline: 14px; }
   .exhibit figcaption { font-size: 0.9rem; max-width: 60ch; }
   .snippet { margin: 0; padding: 14px 16px; background: var(--red-wash); overflow-x: auto; font-size: 0.85rem; line-height: 1.5; }
   .snippet code { background: none; padding: 0; }
-  .window { max-width: min(440px, calc(100% - 10px)); border: 3px solid var(--red); background: var(--paper); box-shadow: 10px 10px 0 var(--red-wash); }
-  .window .bar { display: flex; align-items: center; gap: 12px; padding: 7px 10px; background: var(--red); color: var(--paper); font-size: 0.8rem; }
-  .window .dots { display: flex; gap: 5px; }
-  .window .dots i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--paper); }
-  .window .url { flex: 1; padding: 2px 8px; background: color-mix(in srgb, var(--paper) 18%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .exhibit .window img { max-width: 100%; }
+  .window { max-width: min(560px, calc(100% - 10px)); border: 3px solid var(--red); background: var(--paper); box-shadow: 10px 10px 0 var(--red-wash); }
+  .window .bar { padding: 7px 14px; background: var(--red); color: var(--paper); font-size: 0.8rem; }
 
   @media (max-width: 900px) {
     .hero { min-height: 0; }
     .seal { grid-column: 1 / -1; max-width: 460px; justify-self: center; max-height: none; }
     .copy, .head, .body { grid-column: 1 / -1; }
     .head { position: static; }
-    .sides { grid-template-columns: 1fr; }
-    .sides li + li { border-left: 0; border-top: 8px solid var(--red); }
-    .example { grid-template-columns: 1fr; }
-    .example > div + div { border-left: 0; border-top: 8px solid var(--red); }
     .publishes div { grid-template-columns: 1fr; gap: 2px; }
-    .lane h2 span { display: block; margin: 6px 0 0; }
   }
-  /* Phones: keep both audience actions together, before the explanatory lanes. */
   @media (max-width: 720px) {
     .hero { row-gap: 20px; }
     .seal { max-width: 210px; justify-self: start; }
-    .entry-actions { grid-template-columns: 1fr; margin-top: 18px; gap: 12px; }
+    .entry-actions { flex-direction: column; align-items: flex-start; margin-top: 18px; gap: 2px; }
+    .ecosystem { grid-template-columns: minmax(0, 1fr); }
   }
 </style>
