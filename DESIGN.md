@@ -503,6 +503,8 @@ Handover rows use the same steps as Your projects (`app/src/handovers.js`). Rows
 
 The navigation marks the current page with `aria-current="page"` and a 4px underline instead of 2px. The navigation shows "Notifications" only on a device with a signed-in account. New events add a badge with the count after the word ("new" for screen readers), counting new events that need a step or name you. Any project write clears the cached count, and a count read that started before the page was seen is dropped.
 
+At 720px and below, where the links no longer fit in one row beside the logo, they fold behind one menu button at the header's end: a flat, square 48px button with a 3px ink border and three drawn lines, no visible text, the accessible name "Menu", `aria-expanded` and `aria-controls`. It fills with ink while open. The links open under it, inside the header's rule, as a full-width column of 44px rows between 2px rules, in the same link style. Escape closes the list and returns focus to the button; choosing a link, clicking outside or changing route closes it. While closed, the button repeats the Notifications count badge after the lines. Wider screens keep the row of links and no button.
+
 #### Per-record publishing
 Each funding entry is its own public record, published on its own, not with the project review. The editor shows how one record is published:
 - The form opens with its h3 focused. Each required field has a "Required" badge after its label, hidden from screen readers since the field itself is required. On a page for a project the account doesn't run, one hint also says "The funder, its website, the outcome and an evidence link are required. Everything else is optional." No asterisks.

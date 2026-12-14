@@ -127,20 +127,67 @@ function notificationsNav() {
     // On the page itself the list has just been seen, so no count.
     if (count > 0 && anchor.isConnected && location.pathname !== NOTIFICATIONS_PATH) {
       anchor.append(' ', badge([String(count), el('span', { className: 'sr-only' }, ' new')], { className: 'notifications-count' }));
+      showMenuCount();
     }
   }).catch(() => { /* The link works without a count. */ });
   return anchor;
 }
 
+// On phones the navigation folds behind one menu button (#170). Wider screens
+// hide the button with CSS and keep the row of links.
+const SVG = 'http://www.w3.org/2000/svg';
+function menuIcon() {
+  const svg = document.createElementNS(SVG, 'svg');
+  for (const [key, value] of Object.entries({ viewBox: '0 0 24 24', width: 24, height: 24, 'aria-hidden': 'true', focusable: 'false' })) svg.setAttribute(key, value);
+  for (const y of [5, 12, 19]) {
+    const line = document.createElementNS(SVG, 'path');
+    line.setAttribute('d', `M2 ${y}H22`);
+    svg.append(line);
+  }
+  return svg;
+}
+
+let menuButton = null;
+function setMenuOpen(open, { focus = false } = {}) {
+  if (!menuButton) return;
+  menuButton.setAttribute('aria-expanded', String(open));
+  if (focus) menuButton.focus();
+}
+
+// The closed button repeats the Notifications count, so it stays visible.
+function showMenuCount() {
+  const count = document.querySelector('nav .notifications-count');
+  const slot = menuButton?.querySelector('.menu-count');
+  if (!slot) return;
+  slot.replaceChildren(...(count ? [badge(count.firstChild.textContent, { className: 'notifications-count' })] : []));
+}
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && menuButton?.getAttribute('aria-expanded') === 'true') {
+    setMenuOpen(false, { focus: true });
+  }
+});
+document.addEventListener('click', (event) => {
+  if (menuButton?.getAttribute('aria-expanded') !== 'true') return;
+  const nav = document.getElementById('main-nav');
+  // Choosing a link closes the menu; so does a click anywhere outside it.
+  if (event.target.closest?.('#main-nav a') || !(nav?.contains(event.target) || menuButton.contains(event.target))) setMenuOpen(false);
+});
+
 function shell() {
   const notificationsLink = notificationsNav();
+  menuButton = el('button', {
+    type: 'button', className: 'menu-button', 'aria-expanded': 'false', 'aria-controls': 'main-nav',
+    onClick: () => setMenuOpen(menuButton.getAttribute('aria-expanded') !== 'true'),
+  }, menuIcon(), el('span', { className: 'sr-only' }, 'Menu'), el('span', { className: 'menu-count', 'aria-hidden': 'true' }));
   root.replaceChildren(
     el('a', { href: '#main', className: 'skip-link' }, 'Skip to content'),
     el('header', { className: 'site-header' },
       link('/', [el('img', { src: '/itfti-seal.svg', alt: '', width: 42, height: 42 }), 'ItFtI'], {
         className: 'brand', 'aria-label': 'ItFtI impact profiles home',
       }),
-      el('nav', { 'aria-label': 'Main navigation' },
+      menuButton,
+      el('nav', { id: 'main-nav', 'aria-label': 'Main navigation' },
         link('/edit', 'Your profile'), link(PROJECTS_PATH, 'Your projects'), notificationsLink, link('https://itfti.org', 'About ItFtI'),
       ),
     ),
@@ -796,6 +843,7 @@ async function notificationsPage(main, version) {
       const anchor = document.querySelector(`nav a[href="${NOTIFICATIONS_PATH}"]`);
       if (anchor) anchor.textContent = 'Notifications';
       else document.querySelector(`nav a[href="${PROJECTS_PATH}"]`)?.after(link(NOTIFICATIONS_PATH, 'Notifications', { 'aria-current': 'page' }));
+      showMenuCount();
     },
   });
 }
