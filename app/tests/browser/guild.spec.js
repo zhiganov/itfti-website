@@ -48,7 +48,7 @@ test('a guild page shows the guild and the projects it says it supports', async 
   await expect(colophon.getByRole('link', { name: 'Permanent link' })).toHaveAttribute('href', guildUrl);
   await expect(colophon.getByText('Keeps working if the handle changes.', { exact: true })).toBeVisible();
   await expect(colophon.getByRole('button', { name: 'Refresh' })).toBeVisible();
-  // Not a project page: the December layer stays off.
+  // The guild shares the project layout but keeps its own view class.
   await expect(page.locator('main.project-view')).toHaveCount(0);
   expect(seen.every((entry) => entry.method === 'GET')).toBe(true);
   expect(errors).toEqual([]);

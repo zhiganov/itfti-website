@@ -1,80 +1,114 @@
-/* The Christmas layer. Decoration only: pseudo-elements, so nothing reaches
-   screen readers, nothing takes a click, nothing moves the layout, and no file
-   or data: URL is loaded (the site's CSP allows neither for images).
-   Switched on by the `festive` class on <html>, set in one line in main.js.
-   To remove it: delete that line, or this file and its @import in app.css. */
-html.festive {
-  --festive-pine: #24583b;
-  --festive-snow: #b7c2c9;
+/* The December layer is confined to the four public reading surfaces. A
+   project can turn into a sign-in view without a route change. */
+html.festive body:has(> #app > main:is(.project-view, .guild-page, .profile-page, .area-page)):not(:has(.sign-in)) {
+  isolation: isolate;
+
+  &::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    --festive-snow-edge: #b7c2c9;
+    background-image:
+      radial-gradient(circle at 18% 22%, white 1.5px, var(--festive-snow-edge) 2px, transparent 2.5px),
+      radial-gradient(circle at 64% 58%, white 1.1px, var(--festive-snow-edge) 1.5px, transparent 2px),
+      radial-gradient(circle at 40% 80%, white 1.8px, var(--festive-snow-edge) 2.2px, transparent 2.5px),
+      radial-gradient(circle at 85% 35%, white .6px, var(--festive-snow-edge) .9px, transparent 1px),
+      radial-gradient(circle at 30% 60%, white .9px, var(--festive-snow-edge) 1.3px, transparent 1.5px);
+    background-size: 290px 370px, 410px 310px, 375px 280px, 310px 410px, 490px 360px;
+    animation: festive-snow 36s linear infinite;
+  }
+
+  > #app {
+    container-type: inline-size;
+  }
+
+  .site-header,
+  .site-footer {
+    position: relative;
+    /* Match the shared header and footer width in styles.css. */
+    --festive-rule-width: min(100cqw - 2 * clamp(20px, 5vw, 72px), 1280px);
+  }
+
+  .site-header {
+    margin-block-end: 40px;
+  }
+
+  .site-header::after,
+  .site-footer::before,
+  .site-footer::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .site-header::after {
+    inset-inline: 0;
+    inset-block-start: calc(100% + 4px);
+    aspect-ratio: 1152 / 88;
+    background: url("/festive/garland-wide.png") left top / 50% 100% repeat-x;
+  }
+
+  .site-footer {
+    margin-block-start: calc(var(--festive-rule-width) * 176 / 1152);
+  }
+
+  .site-footer::before,
+  .site-footer::after {
+    inset-block-end: calc(100% + 4px);
+    width: 50%;
+    aspect-ratio: 1152 / 352;
+    background: url("/festive/treeline-wide.png") left bottom / 100% 100% no-repeat;
+  }
+
+  .site-footer::before {
+    left: 0;
+  }
+
+  .site-footer::after {
+    right: 0;
+    transform: scaleX(-1);
+  }
+
+  @media (width < 640px) {
+    .site-header {
+      --festive-phone-garland: calc(var(--festive-rule-width) * 206 / 720);
+      /* Main already provides a 36px top inset on phones. Leave 16px clear. */
+      margin-block-end: calc(var(--festive-phone-garland) - 20px);
+    }
+
+    .site-header::after {
+      aspect-ratio: 720 / 206;
+      background: url("/festive/garland-phone.png") left top / 100% 100% no-repeat;
+    }
+
+    .site-footer {
+      --festive-phone-treeline: min(120px, var(--festive-rule-width) * 438 / 720);
+      margin-block-start: var(--festive-phone-treeline);
+    }
+
+    .site-footer::before {
+      width: 100%;
+      height: var(--festive-phone-treeline);
+      aspect-ratio: auto;
+      background-image: url("/festive/treeline-phone.png");
+    }
+
+    .site-footer::after {
+      content: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::before {
+      animation: none;
+    }
+  }
 }
 
-/* Gentle snowfall over the header of a public project page, behind its words. */
-html.festive body:has(.project-view) .site-header { position: relative; isolation: isolate; }
-html.festive body:has(.project-view) .site-header::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: .85;
-  background-image:
-    radial-gradient(circle at 18% 22%, var(--festive-snow) 0 1.6px, transparent 2.4px),
-    radial-gradient(circle at 64% 58%, var(--festive-snow) 0 2.2px, transparent 3px),
-    radial-gradient(circle at 40% 80%, var(--festive-snow) 0 1.2px, transparent 2px),
-    radial-gradient(circle at 85% 35%, var(--festive-snow) 0 1.8px, transparent 2.6px),
-    radial-gradient(circle at 30% 60%, var(--festive-snow) 0 1px, transparent 1.8px);
-  background-size: 140px 140px, 210px 170px, 90px 110px, 173px 97px, 61px 73px;
-  animation: festive-snow 22s linear infinite;
-}
 @keyframes festive-snow {
-  to { background-position: 0 140px, 210px 340px, -90px 220px, 173px 194px, -61px 146px; }
-}
-
-/* A holly sprig right after the title, at every width: two pine leaves,
-   three berries. The title is only as wide as its words, with room for it. */
-html.festive .project-view > h1 { position: relative; width: fit-content; max-width: 100%; padding-right: 64px; }
-html.festive .project-view > h1::after,
-html.festive .project-view > h1::before {
-  content: "";
-  position: absolute;
-  pointer-events: none;
-}
-html.festive .project-view > h1::after {
-  right: 0;
-  bottom: .12em;
-  width: 56px;
-  height: 28px;
-  background: var(--festive-pine);
-  clip-path: polygon(48.2% 71.4%, 39.3% 42.9%, 32.1% 50%, 25% 25%, 17.9% 35.7%, 3.6% 21.4%, 10.7% 46.4%, 19.6% 50%, 23.2% 71.4%,
-    32.1% 64.3%, 39.3% 82.1%, 48.2% 78.6%, 51.8% 78.6%, 60.7% 82.1%, 67.9% 64.3%, 76.8% 71.4%, 80.4% 50%, 89.3% 46.4%,
-    96.4% 21.4%, 82.1% 35.7%, 75% 25%, 67.9% 50%, 60.7% 42.9%, 51.8% 71.4%);
-}
-html.festive .project-view > h1::before {
-  z-index: 1;
-  right: 19px;
-  bottom: calc(.12em + 3px);
-  width: 18px;
-  height: 14px;
-  background:
-    radial-gradient(circle at 50% 30%, var(--color-ink, #890405) 0 3.4px, transparent 4px),
-    radial-gradient(circle at 20% 75%, var(--color-ink, #890405) 0 3.4px, transparent 4px),
-    radial-gradient(circle at 80% 75%, var(--color-ink, #890405) 0 3.4px, transparent 4px);
-}
-
-/* A sprig of pine above the start of a section rule, sparingly: only the
-   theory of change, the page's centrepiece. It sits 4px clear of the rule. */
-html.festive .project-view .toc-section { position: relative; }
-html.festive .project-view .toc-section::before {
-  content: "";
-  position: absolute;
-  top: -16px;
-  left: 0;
-  width: 64px;
-  height: 8px;
-  pointer-events: none;
-  background: repeating-linear-gradient(135deg, var(--festive-pine) 0 4px, transparent 4px 8px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html.festive body:has(.project-view) .site-header::before { animation: none; }
+  to {
+    background-position: 0 370px, 0 310px, 0 280px, 0 410px, 0 360px;
+  }
 }
