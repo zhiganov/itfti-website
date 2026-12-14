@@ -104,11 +104,11 @@ async function projectMetadata(route, api, hidden, forImage) {
   const holderName = holder && clip(holder.label, 90);
   const title = clip(theory?.title, 120) || name;
   const context = theory ? `Theory of change for ${name}.` : '';
-  // Provenance travels with the card, title first: many cards show only the title.
+  // The title signals that the page is unofficial; the description names who made it.
   const attribution = holder
     ? theory ? `Theory of change reconstructed by ${holderName}.` : `Page made by ${holderName}, not by ${name}.`
     : '';
-  const marker = holder ? theory ? ' (a reconstruction)' : ` (page by ${holder.handle.startsWith('@') ? holder.handle : clip(holder.name, 60)})` : '';
+  const marker = holder ? theory ? ' (a reconstruction)' : ' (unofficial)' : '';
   const summary = theory?.uncertainty ? `Uncertainty: ${theory.uncertainty}` : project.summary;
   const identity = await identityRead;
   const version = [entry.cid, theoryCid];
@@ -123,7 +123,9 @@ async function projectMetadata(route, api, hidden, forImage) {
       outcome: theory.nodes.filter(({ kind }) => kind === 'impact').map(shortNodeLabel).join('; '),
     },
   };
-  let byline = `Project by ${handleOf(identity) || accountName(identity)}`;
+  let byline = holder
+    ? `Added by ${holder.handle.startsWith('@') ? holder.handle : clip(holder.name, 60)}`
+    : `Project by ${handleOf(identity) || accountName(identity)}`;
   if (forImage) {
     const guilds = await api.supportsFor(`at://${did}/${PROJECT}/${key}`);
     const guild = guilds.find((entry) => !hidden.has(entry.did));
@@ -132,6 +134,7 @@ async function projectMetadata(route, api, hidden, forImage) {
   return {
     ...common,
     description,
+    imageRevision: holder ? 3 : undefined,
     card: { kind: 'project', title, marker, summary: project.summary, byline },
   };
 }
@@ -160,7 +163,7 @@ export function renderShareMetadata(html, origin, metadata) {
     <meta property="og:description" content="${description}">
     <meta property="og:url" content="${canonical}">
     <!-- share-metadata:end -->`);
-  const version = cardDigest(2, metadata.version, metadata.card);
+  const version = cardDigest(metadata.imageRevision ?? 2, metadata.version, metadata.card);
   const image = escapeHtml(new URL(`/share-card${metadata.path}.png?v=${version}`, origin).href);
   const { card } = metadata;
   const alt = escapeHtml(`${card.title}${card.marker || ''} — ${card.byline}`);

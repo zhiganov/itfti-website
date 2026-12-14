@@ -63,8 +63,8 @@ test('unclaimed project and theory HTML identify the outside account', async () 
   const get = handler({ project: { ...maple.project, unclaimed: true }, theory: { ...maple.theory, view: 'inferred' } });
   const project = await (await get(new Request(`${origin}${projectUrl}`))).text();
   const theory = await (await get(new Request(`${origin}${theoryUrl}`))).text();
-  // Named by name and handle, and the title carries the provenance too.
-  assert.match(project, /property="og:title" content="Maple Desk \(page by @[^)]+\) · ItFtI"/);
+  assert.match(project, /property="og:title" content="Maple Desk \(unofficial\) · ItFtI"/);
+  assert.match(project, /property="og:image:alt" content="Maple Desk \(unofficial\) — Added by @maple-desk\.example"/);
   assert.match(project, /property="og:description" content="Page made by Fictional Network \(@[^)]+\), not by Maple Desk\./);
   assert.match(theory, /property="og:title" content="How Maple Desk helps residents \(a reconstruction\) · ItFtI"/);
   assert.match(theory, /property="og:description" content="Theory of change reconstructed by Fictional Network \(@[^)]+\)\./);
@@ -220,6 +220,29 @@ const support = {
   status: 'ongoing',
 };
 
+test('unofficial project cards name who added them and keep the supporting guild', async () => {
+  for (const [handle, addedBy] of [
+    ['maple-desk.example', '@maple-desk.example'],
+    ['', 'Fictional Network'],
+  ]) {
+    let rendered;
+    const get = handler({
+      project: { ...maple.project, unclaimed: true },
+      overrides: {
+        readIdentity: async () => ({ did, handle, displayName: 'Fictional Network' }),
+        supportsFor: async () => [{ did: 'did:web:lantern.example', name: 'Lantern Guild' }],
+      },
+      renderCard: (card) => { rendered = card; return renderer.render(card); },
+    });
+    const page = await pageHtml(get, projectUrl);
+    assert.ok(page.includes(`property="og:image:alt" content="Maple Desk (unofficial) — Added by ${addedBy}"`));
+    assert.notDeepEqual(await readPng(get, imageUrl(page)), fallback);
+    assert.equal(rendered.title, 'Maple Desk');
+    assert.equal(rendered.marker, ' (unofficial)');
+    assert.equal(rendered.byline, `Added by ${addedBy} · Supported by Lantern Guild`);
+  }
+});
+
 for (const [path, kind, byline] of allRoutes) {
   test(`${kind} has its own PNG, alt, byline and large share tags`, async () => {
     let rendered;
@@ -252,7 +275,7 @@ for (const [path, kind, byline] of allRoutes) {
 }
 
 test('a long title and summary clip independently and a long unclaimed title keeps its marker', () => {
-  const marker = ' (page by @maple-desk.example)';
+  const marker = ' (unofficial)';
   const longText = 'Residents complete council applications on their own. '.repeat(20);
   const text = renderer.measure({ title: longText, summary: longText });
   assert.equal(text.titleLines.length, 3);
