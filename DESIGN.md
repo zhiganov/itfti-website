@@ -525,9 +525,9 @@ sign-in views and the marketing site keep the regular layout.
   each 576 × 88px. Below 640px, use the phone image once across the rule. Reserve
   space below the header so the title clears the greenery.
 - **Treeline:** stands on the footer rule. At a 1152px rule width, two copies are
-  each 576 × 176px and the second is mirrored. Below 640px, use one phone image,
-  capped at 120px tall. Reserve space above the footer for the trees.
-- **Snow:** about 50 flakes on a desktop viewport, 2–5px across, in white with a
+  each 576 × 176px and the second is mirrored. Below 640px, use one phone image
+  at its natural 720:438 aspect ratio. Reserve space above the footer for the trees.
+- **Snow:** about 50 flakes on a desktop viewport, 4–10px across, in white with a
   blue-grey edge (`#b7c2c9`). Snow falls behind the content and stands still with
   reduced motion.
 

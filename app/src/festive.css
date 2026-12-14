@@ -11,11 +11,11 @@ html.festive body:has(> #app > main:is(.project-view, .guild-page, .profile-page
     pointer-events: none;
     --festive-snow-edge: #b7c2c9;
     background-image:
-      radial-gradient(circle at 18% 22%, white 1.5px, var(--festive-snow-edge) 2px, transparent 2.5px),
-      radial-gradient(circle at 64% 58%, white 1.1px, var(--festive-snow-edge) 1.5px, transparent 2px),
-      radial-gradient(circle at 40% 80%, white 1.8px, var(--festive-snow-edge) 2.2px, transparent 2.5px),
-      radial-gradient(circle at 85% 35%, white .6px, var(--festive-snow-edge) .9px, transparent 1px),
-      radial-gradient(circle at 30% 60%, white .9px, var(--festive-snow-edge) 1.3px, transparent 1.5px);
+      radial-gradient(circle at 18% 22%, white 3px, var(--festive-snow-edge) 4px, transparent 5px),
+      radial-gradient(circle at 64% 58%, white 2px, var(--festive-snow-edge) 3px, transparent 4px),
+      radial-gradient(circle at 40% 80%, white 3.5px, var(--festive-snow-edge) 4.5px, transparent 5px),
+      radial-gradient(circle at 85% 35%, white 1px, var(--festive-snow-edge) 1.5px, transparent 2px),
+      radial-gradient(circle at 30% 60%, white 1.5px, var(--festive-snow-edge) 2.25px, transparent 3px);
     background-size: 290px 370px, 410px 310px, 375px 280px, 310px 410px, 490px 360px;
     animation: festive-snow 36s linear infinite;
   }
@@ -84,14 +84,12 @@ html.festive body:has(> #app > main:is(.project-view, .guild-page, .profile-page
     }
 
     .site-footer {
-      --festive-phone-treeline: min(120px, var(--festive-rule-width) * 438 / 720);
-      margin-block-start: var(--festive-phone-treeline);
+      margin-block-start: calc(var(--festive-rule-width) * 438 / 720);
     }
 
     .site-footer::before {
       width: 100%;
-      height: var(--festive-phone-treeline);
-      aspect-ratio: auto;
+      aspect-ratio: 720 / 438;
       background-image: url("/festive/treeline-phone.png");
     }
 

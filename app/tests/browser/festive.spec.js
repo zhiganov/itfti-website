@@ -19,6 +19,7 @@ async function layer(page) {
       garlandRepeat: garland.backgroundRepeat,
       garlandHeight: parseFloat(garland.height),
       treeHeight: parseFloat(tree.height),
+      treeWidth: parseFloat(tree.width),
       headerEdge: header.getBoundingClientRect().bottom,
       headingTop: main.querySelector('h1').getBoundingClientRect().top,
       contentEdge: main.getBoundingClientRect().bottom,
@@ -64,7 +65,7 @@ for (const width of [390, 1440]) {
     expect(art.footerEdge - art.contentEdge - art.treeHeight).toBeGreaterThanOrEqual(-1);
     expect(art.catchesClicks).toBe(false);
     expect(art.overflow).toBe(false);
-    if (phone) expect(art.treeHeight).toBeLessThanOrEqual(120);
+    if (phone) expect(art.treeHeight).toBeCloseTo(art.treeWidth * 438 / 720, 1);
     expect(images).toEqual(expect.arrayContaining([
       [`/festive/garland-${kind}.png`, 200], [`/festive/treeline-${kind}.png`, 200],
     ]));
