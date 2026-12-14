@@ -32,7 +32,7 @@ function section(title, ...body) {
 
 // "Couldn't load." and a Try again button, for a part of the page that can
 // be read again on its own.
-function loadFailed(text, onRetry) {
+export function loadFailed(text, onRetry) {
   return el('p', { className: 'hint load-failed', role: 'status' }, text, ' ', button('Try again', { kind: 'secondary', size: 'sm', onClick: onRetry }));
 }
 
@@ -134,7 +134,8 @@ function claimMailto(projectName = '', pageUrl = '') {
 // On an unclaimed page, what the outside account linked is said to be theirs,
 // and its support link isn't shown: nobody should give through a route the
 // project didn't set (itfti-website#147).
-export function projectDetails(record, holder = null) {
+// A guild page shows the same details, with its own support button.
+export function projectDetails(record, holder = null, { supportLabel = 'Support this project' } = {}) {
   const linkedBy = record.unclaimed && holder && el('p', { className: 'linked-by' }, badge(`Linked by ${holder.label || holder.name}`));
   return [
     record.summary && el('p', { className: 'work-summary' }, linkedText(record.summary)),
@@ -145,7 +146,7 @@ export function projectDetails(record, holder = null) {
     record.reports?.length > 0 && section('Reports & learning', linkedBy && linkedBy.cloneNode(true),
       el('p', { className: 'hint reports-note' }, 'Basis set by the author.'),
       el('ul', { className: 'reports' }, record.reports.map(reportView))),
-    record.supportProfile && !record.unclaimed && section('Support', buttonLink(httpsUrl(record.supportProfile), 'Support this project')),
+    record.supportProfile && !record.unclaimed && section('Support', buttonLink(httpsUrl(record.supportProfile), supportLabel)),
   ];
 }
 
@@ -240,24 +241,33 @@ export function projectByline(did, label, project, editPath = '') {
     editPath && [' ', editButton(editPath, 'Edit this project')]);
 }
 
-// Names who published the record. A claimed page already gives the date in
-// its byline, so only an unclaimed page repeats it here.
-export function projectSource(project, projectUri, source, onRefresh, publisher = '') {
-  const who = publisher ? `${publisher}, ` : '';
-  // The DID address, which outlives a handle change (#163).
-  const ref = recordRef(projectUri, PROJECT);
-  const permanent = ref && validDid(ref.actor) ? permanentProjectPath(ref.actor, ref.key) : '';
+// "About this record", which closes a project or guild page: who published
+// it, then Source record, Permanent link (the DID address, which outlives a
+// handle change, #163) and Refresh, and the record's address folded away.
+export function recordColophon({ lines, source, permanent, uri, onRefresh }) {
   return el('section', { className: 'record-source' },
     el('h2', {}, 'About this record'),
-    el('p', {}, project.unclaimed
-      ? `Published by ${who}the account that made this page, not by the project. Claims and linked reports belong to their authors; ItFtI does not certify them.`
-      : `${publisher ? `Published by ${publisher}. ` : ''}Not certified by ItFtI.`),
-    project.unclaimed && el('p', {}, 'Updated ', lastUpdate(project), '.'),
+    lines,
     buttonGroup(source && buttonLink(source, 'Source record', { kind: 'quiet', size: 'sm' }),
       permanent && buttonLink(permanent, 'Permanent link', { kind: 'quiet', size: 'sm', 'data-permanent': '', 'aria-describedby': 'permanent-link-hint' }),
       button('Refresh', { kind: 'quiet', size: 'sm', onClick: onRefresh })),
     permanent && el('p', { className: 'hint', id: 'permanent-link-hint' }, 'Keeps working if the handle changes.'),
-    collapse('Record address', el('p', { className: 'record-uri' }, projectUri)));
+    collapse('Record address', el('p', { className: 'record-uri' }, uri)));
+}
+
+// Names who published the record. A claimed page already gives the date in
+// its byline, so only an unclaimed page repeats it here.
+export function projectSource(project, projectUri, source, onRefresh, publisher = '') {
+  const who = publisher ? `${publisher}, ` : '';
+  const ref = recordRef(projectUri, PROJECT);
+  const permanent = ref && validDid(ref.actor) ? permanentProjectPath(ref.actor, ref.key) : '';
+  return recordColophon({
+    lines: [el('p', {}, project.unclaimed
+      ? `Published by ${who}the account that made this page, not by the project. Claims and linked reports belong to their authors; ItFtI does not certify them.`
+      : `${publisher ? `Published by ${publisher}. ` : ''}Not certified by ItFtI.`),
+    project.unclaimed && el('p', {}, 'Updated ', lastUpdate(project), '.')],
+    source, permanent, uri: projectUri, onRefresh,
+  });
 }
 
 export async function contributorSection(api, contributors, unclaimed, projectUri = '', holderName = '') {

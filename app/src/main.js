@@ -27,6 +27,8 @@ import { validRkey } from './projects.js';
 import { collectReports, reportEditor } from './report-fields.js';
 import { AREA_PREFIX, areasField, publicArea } from './area-view.js';
 import { publicFunder } from './funder-view.js';
+import { publicGuild } from './guild-view.js';
+import { GUILD_PREFIX } from './guilds.js';
 import { FUNDER_PREFIX } from './projects.js';
 
 // The Christmas layer (src/festive.css), on from 1 December to 6 January: delete the next line to switch it off.
@@ -853,6 +855,7 @@ function render() {
   else if (path === '/area' || path.startsWith(AREA_PREFIX)) publicArea(main, api, path);
   else if (path === '/funder' || path.startsWith(FUNDER_PREFIX)) publicFunder(main, api, path);
   else if (path.startsWith('/profile/')) void publicProfile(main, path, version);
+  else if (path.startsWith(GUILD_PREFIX)) void publicGuild(main, api, path, { showAddress: (canonical) => showAddress(canonical, version) });
   else main.append(el('h1', {}, 'Page not found'), buttonLink('/', 'All profiles', { kind: 'secondary' }));
 }
 

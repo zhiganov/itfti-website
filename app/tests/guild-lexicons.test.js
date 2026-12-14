@@ -4,10 +4,10 @@ import { Lexicons } from '@atproto/lexicon';
 import definitions from '../lexicons/org.itfti.defs.json' with { type: 'json' };
 import project from '../lexicons/org.itfti.project.json' with { type: 'json' };
 import strongRef from '../lexicons/com.atproto.repo.strongRef.json' with { type: 'json' };
-import group from '../lexicons/draft/org.itfti.group.json' with { type: 'json' };
-import supports from '../lexicons/draft/org.itfti.supports.json' with { type: 'json' };
+import group from '../lexicons/org.itfti.group.json' with { type: 'json' };
+import supports from '../lexicons/org.itfti.supports.json' with { type: 'json' };
 
-// The guild lexicons are still drafts: nothing in the app imports them yet.
+// The guild lexicons, read by guild pages (src/guilds.js).
 // These checks keep them valid against the published definitions they use,
 // and pin the shape a guild in an ordinary account needs. Fictional data only.
 const lexicons = new Lexicons([definitions, project, strongRef, group, supports]);
