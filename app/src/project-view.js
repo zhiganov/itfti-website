@@ -91,7 +91,7 @@ function linkItem(entry, sameSupport) {
   const full = (entry.from !== entry.fromShort || entry.to !== entry.toShort) && el('p', {}, `${entry.from} → ${entry.to}.`);
   const details = linkDetails(entry).filter(Boolean);
   if (!full && !details.length) return el('li', {}, el('p', { className: 'toc-claim' }, line));
-  return el('li', {}, el('details', { className: 'toc-link' }, el('summary', {}, line), full, details));
+  return el('li', {}, collapse(line, { className: 'toc-link' }, full, details));
 }
 
 const sourcesOf = (record) => [...new Map(record.links.flatMap(({ evidence = [] }) => evidence)
@@ -113,8 +113,7 @@ function theoryContent(record, { holder = null, projectName = '' } = {}) {
       supportCounts(record).some(({ label }) => label !== 'not checked yet')
         && el('span', { className: 'hint' }, 'The author’s judgement, not measurements.')),
     links.length > 0 && theoryDiagram(record),
-    links.length > 0 && el('details', { className: 'toc-words' },
-      el('summary', {}, `All links as text (${links.length})`),
+    links.length > 0 && collapse(`All links as text (${links.length})`, { className: 'toc-words' },
       el('ol', { className: 'toc-claims', 'aria-label': 'Theory of change in words' }, links.map((entry) => linkItem(entry, sameSupport)))),
     holder && el('section', { className: 'toc-about', 'aria-label': 'About this reconstruction' },
       collapse('How it was reconstructed',
@@ -231,7 +230,7 @@ async function showFunding(slot, api, did, projectUri, project, holder, onShown 
 }
 
 // The holder's edit button. Its name starts with what it shows, "Edit".
-const editButton = (href, label) => buttonLink(href, 'Edit', { kind: 'secondary', size: 'sm', className: 'owner-edit', 'aria-label': label });
+const editButton = (href, label) => buttonLink(href, 'Edit', { kind: 'quiet', size: 'sm', className: 'owner-edit', 'aria-label': label });
 
 export function projectByline(did, label, project, editPath = '') {
   return el('p', { className: 'hint project-byline' },
@@ -249,7 +248,7 @@ export function projectSource(project, projectUri, source, onRefresh, publisher 
       ? `Published by ${who}the account that made this page, not by the project. Claims and linked reports belong to their authors; ItFtI does not certify them.`
       : `${publisher ? `Published by ${publisher}. ` : ''}Not certified by ItFtI.`),
     project.unclaimed && el('p', {}, 'Updated ', lastUpdate(project), '.'),
-    buttonGroup(source && buttonLink(source, 'Source record', { kind: 'secondary', size: 'sm' }),
+    buttonGroup(source && buttonLink(source, 'Source record', { kind: 'quiet', size: 'sm' }),
       button('Refresh', { kind: 'quiet', size: 'sm', onClick: onRefresh })),
     collapse('Record address', el('p', { className: 'record-uri' }, projectUri)));
 }
@@ -372,7 +371,7 @@ async function readingView(api, reference, projectUris, projectName = '') {
     throw error;
   }
   if (record.view !== 'inferred' || !projectUris.includes(record.project.uri)) return null;
-  return el('details', { className: 'toc-reading' }, el('summary', {}, label),
+  return collapse(label, { className: 'toc-reading' },
     el('h3', {}, record.title), theoryContent(record, { holder: { name: author }, projectName }));
 }
 
@@ -598,7 +597,8 @@ export async function showProfileProjects(main, api, did, { hasProfile = true, r
 
 export async function publicProject(main, api, path, options = {}) {
   document.title = 'Project · ItFtI';
-  main.classList.add('project-page');
+  // project-view marks the public page only; the editor shares project-page.
+  main.classList.add('project-page', 'project-view');
   const route = parseProjectPath(path);
   if (!route) {
     main.append(el('h1', {}, 'This project address is incomplete'));

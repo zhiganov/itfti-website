@@ -1,6 +1,7 @@
 import '@fontsource/zilla-slab/500.css';
 import '@fontsource/zilla-slab/700.css';
 import '@fontsource/libre-franklin/400.css';
+import '@fontsource/libre-franklin/400-italic.css';
 import '@fontsource/libre-franklin/600.css';
 import './app.css';
 import { auth } from './auth.js';
@@ -27,8 +28,8 @@ import { AREA_PREFIX, areasField, publicArea } from './area-view.js';
 import { publicFunder } from './funder-view.js';
 import { FUNDER_PREFIX } from './projects.js';
 
-// The Christmas layer (src/festive.css): delete the next line to switch it off.
-document.documentElement.classList.add('festive');
+// The Christmas layer (src/festive.css), on from 1 December to 6 January: delete the next line to switch it off.
+if (((day) => day.getMonth() === 11 || (day.getMonth() === 0 && day.getDate() <= 6))(new Date())) document.documentElement.classList.add('festive');
 
 // Whether the person's last input was a key press, for focus moved by the app.
 // Kept in this tab's session storage, because links with a # load a fresh page.

@@ -8,9 +8,9 @@ html.festive {
   --festive-snow: #b7c2c9;
 }
 
-/* Gentle snowfall over the header of a project page, behind its words. */
-html.festive body:has(.project-page) .site-header { position: relative; isolation: isolate; }
-html.festive body:has(.project-page) .site-header::before {
+/* Gentle snowfall over the header of a public project page, behind its words. */
+html.festive body:has(.project-view) .site-header { position: relative; isolation: isolate; }
+html.festive body:has(.project-view) .site-header::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -30,17 +30,18 @@ html.festive body:has(.project-page) .site-header::before {
   to { background-position: 0 140px, 210px 340px, -90px 220px, 173px 194px, -61px 146px; }
 }
 
-/* A holly sprig where the title's rule ends: two pine leaves, three berries. */
-html.festive .project-page > h1 { position: relative; }
-html.festive .project-page > h1::after,
-html.festive .project-page > h1::before {
+/* A holly sprig right after the title, at every width: two pine leaves,
+   three berries. The title is only as wide as its words, with room for it. */
+html.festive .project-view > h1 { position: relative; width: fit-content; max-width: 100%; padding-right: 64px; }
+html.festive .project-view > h1::after,
+html.festive .project-view > h1::before {
   content: "";
   position: absolute;
   pointer-events: none;
 }
-html.festive .project-page > h1::after {
-  right: 6px;
-  bottom: -15px;
+html.festive .project-view > h1::after {
+  right: 0;
+  bottom: .12em;
   width: 56px;
   height: 28px;
   background: var(--festive-pine);
@@ -48,10 +49,10 @@ html.festive .project-page > h1::after {
     32.1% 64.3%, 39.3% 82.1%, 48.2% 78.6%, 51.8% 78.6%, 60.7% 82.1%, 67.9% 64.3%, 76.8% 71.4%, 80.4% 50%, 89.3% 46.4%,
     96.4% 21.4%, 82.1% 35.7%, 75% 25%, 67.9% 50%, 60.7% 42.9%, 51.8% 71.4%);
 }
-html.festive .project-page > h1::before {
+html.festive .project-view > h1::before {
   z-index: 1;
-  right: 25px;
-  bottom: -12px;
+  right: 19px;
+  bottom: calc(.12em + 3px);
   width: 18px;
   height: 14px;
   background:
@@ -60,13 +61,13 @@ html.festive .project-page > h1::before {
     radial-gradient(circle at 80% 75%, var(--color-ink, #890405) 0 3.4px, transparent 4px);
 }
 
-/* The section rules get a sprig of pine at their start, sparingly: only the
-   theory of change, the page's centrepiece. */
-html.festive .project-page .toc-section { position: relative; }
-html.festive .project-page .toc-section::before {
+/* A sprig of pine above the start of a section rule, sparingly: only the
+   theory of change, the page's centrepiece. It sits 4px clear of the rule. */
+html.festive .project-view .toc-section { position: relative; }
+html.festive .project-view .toc-section::before {
   content: "";
   position: absolute;
-  top: -6px;
+  top: -16px;
   left: 0;
   width: 64px;
   height: 8px;
@@ -75,5 +76,5 @@ html.festive .project-page .toc-section::before {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html.festive body:has(.project-page) .site-header::before { animation: none; }
+  html.festive body:has(.project-view) .site-header::before { animation: none; }
 }

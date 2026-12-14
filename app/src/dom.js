@@ -20,7 +20,7 @@ export const link = (href, text, props = {}) => el('a', {
 }, text);
 
 export function notice(text, error = false) {
-  return el('p', { className: `notice alert ${error ? 'alert-error' : 'alert-info'} alert-soft`, role: error ? 'alert' : 'status', tabindex: '-1' }, text);
+  return el('p', { className: 'notice', role: error ? 'alert' : 'status', tabindex: '-1' }, text);
 }
 
 // daisyUI pieces (#158). One look per kind, so pages don't pick classes:

@@ -20,7 +20,6 @@ export const projectEditorPath = (key) => `${PROJECTS_PATH}/${key ? encodeURICom
 
 const button = (label, onClick, secondary = false) => uiButton(label, { kind: secondary ? 'secondary' : 'primary', onClick });
 const quietButton = (label, onClick, props = {}) => uiButton(label, { kind: 'quiet', size: 'sm', onClick, ...props });
-const dangerButton = (label, onClick, props = {}) => uiButton(label, { kind: 'danger', size: 'sm', onClick, ...props });
 const srOnly = (text) => el('span', { className: 'sr-only' }, text);
 const actions = (...children) => el('div', { className: 'actions' }, children);
 const heading = (title, signOut) => el('div', { className: 'heading-row' },
@@ -216,9 +215,8 @@ function draftImport({ pasted, open, onToggle, onImport, onPasteChange }) {
     multiline: true, rows: '4', spellcheck: 'false', onInput: (event) => onPasteChange(event.target.value),
   }),
   file,
-  uiButton('Import draft', { type: 'submit', kind: 'secondary' }));
-  return el('details', { className: 'draft-import project-draft-import', open, onToggle },
-    el('summary', {}, el('h2', {}, 'Import a draft from ItF')), form);
+  uiButton('Import draft', { type: 'submit' }));
+  return collapse(el('h2', {}, 'Import a draft from ItF'), { className: 'draft-import project-draft-import', open, onToggle }, form);
 }
 
 function theoryRecord(draft, { uri, cid }) {
@@ -958,12 +956,12 @@ export async function editProject(main, context, key) {
         el('li', {},
           link(projectPath(did, key, entry.key), entry.record.title),
           el('time', { datetime: entry.record.createdAt, className: 'hint' },
-            new Date(entry.record.createdAt).toLocaleDateString(undefined, { dateStyle: 'long', timeZone: 'UTC' })),
+            new Date(entry.record.createdAt).toLocaleDateString('en-GB', { dateStyle: 'long', timeZone: 'UTC' })),
           !allowsTheoryView(entry.record.view, loaded.record) && [' ', badge('Hidden', { title: 'Not shown on the page while it says your account runs the project.' })],
           removal === entry ? el('div', {},
             el('p', {}, 'Delete this version from your account?'),
             actions(button('Delete this version', () => removeVersion(entry)), button('Keep this version', () => changeRemoval(null), true)))
-            : dangerButton('Remove version', () => changeRemoval(entry)))))
+            : quietButton('Remove version', () => changeRemoval(entry)))))
         : el('p', {}, unclaimed ? 'No reconstruction has been published.' : 'No stated theory of change has been published.'));
   }
 

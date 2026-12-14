@@ -1,4 +1,4 @@
-import { button, el, field } from './dom.js';
+import { button, collapse, el, field } from './dom.js';
 import { PROVENANCE, REPORT_STATES, provenanceLabel, stateLabel } from './profile.js';
 import { EVIDENCE_HINT } from './evidence.js';
 
@@ -44,8 +44,7 @@ export function reportEditor(report, index, remove, { records = false, error = '
       field('Report status', prefix + 'state', report.state || 'current', { options: REPORT_STATES, optionLabel: stateLabel }),
     ),
     el('p', { className: 'hint' }, 'Linking adds no review.'),
-    el('details', {},
-      el('summary', {}, 'Period, publication date and status link'),
+    collapse('Period, publication date and status link',
       field('Period (optional)', prefix + 'period', report.period, { maxlength: '64' }),
       field('Publication timestamp (optional)', prefix + 'published', report.published, { placeholder: '2026-11-16T12:00:00Z' }),
       field('Status URL (optional)', prefix + 'statusUrl', report.statusUrl, { type: 'url', maxlength: '2048' }),

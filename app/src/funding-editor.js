@@ -1,5 +1,5 @@
 import { hasFundingScope, newProjectKey } from './api.js';
-import { badge, button as uiButton, el, field, link, notice } from './dom.js';
+import { badge, button as uiButton, collapse, el, field, link, notice } from './dom.js';
 import { FUNDING, fundingForProject, projectPageHolder, sortFunding, validateProjectRecord } from './projects.js';
 import { fundingAttribution, fundingItem, fundingLabel } from './project-view.js';
 import { EVIDENCE_HINT, NOT_FOUND, previewRecords, recordLine, toEvidence } from './evidence.js';
@@ -398,8 +398,8 @@ export function createFundingEditor({ api, signedIn, project, ownsRoute, loginAg
         control('Amount', 'amount', { inputmode: 'numeric', maxlength: '20', help: 'A whole number. Leave it out if you’d rather not say.' }),
         control('Currency', 'currency', { maxlength: '3', help: 'Such as GBP or EUR.', autocapitalize: 'characters', spellcheck: 'false' })),
       evidenceRequired ? evidence : null,
-      el('details', { className: 'funding-more', open: Boolean(values.orgId || (!evidenceRequired && values.evidence)) },
-        el('summary', {}, evidenceRequired ? 'Funder ID (optional)' : 'Evidence and funder ID (optional)'),
+      collapse(evidenceRequired ? 'Funder ID (optional)' : 'Evidence and funder ID (optional)',
+        { className: 'funding-more', open: Boolean(values.orgId || (!evidenceRequired && values.evidence)) },
         evidenceRequired ? null : evidence, orgId),
       el('h4', {}, 'This is how it will read on the project page'),
       previewSlot,

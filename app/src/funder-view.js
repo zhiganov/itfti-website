@@ -95,7 +95,7 @@ export function publicFunder(main, api, path) {
     more: 'More',
   });
   main.append(heading,
-    el('p', { className: 'lede alert alert-info alert-soft' }, 'From what projects say. Not written by the funder.'),
+    el('p', { className: 'lede notice' }, 'From what projects say. Not written by the funder.'),
     el('p', {}, website),
     projects.section,
     el('section', { className: 'work-section funder-next' },

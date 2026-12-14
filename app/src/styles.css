@@ -97,8 +97,8 @@ input::placeholder, textarea::placeholder { color: var(--ink); opacity: 1; font-
 .editor-section > p { margin-bottom: 24px; }
 .draft-import { margin-bottom: 40px; }
 .draft-import > .button { margin-top: 8px; }
-.draft-import input[type=file]::file-selector-button { border: 0; background: var(--ink); color: var(--paper); padding: 10px 14px; margin-right: 12px; font: 700 1rem var(--display); min-height: 44px; cursor: pointer; }
-.draft-import input[type=file]::file-selector-button:hover { background: var(--ink-hover); }
+.draft-import input[type=file]::file-selector-button { border: 3px solid var(--ink); background: var(--paper); color: var(--ink); padding: 8px 16px; margin-right: 12px; font: 700 1rem/1.2 var(--display); min-height: 44px; cursor: pointer; transition: background-color .25s cubic-bezier(0.16, 1, 0.3, 1), color .25s cubic-bezier(0.16, 1, 0.3, 1); }
+.draft-import input[type=file]::file-selector-button:hover { background: var(--ink); color: var(--paper); }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .report-editor { border-top: 2px solid var(--ink); padding-top: 20px; margin-block: 28px; }
 .report-editor legend { padding-right: 12px; font: 700 1.3rem var(--display); }
@@ -127,9 +127,8 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .contributor-picker > .hint { margin-top: 8px; }
 .contributor-picker { margin-bottom: 24px; }
 .field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-details { margin-block: 20px; }
-summary { cursor: pointer; text-decoration: underline; text-underline-offset: .22em; min-height: 44px; }
-details[open] summary { margin-bottom: 16px; }
+/* Every disclosure is a daisyUI collapse (app.css); its label is underlined like a link. */
+summary { cursor: pointer; text-decoration: underline; text-underline-offset: .22em; text-decoration-thickness: 2px; }
 .editor-body form > fieldset > .button { margin-top: 8px; }
 .editor-body form > fieldset > .hint { margin-top: 12px; }
 .offered-panel, .project-offer { margin-bottom: 32px; padding-top: 20px; border-top: 8px solid var(--ink); max-width: 68ch; }
@@ -193,6 +192,7 @@ details[open] summary { margin-bottom: 16px; }
 .reports { list-style: none; padding: 0; margin: 0; }
 .reports li { padding-block: 18px; border-bottom: 2px solid var(--ink); overflow-wrap: anywhere; }
 .reports li:first-child { padding-top: 0; }
+.reports li:last-child { border-bottom: 0; padding-bottom: 0; }
 .report-title { font-weight: 600; font-size: 1.125rem; }
 .report-context { margin-top: 8px; font-size: .875rem; }
 .reports-note { margin-bottom: 18px; }
@@ -213,7 +213,7 @@ details[open] summary { margin-bottom: 16px; }
 .funding-preview .funding-list { padding-left: 20px; }
 .funding-amount { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 0 16px; }
 .funding-more { margin-bottom: 8px; }
-.funding-more > summary { cursor: pointer; font-weight: 600; margin-bottom: 12px; }
+.funding-more > summary { font-weight: 600; }
 .funding-entry-actions { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 4px; }
 .field-error { margin-top: 6px; font-weight: 600; }
 .publication-confirmation, .unpublish-section { margin-top: 44px; padding-top: 24px; border-top: 4px solid var(--ink); }
@@ -253,14 +253,13 @@ main > .record, .record-source > *, .profile-page > div > .work-section { max-wi
 .toc-diagram g.node.toc-node-selected :is(rect, polygon, path) { stroke-width: 4px !important; }
 .toc-diagram g.node { cursor: pointer; }
 .toc-words { margin-top: 20px; }
-.toc-words > summary { cursor: pointer; font-weight: 600; }
+.toc-words > summary { font-weight: 600; }
 .toc-claims { padding-inline-start: 1.5em; margin-block: 16px; max-width: 60ch; }
 .toc-claims li + li { margin-top: 2px; }
-.toc-link { margin-block: 0; }
-.toc-words .toc-link > summary { cursor: pointer; text-decoration: none; min-height: 0; padding-block: 8px; margin-bottom: 0; }
-.toc-words .toc-link[open] > summary { margin-bottom: 6px; }
-.toc-claims li > .toc-claim { padding-block: 8px; padding-inline-start: 1.1em; }
-.toc-link > p { margin-top: 6px; font-size: .9375rem; }
+.toc-words .toc-link > summary { text-decoration: none; }
+.toc-claims li > .toc-claim { padding-block: 10px; }
+.toc-link > .collapse-content > p { margin-top: 6px; font-size: .9375rem; }
+.toc-link > .collapse-content > p:first-child { margin-top: 0; }
 .toc-detail-label { font-weight: 600; }
 .toc-about, .toc-next { margin-top: 24px; padding-top: 16px; border-top: 2px solid var(--ink); max-width: 60ch; }
 .toc-next h3 { margin-bottom: 8px; }
@@ -276,7 +275,7 @@ main > .record, .record-source > *, .profile-page > div > .work-section { max-wi
 .project-ownership .checkbox-label { margin-block: 0 8px; }
 /* The project editor: links under the title, the import, then one slab tab per record type (DESIGN.md Install Commands). */
 .editor-links { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0 0 32px; padding: 0; list-style: none; }
-.editor-links li { margin: 0; }
+.editor-links li, .editor-links li + li { margin: 0; }
 .project-import { max-width: 68ch; margin-bottom: 36px; }
 .project-import .draft-import { margin-block: 0; }
 .project-import-result { margin-top: 20px; padding: 16px 20px; border: 2px dashed var(--ink); }
@@ -322,7 +321,7 @@ main > .record, .record-source > *, .profile-page > div > .work-section { max-wi
 .toc-diagram svg { display: block; height: auto; max-width: none; }
 .toc-render-workspace { position: fixed; inset: 0 auto auto 0; visibility: hidden; pointer-events: none; }
 .toc-reading + .toc-reading { margin-top: 16px; }
-.toc-reading summary { cursor: pointer; font-weight: 600; margin-bottom: 12px; }
+.toc-reading > summary { font-weight: 600; }
 .next-link { display: block; margin-top: 24px; }
 .policy { max-width: 780px; }
 .policy > h1 { margin-bottom: 24px; }
