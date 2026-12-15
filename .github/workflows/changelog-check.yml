@@ -1,0 +1,45 @@
+# A reminder, not automation: a pull request that changes what visitors see
+# (the site in src/ or public/, or the app in app/src/) should add an entry to
+# src/data/changelog.json. Refactors, tests and fixes nobody would notice take
+# the "no-changelog" label instead. See README.md, "Website changelog".
+
+name: Changelog entry
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Look for a changelog entry
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          SKIP: ${{ contains(github.event.pull_request.labels.*.name, 'no-changelog') }}
+        run: |
+          if [ "$SKIP" = "true" ]; then
+            echo "Labelled no-changelog: nothing to check."
+            exit 0
+          fi
+          changed=$(git diff --name-only "$BASE...$HEAD")
+          visible=$(printf '%s\n' "$changed" | grep -E '^(src/|public/|app/src/)' | grep -v '^src/data/changelog.json$' || true)
+          if [ -z "$visible" ]; then
+            echo "No visitor-facing files changed."
+            exit 0
+          fi
+          if printf '%s\n' "$changed" | grep -qx 'src/data/changelog.json'; then
+            echo "Changelog entry found."
+            exit 0
+          fi
+          echo "::error::This pull request changes visitor-facing files but adds no entry to src/data/changelog.json. Add one, or label the pull request no-changelog if visitors won't notice the change."
+          printf '%s\n' "$visible"
+          exit 1
