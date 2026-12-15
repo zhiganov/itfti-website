@@ -1,13 +1,13 @@
 import { itfVersion } from './itf-release.mjs';
 
-const funderByline = 'For funders. Draft 0.1, looking for its first funders.';
+const funderByline = 'For funders. Draft 0.1.';
 const funder = (title, summary) => ({ kind: 'draft', title, byline: funderByline, summary });
 
 export const siteCards = {
   '/': {
     kind: 'home',
     title: 'Find the way from impact to funding.',
-    summary: 'Playbooks for the AI assistant you already use, and a file format funders publish.',
+    summary: 'Playbooks for the AI assistant you already use, an MCP to find funding that fits, and a file format funders publish.',
   },
   '/itf': {
     title: 'Impact to Funding',
