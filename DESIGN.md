@@ -315,6 +315,9 @@ Its own page, `/how-it-works` (#194, Artem 2026-12-15), linked from **Your data,
 - **Phones:** the drawing needs a wide screen. Below 900px it is hidden, and the same relations show as a numbered list under the caption.
 - **The close:** the page ends on a ruled row like the homepage's entry actions: **Use ItF in your app** as a slab (app.itfti.org/#use-ai), then the text links **Funders: publish with FtI** (`/fti`) and **Open the app**.
 
+### Changelog
+`/changelog` (redesigned 2026-12-15, Artem) reads from `src/data/changelog.json`, newest first. The intro has the h1 in the rail and, in the main column, one lede line and one line pointing to the plugin's release notes. Entries are grouped by day: each day is a course with a 4px top rule, its date as an h2 at headline size in columns 1 to 4, sticky at 24px on desktop. The day's changes sit in columns 5 to 12 as an ordered list, capped at 40rem, split by 2px rules: an h3 at title size, the summary, and a 0.9rem 600 link line. A link to a GitHub pull request is labelled as one ("Pull request #160"; another repository is named first, "itfti-server pull request #87"); other links keep their own label. Days and entries carry ids (the ISO date; the slugged title) so one change can be linked. There is no area label. Summaries use typographic quotes. At 900px and below everything stacks, the date stops sticking, and link lines are 44px tall.
+
 ### Link Previews
 
 Link previews are 1200 × 630 PNGs and use the [approved share-card
