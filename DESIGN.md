@@ -325,7 +325,7 @@ The app shares the site's ink, paper, slab heads and square controls. It runs da
 
 Pages don't pick daisyUI classes. They use the helpers in `app/src/dom.js`: `button(label, { kind, size })` and `buttonLink(href, label, …)` with kind primary, secondary, quiet or danger and size `sm`; `buttonGroup(...)`; `badge(text)`; `collapse(title, …)`; and `notice(text, error)`.
 
-Copy is short (owner-approved 2026-12-13, "fewer words, more buttons"). An action is a button. A fact about a record is a badge. An explainer is folded in a collapsing section.
+Copy is short (owner-approved 2026-12-13, "fewer words, more buttons"). An action is a button. A fact about a record is a badge. An explainer is folded in a collapsing section. Say "work" for what someone did and "impact" only for change backed by evidence (PRODUCT.md, Brand Commitments: Work and impact).
 
 #### Buttons
 - **Every button** is Zilla Slab 700 at 1.0625rem, line height 1.2, with a 3px border, 12px 22px padding and at least 44px high. Small (`sm`) is 1rem with 8px 16px padding, still at least 44px. Focus is a 3px ink outline at a 4px offset. Colour changes take 0.25s on the site's ease-out curve.
