@@ -10,9 +10,9 @@ const words = [
   "You can also sign in to the app at app.itfti.org, which reads and edits the same records.",
   "Your account is on Bluesky or any other ATProto provider. It holds your profile, projects, theories of change, funding, contributions and guild, and outlasts ItFtI.",
   "Changes in your account stream into ItFtI’s index, which powers search and “Supported by” in the app.",
-  "Other ATProto apps add to the picture: reviews published on Hypercerts show on your project page.",
+  "Other ATProto apps add to the picture. Evaluations, evidence and acknowledgements that people publish about your project in Hypercerts apps show on your project page, and your organisation’s profile on Certified shows beside it. Any app can also use your records, because they’re yours and open.",
   "To find funding, your assistant calls FtI discovery, a second MCP server at fti.itfti.org. It reads funders’ files and funding directories, and links each result to its source.",
-  "You ask a funder for support with a link to your project page, and the funder reads it in the app.",
+  "ItF drafts an application, and you send it to the funder with a link to your project page. The funder reads it in the app.",
 ];
 // Short glosses for the three terms the drawing leans on (Artem, 2026-12-15).
 const glosses = [
@@ -90,7 +90,7 @@ const glosses = [
         <g aria-hidden="true">
           <rect x="730" y="300" width="260" height="68" fill="none" stroke="currentColor" stroke-width="2.5" />
           <text class="t" x="860" y="330">Other ATProto apps</text>
-          <text class="s" x="860" y="354">Hypercerts reviews</text>
+          <text class="s" x="860" y="354">Hypercerts, Certified</text>
         </g>
         <a class="node" href="/fti" aria-labelledby="fits-funders">
           <rect x="730" y="446" width="260" height="116" class="box" />
@@ -111,6 +111,7 @@ const glosses = [
           <line x1="465" y1="232" x2="465" y2="281" />
           <line x1="592" y1="290" x2="745" y2="268" marker-start="url(#fits-arrow)" />
           <line x1="730" y1="334" x2="593" y2="334" />
+          <line x1="940" y1="266" x2="940" y2="298" />
           <polyline points="125,310 125,490 337,490" />
           <line x1="730" y1="490" x2="593" y2="490" />
           <line x1="560" y1="355" x2="788" y2="445" marker-start="url(#fits-arrow)" />
@@ -123,7 +124,10 @@ const glosses = [
           <text x="661" y="189" text-anchor="middle">changes stream in</text>
           <text x="475" y="262">serves</text>
           <text x="660" y="268" text-anchor="middle">edit · read</text>
-          <text x="661" y="325" text-anchor="middle">reviews shown</text>
+          <text x="661" y="324" text-anchor="middle">evidence others</text>
+          <text x="661" y="356" text-anchor="middle">publish about</text>
+          <text x="661" y="377" text-anchor="middle">your work</text>
+          <text x="922" y="289" text-anchor="end">any app can use your records</text>
           <text x="232" y="481" text-anchor="middle">search funding</text>
           <text x="661" y="481" text-anchor="middle">funders’ files,</text>
           <text x="661" y="509" text-anchor="middle">with sources</text>
