@@ -1,0 +1,25 @@
+---
+import Base from "../layouts/Base.astro";
+import FitsTogether from "../components/FitsTogether.astro";
+---
+<Base title="How it fits together · ItFtI" description="Which parts of ItFtI talk to which: your AI assistant, two MCP servers, the app and your own ATProto account.">
+  <section class="intro grid" aria-labelledby="t">
+    <h1 id="t" class="heading">How it fits together</h1>
+    <p class="body">Which parts talk to which, and where your records live. Your assistant reaches ItFtI through two MCP servers, and everything you publish stays in your own ATProto account.</p>
+  </section>
+  <section class="grid diagram">
+    <div class="wide"><FitsTogether /></div>
+  </section>
+</Base>
+
+<style>
+  .intro { padding-block: clamp(32px, 5vw, 72px); align-items: baseline; }
+  .intro p { font-size: var(--step-1); }
+  .heading { grid-column: 1 / span 4; }
+  .body { grid-column: 5 / -1; min-width: 0; }
+  .wide { grid-column: 1 / -1; min-width: 0; padding-bottom: clamp(32px, 5vw, 72px); }
+  @media (max-width: 900px) {
+    .intro { row-gap: 16px; }
+    .heading, .body { grid-column: 1 / -1; }
+  }
+</style>

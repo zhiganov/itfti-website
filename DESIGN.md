@@ -287,13 +287,13 @@ Hypercerts review under **What others say**, and the complete theory-of-change
 diagram. It ends before the text alternative and uses no live published record.
 
 ### How It Fits Together
-A homepage section before **Your data, open to other apps** (#194, Artem 2026-12-15). Its job is to show which parts talk to which, not a sequence of steps; the first version (six cards with arrows) was rejected for that reason.
+Its own page, `/how-it-works` (#194, Artem 2026-12-15), linked from **Your data, open to other apps** on the homepage and from the footer. It was first placed on the homepage and moved because it was too heavy there. Its job is to show which parts talk to which, not a sequence of steps; the first version (six cards with arrows) was rejected for that reason.
 
-- **The drawing:** hand-authored inline SVG (`src/components/FitsTogether.astro`), full width under the section head. Three bands, each headed by a small uppercase label: **Where you work** (your AI assistant, with the ItF skill inside it), **ItFtI** (the connector MCP server, the index, the app, the FtI discovery MCP server), and **The open network** (your ATProto account, other ATProto apps, funders).
+- **The drawing:** hand-authored inline SVG (`src/components/FitsTogether.astro`), full width under the page intro. Three bands, each headed by a small uppercase label: **Where you work** (your AI assistant, with the ItF skill inside it), **ItFtI** (the connector MCP server, the index, the app, the FtI discovery MCP server), and **The open network** (your ATProto account, other ATProto apps, funders).
 - **The emphasis:** your ATProto account is the one filled box, red with paper text, listing the records it holds and "Yours. It outlasts ItFtI." Everything else is a 2.5px outline.
 - **Arrows** carry their meaning in italic labels: publish/you approve, writes records, changes stream in, serves, edit · read, reviews shown, search funding, read with sources, read your page, ask for support. There's no legend.
 - **Accessibility:** the SVG has `role="img"` and an `aria-label` stating the claim. The caption repeats it in two sentences. A collapsed "The diagram in words" gives every relation as a sentence.
-- **Phones:** below 900px the SVG keeps a 820px minimum width and scrolls sideways, as the app's theory diagrams do, with a "Scroll sideways" hint in the caption.
+- **Phones:** the drawing needs a wide screen. Below 900px it is hidden, and the same relations show as a numbered list under the caption.
 
 ### Link Previews
 

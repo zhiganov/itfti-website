@@ -104,11 +104,12 @@ const words = [
       </g>
     </svg>
   </div>
-  <figcaption id="fits-caption">Your records live in your own account. ItFtI writes them only with your approval, and anyone can read them. <span class="scroll-hint">Scroll sideways to see the whole diagram.</span></figcaption>
+  <figcaption id="fits-caption">Your records live in your own account. ItFtI writes them only with your approval, and anyone can read them.</figcaption>
   <details class="in-words">
     <summary>The diagram in words</summary>
     <ol>{words.map((w) => <li>{w}</li>)}</ol>
   </details>
+  <ol class="words-small">{words.map((w) => <li>{w}</li>)}</ol>
 </figure>
 
 <style>
@@ -123,11 +124,13 @@ const words = [
   svg .e text { font-size: 11.5px; font-style: italic; }
   svg .on-ink text { fill: var(--paper); }
   figcaption { font-size: 0.9rem; max-width: 68ch; }
-  .scroll-hint { display: none; }
+  .words-small { display: none; margin: 0; padding-left: 1.4em; gap: 12px; }
   .in-words summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
   .in-words ol { margin: 8px 0 0; padding-left: 1.4em; display: grid; gap: 8px; font-size: 0.95rem; }
+  /* The drawing needs a wide screen. Below 900px the same relations show as
+     a numbered list instead, and the drawing and its collapsed copy are hidden. */
   @media (max-width: 900px) {
-    svg { min-width: 820px; }
-    .scroll-hint { display: inline; }
+    .scroll, .in-words { display: none; }
+    .words-small { display: grid; }
   }
 </style>
