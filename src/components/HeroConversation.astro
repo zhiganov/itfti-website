@@ -1,0 +1,110 @@
+---
+// A fictional conversation with ItF, shown in the hero (Artem, 2026-12-15).
+// It plays like a real chat in a small fixed window: each message arrives at
+// the bottom and older ones scroll up under a fading top edge. It plays once,
+// in under five seconds (WCAG 2.2.2), with Pause while playing and Replay
+// after. Without JavaScript, or with reduced motion, the finished conversation
+// shows at once. Screen readers get the whole text from a separate list; the
+// animated copy is hidden from them so scripted messages aren't announced.
+const messages = [
+  { who: "You", text: "A council fund wants a theory of change for Maple Desk’s drop-in workshops. I don’t have one." },
+  { who: "ItF", text: "Here’s one from what you already do. Workshops help residents with council forms. They then apply on their own. So they get the support they’re entitled to." },
+  { who: "ItF", text: "Your records back the first step. Nothing shows the second yet, so say so. Funders trust an honest gap more than a claim you can’t back up." },
+  { who: "You", text: "Which funds would fit?" },
+  { who: "ItF", text: "Two open calls fit: Riverside Trust’s community fund, closing 31 January, and the council’s small grants, open all year. Each links to its source." },
+  { who: "ItF", text: "Here’s a draft request for Riverside Trust, with a link to your project page." },
+];
+---
+<figure class="conversation" aria-labelledby="conversation-caption" data-conversation>
+  <div class="window">
+    <div class="bar" aria-hidden="true">Your AI assistant, with ItF</div>
+    <div class="viewport" data-viewport>
+      <ol class="messages" role="list" aria-hidden="true">
+        {messages.map((m) => (
+          <li class:list={["message", m.who === "You" ? "from-you" : "from-itf"]}>
+            <span class="who">{m.who}</span>
+            <p>{m.text}</p>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </div>
+  <ol class="sr-only">
+    {messages.map((m) => <li>{m.who}: {m.text}</li>)}
+  </ol>
+  <div class="under">
+    <figcaption id="conversation-caption">A fictional conversation. Maple Desk and these funds aren’t real.</figcaption>
+    <button type="button" class="control" data-control hidden>Pause</button>
+  </div>
+</figure>
+
+<script>
+  const STEP_MS = 900; // six messages finish in about 4.8 seconds
+  for (const figure of document.querySelectorAll<HTMLElement>("[data-conversation]")) {
+    const viewport = figure.querySelector<HTMLElement>("[data-viewport]")!;
+    const items = [...figure.querySelectorAll<HTMLElement>(".message")];
+    const control = figure.querySelector<HTMLButtonElement>("[data-control]")!;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let shown = 0;
+    let timer: number | undefined;
+    let playing = false;
+
+    const toBottom = () => viewport.scrollTo({ top: viewport.scrollHeight, behavior: reduced ? "auto" : "smooth" });
+    const label = () => { control.textContent = playing ? "Pause" : shown < items.length ? "Play" : "Replay"; };
+    const step = () => {
+      items[shown].classList.remove("pending");
+      shown += 1;
+      toBottom();
+      if (shown >= items.length) { playing = false; timer = undefined; label(); return; }
+      timer = window.setTimeout(step, STEP_MS);
+    };
+    const play = () => {
+      if (shown >= items.length) { items.forEach((item) => item.classList.add("pending")); shown = 0; viewport.scrollTop = 0; }
+      playing = true; label();
+      timer = window.setTimeout(step, shown === 0 ? 300 : STEP_MS);
+    };
+    const pause = () => { window.clearTimeout(timer); playing = false; label(); };
+
+    figure.classList.add("scripted");
+    if (reduced) { toBottom(); continue; } // the finished conversation, no motion
+    items.forEach((item) => item.classList.add("pending"));
+    control.hidden = false;
+    control.addEventListener("click", () => (playing ? pause() : play()));
+    // Start when the window is on screen, so phones that scroll to it still see it play.
+    const watch = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) { watch.disconnect(); play(); }
+    }, { threshold: 0.5 });
+    watch.observe(viewport);
+  }
+</script>
+
+<style>
+  .conversation { display: grid; gap: 12px; margin: 0; }
+  .window { border: 3px solid var(--red); background: var(--paper); box-shadow: 10px 10px 0 var(--red-wash); }
+  .bar { padding: 7px 14px; background: var(--red); color: var(--paper); font-size: 0.8rem; font-weight: 600; }
+  /* A fixed, small window. Without JavaScript it scrolls; scripted, it scrolls
+     itself and the oldest messages fade out under the top edge. */
+  .viewport { height: 320px; overflow-y: auto; }
+  .scripted .viewport { overflow-y: hidden; mask-image: linear-gradient(to bottom, transparent 0, #000 56px); }
+  .messages { list-style: none; margin: 0; padding: 18px; display: grid; gap: 14px; font-size: 0.95rem; line-height: 1.5; }
+  .message { max-width: 46ch; display: grid; gap: 4px; }
+  .message.pending { display: none; }
+  .message p { margin: 0; padding: 10px 14px; border: 2px solid var(--red); }
+  .from-you { justify-self: end; }
+  .from-you p { background: var(--red); color: var(--paper); }
+  .from-itf { justify-self: start; }
+  .who { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+  .from-you .who { justify-self: end; }
+  .under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+  figcaption { font-size: 0.9rem; }
+  .control { min-height: 44px; padding: 0 2px; border: 0; background: none; color: var(--red); font: 700 1rem var(--display); text-decoration: underline 2px; text-underline-offset: 0.22em; cursor: pointer; }
+  .control:hover { color: var(--red-deep); }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .message { animation: arrive 0.45s var(--ease-out) both; }
+    @keyframes arrive { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  }
+  @media (max-width: 900px) {
+    .viewport { height: 300px; }
+  }
+</style>

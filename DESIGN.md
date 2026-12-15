@@ -154,7 +154,7 @@ components:
 
 The site is one impression of the ItFtI seal. The seal itself is the only frame: it leads the home page at full size, and nothing else on the page is boxed in red. Its language carries through in thick red rules, framed letter blocks and filled slab buttons.
 
-There is one ink and one paper. The page is red on near-white; the shared footer reverses that same pair into paper on red. Shape is square. Depth is flat. The real seal logo is the focal image on the home page.
+There is one ink and one paper. The page is red on near-white; the shared footer reverses that same pair into paper on red. Shape is square. Depth is flat. The seal marks the brand in the header and share cards; the home hero shows the product instead.
 
 Status is told by line form, not by colour. A solid rule means it is built and usable today. A dashed rule means a draft not yet adopted, or something planned. In the app, a badge may state one short fact about a record, but never whether it is built, a draft or planned.
 
@@ -207,7 +207,7 @@ One red on one paper. Tints are not used except for a code wash.
 
 ## Layout
 
-A fixed 12-column grid with a fluid gap (16px to 36px) is shared by all pages. Only content changes. The home hero places the seal in columns 1 to 6 and copy in 7 to 12. Section heads sit in columns 1 to 4 (sticky) with the body in 5 to 12. At 900px and below, everything stacks to one column with a 28px row gap.
+A fixed 12-column grid with a fluid gap (16px to 36px) is shared by all pages. Only content changes. The home hero places copy in columns 1 to 6 and the conversation exhibit in 7 to 12. Section heads sit in columns 1 to 4 (sticky) with the body in 5 to 12. At 900px and below, everything stacks to one column with a 28px row gap.
 
 Pages are laid out as courses: stacked bands with 48px to 88px vertical padding, divided by a 4px red rule. The page gutter is 20px to 88px (5vw). Content stops at 1600px wide and centres.
 
@@ -278,6 +278,16 @@ The lists stack on phones and are followed by the account creation link.
 ### Exhibits
 Show real outputs rather than describing them. An exhibit is an image of something ItF or FtI actually produces, made from fictional data and captioned as fictional. An artefact with its own colours keeps them, so it reads as the product, not the page. A screenshot of the app shares the site's type and colours, so on its own it reads as page text. It goes in a window instead: a 3px seal-red border, a solid seal-red bar with the app's address in paper, and a Red Wash offset shadow. Show it at about half size, so its text is smaller than the page's. This window is the one exception to the seal being the only frame; artefacts with their own colours need no frame. Captions are one short sentence.
 
+The home hero shows a fictional conversation with ItF (`src/components/HeroConversation.astro`), in the same window frame with the bar "Your AI assistant, with ItF". Your messages are filled red, ItF's are outlined, each under a small uppercase label. It shows both halves of the value: a theory of change built from what the person already does, with its unproven step named as an honest gap, then funds that fit (the FtI side), then a draft request linking the project page. It opens with a real problem ("a council fund wants a theory of change … I don't have one"), not in ItF's own terms. Funders and dates are fictional. The caption says the conversation, Maple Desk and the funds are fictional. It replaced the large seal on 2026-12-15 (Artem).
+
+It plays like a real chat, following the guidance on moving content (WCAG 2.2.2, and the research on auto-rotating carousels):
+- **A small fixed window,** 320px high (300px on phones), so there's no large empty frame. Each message arrives at the bottom, older ones scroll up, and the top edge fades them out.
+- **It plays once, in under five seconds,** one message every 0.9s, and stops on the final exchange. It never loops, and nothing fades out while it's the newest message.
+- **A quiet control under the window:** Pause while playing, Play after a pause, Replay at the end.
+- **It starts when the window is half on screen,** so a phone that scrolls to it still sees it play.
+- **With reduced motion,** or without JavaScript, the finished conversation shows at once and there's no control. Without JavaScript, the window scrolls by hand.
+- **Screen readers** get the whole conversation from a visually hidden list. The animated copy is hidden from them, so scripted messages aren't announced.
+
 The homepage exhibit, `public/examples/project-fictional.webp`, is a browser
 capture of the app's Maple Desk test fixture. It gets a short course of its own.
 The excerpt shows support from the fictional Lantern Guild, one fictional
@@ -297,7 +307,7 @@ the title and “Added by” in the byline. Reconstructed theories keep
 and keep emoji in the card's single ink. The December layer stays on the app pages.
 
 ### Shared Footer
-The close is a full-width seal-red field, outside the inset page wrapper, with paper text and generous spacing. A seven-column oversized statement sits opposite CIBC's four-column introduction; the same 12-column grid and gutters remain. At 900px and below, these stack in reading order. A lower ruled course carries the ItFtI wordmark and the builder, funder and organisation-needs links. Licence notes and the seal explanation close the section; there is no personal byline.
+The close is a full-width seal-red field, outside the inset page wrapper, with paper text and generous spacing. A seven-column oversized statement sits opposite CIBC's four-column introduction; the same 12-column grid and gutters remain. At 900px and below, these stack in reading order. A lower ruled course carries the ItFtI wordmark and the builder, funder, contribution opportunities and changelog links. Licence notes close the section; there is no personal byline.
 
 Footer display type uses its own local roles above, not a larger global heading scale: 3–6rem on desktop and 2.4–4rem on phones, with 14px secondary notes. The support action is a square paper slab with red text; paper focus outlines remain visible against the field. All ordinary footer links inherit paper, including hover, and selection reverses to red on paper. No new colour, shadow, texture, raster asset or client script is introduced.
 
@@ -583,7 +593,7 @@ All decoration uses same-origin CSS backgrounds on pseudo-elements and takes no 
 ### Do:
 - **Do** use only #890405 on #f7f5f2, with #5e0203 for hover. Exhibits of real outputs keep their own colours.
 - **Do** mark what is built with a solid 8px rule, and drafts or planned work with a dashed 8px rule.
-- **Do** use the real seal logo asset as the focal image.
+- **Do** use the real seal logo asset wherever the brand appears; don't enlarge it into a hero image (Artem, 2026-12-15).
 - **Do** keep every page on the shared 12-column grid.
 - **Do** keep corners square and depth flat.
 - **Do** let the seal be the only frame on the page.

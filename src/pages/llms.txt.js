@@ -4,14 +4,14 @@ import { itfVersion } from '../data/itf-release.mjs';
 // site, so the install commands follow the current ItF release.
 const body = `# ItFtI
 
-> ItFtI makes purposeful work easier to support. Impact to Funding (ItF) is an AI skill that helps builders explain how their work leads to change, and ask for support. Funding to Impact (FtI) helps them find funding that fits, and lets funders publish what they fund and who can apply.
+> ItFtI makes purposeful work easier to support. Impact to Funding (ItF) is a plugin for AI assistants that helps builders explain how their work leads to change, and ask for support. Funding to Impact (FtI) helps them find funding that fits, and lets funders publish what they fund and who can apply.
 
 Records people publish with ItFtI live in their own ATProto (Bluesky) accounts, not in an ItFtI database. ItFtI doesn't certify impact or rank projects, and it doesn't contact anyone for you.
 
 ## Impact to Funding (for builders)
 
-- [Impact to Funding](https://itfti.org/itf): what the skill does and how to install it (current release ${itfVersion}).
-- [Source and playbooks](https://github.com/zhiganov/impact-to-funding): the skill, its playbooks (asking for support, reconstructing a theory of change, contributing to an organisation, GitHub sponsorship) and its licences.
+- [Impact to Funding](https://itfti.org/itf): what the plugin does and how to install it (current release ${itfVersion}).
+- [Source and playbooks](https://github.com/zhiganov/impact-to-funding): the plugin, its playbooks (asking for support, reconstructing a theory of change, contributing to an organisation, GitHub sponsorship) and its licences.
 - [Release notes](https://github.com/zhiganov/impact-to-funding/releases)
 
 Install in Claude Code:

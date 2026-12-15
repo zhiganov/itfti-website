@@ -116,3 +116,5 @@ ItF is a tool for builders, not for mature institutions with grant applications 
 3. Both sides of the loop get equal standing.
 4. Reuse existing standards before inventing new ones.
 5. No action without the person's say-so.
+
+**Naming (Artem, 2026-12-15):** call ItF a **plugin** in general copy: "a plugin for the AI assistant you already use". Claude's and OpenAI's directories both list plugins, and OpenAI's plugins bundle skills and apps. Install steps keep each app's own word (skill for the Codex and OpenCode skills CLI, connector for chat apps).
