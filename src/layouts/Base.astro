@@ -1,13 +1,13 @@
 ---
 import "../styles/global.css";
-import LetterNav from "../components/LetterNav.astro";
+import SiteNav from "../components/SiteNav.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import { siteCardFor } from "../data/site-share-cards.mjs";
 
 interface Props {
   title: string;
   description: string;
-  current?: "home" | "itf" | "loop" | "fti" | "together";
+  current?: "home" | "itf" | "fti" | "changelog";
   formatLicence?: "CC0";
 }
 const { title, description, current, formatLicence } = Astro.props;
@@ -39,7 +39,7 @@ const imageOrigin = process.env.CONTEXT === "deploy-preview" && process.env.DEPL
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <div class="page">
-      <header class="masthead"><LetterNav current={current} /></header>
+      <header class="masthead"><SiteNav current={current} /></header>
       <main id="main"><slot /></main>
     </div>
     <SiteFooter formatLicence={formatLicence} />

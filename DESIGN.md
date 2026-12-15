@@ -164,7 +164,7 @@ Status is told by line form, not by colour. A solid rule means it is built and u
 - Slab serif headlines, plain sans body.
 - Square corners, thick rules, no shadows for depth.
 - One fixed 12-column grid on every page.
-- Navigation is the name: I, t, F, t, I.
+- One plain header on every page, matching the app's.
 
 ## Colors
 
@@ -198,7 +198,7 @@ One red on one paper. Tints are not used except for a code wash.
 - **Headline** (700, 1.6rem to 2.4rem fluid, 1): h2 section heads.
 - **Title** (700, 1.25rem to 1.6rem fluid, 1): h3, lane heads, button text, lead lines. Zilla Slab 500 at 1.3 line height is used for the large pull sentence.
 - **Body** (400, 1rem to 1.125rem fluid, 1.55): paragraphs and lists, capped at 68ch.
-- **Label** (600, 11px, 0.06em, uppercase): always-visible letter-navigation captions. On phones, use 14px sentence-case destination labels with no added tracking.
+- **Label** (600, 11px, 0.06em, uppercase): small captions.
 
 ### Named Rules
 **The Slab Heads Rule.** Headings are Zilla Slab 700, tight at line-height 1, balanced wrap. Body is never slab.
@@ -244,11 +244,12 @@ Red, 2px underline, 0.2em offset. Hover is deep red. Focus is a 3px red outline 
 ### Inline code
 Red Wash ground, monospace at 0.9em, small padding, no radius.
 
-### Navigation (Letter Nav)
-Five framed blocks spell I, t, F, t, I. Each is 52px square, with a 4px red border and Zilla Slab 700 at 30px. The current page is filled red with paper text. Hover fills too. Destination captions are always visible below the blocks. The site name "itfti.org" sits at the opposite end. On phones the blocks are 44px with a 3px border, and five equal columns show the concise labels Home, Builders, The loop, Funders and Together. Every anchor has a persistent accessible name containing both its concise label and full destination name where these differ; hiding a responsive caption must not remove that name. Navigation uses ordinary links and works without JavaScript.
+### Navigation (Site Header)
+The seal at 42px and "ItFtI" in Zilla Slab 700 link home on the left. Four text links sit on the right: For builders (`/itf`), For funders (`/fti`), Changelog and App (app.itfti.org). The links are 600 weight, in red with a 2px underline. The current page gets `aria-current="page"` and a 4px underline. A 4px red rule closes the header. The FtI subpages count as For funders.
 
-On the homepage the labels are Home, Use ItF, Together, Your data and Funders.
-The last four link to the corresponding courses on that page.
+At 720px and below, the links fold behind one menu button at the header's end, as in the app (#170). It is a flat, square 48px button with a 3px red border and three drawn lines, no visible text, the accessible name "Menu", `aria-expanded` and `aria-controls`. It fills red while open. The links open under it as a full-width column of 44px rows between 2px rules. Escape closes the list and returns focus to the button; choosing a link or clicking outside closes it. Without JavaScript the links stay hidden on phones; the footer repeats For builders, For funders and Changelog.
+
+Replaced the letter navigation (I, t, F, t, I) on 2026-12-15 (Artem): its letters linked to different places on the homepage and elsewhere, and readers had to learn the code.
 
 ### Install Commands
 A tab per agent (Claude Code, Codex CLI, OpenCode) as 4px-bordered slab tabs, the selected one filled. Each panel shows the exact shell command from the ItF installation guide on the Red Wash ground with a filled Copy button, then the command to type in the agent. Without JavaScript all three panels show in sequence. Code scrolls sideways on phones rather than wrapping.
