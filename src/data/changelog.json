@@ -1,119 +1,102 @@
 [
   {
     "date": "2026-12-14",
-    "area": "App",
     "title": "Guild pages",
-    "summary": "A guild is a group that keeps a practice going and supports several projects. Its page lists the projects it says it supports, and each of those project pages shows \"Supported by\" with a note that the project hasn't confirmed it. You can create a guild from Your projects.",
+    "summary": "A guild is a group that keeps a practice going and supports several projects. Its page lists the projects it says it supports, and each of those project pages shows “Supported by” with a note that the project hasn’t confirmed it. You can create a guild from Your projects.",
     "link": { "href": "https://app.itfti.org/guild/openfac.org", "label": "See the Open Facilitation Library guild" }
   },
   {
     "date": "2026-12-14",
-    "area": "App",
     "title": "Page addresses use handles",
-    "summary": "Project, profile and guild pages now use the account's handle in their address, not its DID. Old links still open. Each page also offers a permanent link that keeps working if a handle changes.",
+    "summary": "Project, profile and guild pages now use the account’s handle in their address, not its DID. Old links still open. Each page also offers a permanent link that keeps working if a handle changes.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/164", "label": "Read about handle addresses" }
   },
   {
     "date": "2026-12-14",
-    "area": "Website and app",
     "title": "A cleaner look with fewer words",
     "summary": "The app has new buttons and badges, shorter wording, a menu for phones and a favicon. The homepage now leads with Impact to Funding and lets you pick your agent.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/160", "label": "Read about the new look" }
   },
   {
     "date": "2026-12-14",
-    "area": "Agent tools",
     "title": "Guilds from chat, and sign-in when you connect",
     "summary": "The hosted MCP can publish a guild and its supports. Every request now needs a sign-in, so your chat app asks you to sign in when you add the connector, not halfway through a task.",
     "link": { "href": "https://github.com/zhiganov/itfti-server/pull/87", "label": "Read about the guild tools" }
   },
   {
     "date": "2026-12-13",
-    "area": "App",
     "title": "Shared work for group members",
     "summary": "On a project page held by an Atmosphere group, members can read, add and remove contributions and needs that only members see.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/157", "label": "Read about shared work" }
   },
   {
     "date": "2026-12-13",
-    "area": "App",
     "title": "Cite open datasets as evidence",
-    "summary": "Evidence can point to an open dataset's public record, shown with its title, publisher and licence.",
+    "summary": "Evidence can point to an open dataset’s public record, shown with its title, publisher and licence.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/154", "label": "Read about cited datasets" }
   },
   {
     "date": "2026-12-12",
-    "area": "App",
     "title": "Confirm your part in a project",
     "summary": "If a project names you as a contributor, you can publish what you did from your own account. The project and your profile then show it as confirmed. A Notifications page lists what involves you.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/126", "label": "Read about confirming your part" }
   },
   {
     "date": "2026-12-12",
-    "area": "App",
     "title": "What others say, and linked records as evidence",
-    "summary": "A project page shows reviews and acknowledgements others published about it on Hypercerts, and an account's organisation profile where it has one. Funding evidence and report links can now point to public ATProto records.",
+    "summary": "A project page shows reviews and acknowledgements others published about it on Hypercerts, and an account’s organisation profile where it has one. Funding evidence and report links can now point to public ATProto records.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/144", "label": "Read about what others say" }
   },
   {
     "date": "2026-12-12",
-    "area": "App",
     "title": "Reconstructed by",
-    "summary": "A theory of change written by someone other than the project now says \"reconstructed by\" and who wrote it, so readers know whose account they're reading.",
+    "summary": "A theory of change written by someone other than the project now says “reconstructed by” and who wrote it, so readers know whose account they’re reading.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/124", "label": "Read about the wording" }
   },
   {
     "date": "2026-12-11",
-    "area": "App",
     "title": "Hand a project page to another account",
     "summary": "The account holding a page can offer it to another account. That account starts its own page from it, and the old page is marked as moved.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/104", "label": "Read about handing over a page" }
   },
   {
     "date": "2026-12-11",
-    "area": "App",
     "title": "Funding on project pages and funder pages",
     "summary": "Projects can list the funding they received. A funder page lists the projects that say that funder supported them, and area pages list projects too.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/96", "label": "Read about funder pages" }
   },
   {
     "date": "2026-12-11",
-    "area": "App",
     "title": "Clearer theory of change sections",
     "summary": "The diagram comes first, with a count of how well supported each link is, and the full list of links is folded under it. Project pages also say who published them and when.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/108", "label": "Read about the theory section" }
   },
   {
     "date": "2026-12-05",
-    "area": "Website and profile app",
     "title": "Try drafting a profile with your agent",
     "summary": "Start from the app home or the profile editor. Choose your agent and copy a fictional prompt. The instructions open in a new tab from the editor, so you can return to the draft you were working on.",
     "link": { "href": "/itf#profile-draft", "label": "Try a fictional profile draft" }
   },
   {
     "date": "2026-12-04",
-    "area": "Profile app",
     "title": "Public app links show what you’re sharing",
     "summary": "Links to a public profile, project or theory of change carry a title and description for that record. Previews of outside readings credit the publishing account.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/84", "label": "Read about public app previews" }
   },
   {
     "date": "2026-12-04",
-    "area": "Profile app",
     "title": "Publish a project page with an outside reading",
     "summary": "You can publish an unclaimed page for a project you don’t run. The page names the publishing account, labels the outside reading, and links to the publisher for claim or removal requests.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/82", "label": "Read about unclaimed project pages" }
   },
   {
     "date": "2026-12-04",
-    "area": "Website",
     "title": "Website link previews explain where you’ll land",
     "summary": "Shared links describe the page they point to. Readers can tell whether a link leads to guidance for builders, the funder format, or a guide to asking for skilled help.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/80", "label": "Read about website previews" }
   },
   {
     "date": "2026-12-04",
-    "area": "Profile app",
     "title": "Find profiles by area of impact",
     "summary": "Follow an area tag on a profile or project to find other public profiles using that tag. The editors suggest existing tags when you add your own.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/78", "label": "Read about areas of impact" }

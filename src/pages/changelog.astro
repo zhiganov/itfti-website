@@ -2,49 +2,83 @@
 import Base from "../layouts/Base.astro";
 import entries from "../data/changelog.json";
 
+// Grouped by day, newest first: the date is said once, as the day's heading
+// in the left rail (Artem approved the redesign, 2026-12-15).
 const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
+const days = [];
+for (const entry of entries) {
+  const last = days.at(-1);
+  if (last && last.date === entry.date) last.entries.push(entry);
+  else days.push({ date: entry.date, entries: [entry] });
+}
+
+const slug = (text) => text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+// A link to a GitHub pull request says that it is one, not "Read about".
+function linkLabel(link) {
+  const pr = link.href.match(/^https:\/\/github\.com\/zhiganov\/([^/]+)\/pull\/(\d+)/);
+  if (!pr) return link.label;
+  return pr[1] === "itfti-website" ? `Pull request #${pr[2]}` : `${pr[1]} pull request #${pr[2]}`;
+}
 ---
 <Base title="Changelog · ItFtI" current="changelog" description="Recent updates to the ItFtI website and app.">
+  <div class="intro-wrap">
   <section class="intro grid" aria-labelledby="changelog">
-    <h1 id="changelog" class="heading">Changelog</h1>
-    <p class="body">What’s changed on itfti.org and in the <a href="https://app.itfti.org">ItFtI app</a>.</p>
+    <h1 id="changelog" class="rail">Changelog</h1>
+    <div class="main">
+      <p class="lede">What’s changed on itfti.org and in the <a href="https://app.itfti.org">ItFtI app</a>.</p>
+      <p>For changes to the Impact to Funding plugin you install in your AI assistant, see the <a href="https://github.com/zhiganov/impact-to-funding/releases">release notes</a>.</p>
+    </div>
   </section>
+  </div>
 
-  <ol class="entries" role="list" aria-label="Changes, newest first">
-    {entries.map((entry) => (
-      <li class="entry grid">
-        <p class="heading entry-meta">
-          <time datetime={entry.date}>{dateFormat.format(new Date(entry.date))}</time>
-          <span>{entry.area}</span>
-        </p>
-        <div class="body">
-          <h2>{entry.title}</h2>
-          <p>{entry.summary}</p>
-          {entry.link && <p><a href={entry.link.href}>{entry.link.label}</a></p>}
-        </div>
-      </li>
-    ))}
-  </ol>
-
-  <section class="skill-notes grid" aria-labelledby="skill-notes">
-    <h2 id="skill-notes" class="heading">Plugin releases</h2>
-    <p class="body">For changes to the Impact to Funding plugin you install in your AI assistant, see the <a href="https://github.com/zhiganov/impact-to-funding/releases">release notes</a>.</p>
-  </section>
+  {days.map((day) => (
+    <section class="day grid" id={day.date} aria-labelledby={`day-${day.date}`}>
+      <h2 class="rail" id={`day-${day.date}`}><time datetime={day.date}>{dateFormat.format(new Date(day.date))}</time></h2>
+      <ol class="main entries" role="list">
+        {day.entries.map((entry) => (
+          <li class="entry" id={slug(entry.title)}>
+            <h3>{entry.title}</h3>
+            <p>{entry.summary}</p>
+            {entry.link && <p class="more"><a href={entry.link.href}>{linkLabel(entry.link)}</a></p>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  ))}
 </Base>
 
 <style>
+  .rail { grid-column: 1 / span 4; align-self: start; }
+  .main { grid-column: 5 / span 8; min-width: 0; }
+
+  /* At large text sizes "Changelog" outgrows the rail: give it its own row
+     instead of breaking the word (about 40em of body text across). */
+  .intro-wrap { container-type: inline-size; }
+  @container (max-width: 41em) {
+    .intro { row-gap: 16px; }
+    .intro .rail, .intro .main { grid-column: 1 / -1; }
+  }
   .intro { padding-block: clamp(32px, 5vw, 72px); align-items: baseline; }
-  .intro p { font-size: var(--step-1); }
-  .heading { grid-column: 1 / span 4; }
-  .body { grid-column: 5 / -1; min-width: 0; }
-  .entries { list-style: none; padding: 0; border-top: 4px solid var(--red); }
-  .entry { max-width: none; padding-block: clamp(24px, 3vw, 40px); border-bottom: 2px solid var(--red); }
-  .entry-meta { display: grid; gap: 4px; align-content: start; }
-  time { font-weight: 600; font-variant-numeric: tabular-nums; }
-  .entry .body { display: grid; gap: 12px; }
-  .skill-notes { padding-top: clamp(32px, 5vw, 72px); }
+  .intro .main { display: grid; gap: 0.8em; max-width: 40rem; }
+  .lede { font-size: var(--step-1); line-height: 1.4; }
+
+  /* A day is a course: a 4px rule above it, its date sticky in the rail. */
+  .day { border-top: 4px solid var(--red); padding-block: clamp(28px, 3.5vw, 48px); }
+  .day:last-of-type { border-bottom: 4px solid var(--red); }
+  .day h2 { position: sticky; top: 24px; font-size: var(--step-2); line-height: 1.05; }
+
+  .entries { list-style: none; padding: 0; margin: 0; }
+  .entry { display: grid; gap: 10px; max-width: 40rem; }
+  .entry + .entry { margin-top: clamp(24px, 3vw, 36px); padding-top: clamp(24px, 3vw, 36px); border-top: 2px solid var(--red); }
+  .entry h3 { font-size: var(--step-1); line-height: 1.15; text-wrap: balance; }
+  .more { font-size: 0.9rem; font-weight: 600; }
+
   @media (max-width: 900px) {
-    .intro, .entry, .skill-notes { row-gap: 16px; }
-    .heading, .body { grid-column: 1 / -1; }
+    .intro, .day { row-gap: 16px; }
+    .rail, .main { grid-column: 1 / -1; }
+    .day h2 { position: static; }
+    .more a { display: inline-flex; align-items: center; min-height: 44px; }
+    .entry { gap: 6px; }
   }
 </style>
