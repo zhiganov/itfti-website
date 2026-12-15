@@ -278,7 +278,15 @@ The lists stack on phones and are followed by the account creation link.
 ### Exhibits
 Show real outputs rather than describing them. An exhibit is an image of something ItF or FtI actually produces, made from fictional data and captioned as fictional. An artefact with its own colours keeps them, so it reads as the product, not the page. A screenshot of the app shares the site's type and colours, so on its own it reads as page text. It goes in a window instead: a 3px seal-red border, a solid seal-red bar with the app's address in paper, and a Red Wash offset shadow. Show it at about half size, so its text is smaller than the page's. This window is the one exception to the seal being the only frame; artefacts with their own colours need no frame. Captions are one short sentence.
 
-The home hero shows a fictional conversation with ItF (`src/components/HeroConversation.astro`), in the same window frame with the bar "Your AI assistant, with ItF". Your messages are filled red, ItF's are outlined, each under a small uppercase label. With motion allowed, each message fades in 1.6s after the one before and stays; with reduced motion, all show at once. It needs no JavaScript, and screen readers get the whole text. The caption says the conversation and Maple Desk are fictional. It replaced the large seal on 2026-12-15 (Artem). The ItF replies stay true to the skill: a pathway with its evidence and its biggest gap, and the person publishes from their own account.
+The home hero shows a fictional conversation with ItF (`src/components/HeroConversation.astro`), in the same window frame with the bar "Your AI assistant, with ItF". Your messages are filled red, ItF's are outlined, each under a small uppercase label. The ItF replies stay true to the skill: a pathway with its evidence and its biggest gap, and the person publishes from their own account. The caption says the conversation and Maple Desk are fictional. It replaced the large seal on 2026-12-15 (Artem).
+
+It plays like a real chat, following the guidance on moving content (WCAG 2.2.2, and the research on auto-rotating carousels):
+- **A small fixed window,** 320px high (300px on phones), so there's no large empty frame. Each message arrives at the bottom, older ones scroll up, and the top edge fades them out.
+- **It plays once, in under five seconds,** one message every 1.1s, and stops on the final exchange. It never loops, and nothing fades out while it's the newest message.
+- **A quiet control under the window:** Pause while playing, Play after a pause, Replay at the end.
+- **It starts when the window is half on screen,** so a phone that scrolls to it still sees it play.
+- **With reduced motion,** or without JavaScript, the finished conversation shows at once and there's no control. Without JavaScript, the window scrolls by hand.
+- **Screen readers** get the whole conversation from a visually hidden list. The animated copy is hidden from them, so scripted messages aren't announced.
 
 The homepage exhibit, `public/examples/project-fictional.webp`, is a browser
 capture of the app's Maple Desk test fixture. It gets a short course of its own.
