@@ -1,0 +1,45 @@
+---
+// How ItFtI fits together (#194): one loop from the builder's assistant to a
+// funder and back. An ordered list, so the text is the diagram: on wide
+// screens it snakes 1-2-3 / 6-5-4 with drawn arrows, on phones it stacks.
+const steps = [
+  { title: "Work it out", text: "In your AI assistant, the ItF skill helps you explain how your work leads to change, and what’s still unknown.", tech: "AI skill" },
+  { title: "Publish", text: "Through the ItFtI connector, an MCP server your assistant talks to, or in the app. You approve each record first.", tech: "MCP connector" },
+  { title: "Keep it", text: "Your profile, projects, theories of change and funding are saved in your own account, not an ItFtI database.", tech: "ATProto" },
+  { title: "Others read it", text: "The app’s pages and search read your records, and so can other apps. Reviews published on Hypercerts show on your project page.", tech: "ATProto" },
+  { title: "Find funding", text: "FtI’s MCP server lets your assistant search grants, fellowships and funder directories, each linked to its source. Funders can publish what they fund in one file.", tech: "MCP server" },
+  { title: "Ask", text: "You ask for support with a page that explains your work. Funding you receive goes back on the page, and the loop starts again.", tech: "Project page" },
+];
+---
+<ol class="loop" role="list">
+  {steps.map((s, i) => (
+    <li class={`step s${i + 1}`}>
+      <span class="num" aria-hidden="true">{i + 1}</span>
+      <h3>{s.title}</h3>
+      <p>{s.text}</p>
+      <p class="tech">{s.tech}</p>
+    </li>
+  ))}
+</ol>
+
+<style>
+  .loop { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px 56px; }
+  .step { position: relative; display: grid; align-content: start; gap: 8px; padding: 16px 18px 18px; border: 3px solid var(--red); background: var(--paper); max-width: none; }
+  .num { font-family: var(--display); font-weight: 700; font-size: 1.6rem; line-height: 1; }
+  h3 { margin: 0; }
+  .step p { margin: 0; font-size: 0.95rem; line-height: 1.5; }
+  .step .tech { margin-top: 4px; padding-top: 8px; border-top: 2px solid var(--red); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+  .s3 { grid-column: 3; grid-row: 1; } .s4 { grid-column: 3; grid-row: 2; }
+  .s5 { grid-column: 2; grid-row: 2; } .s6 { grid-column: 1; grid-row: 2; }
+  .step::after { position: absolute; color: var(--red); font-family: var(--body); font-weight: 700; font-size: 2rem; line-height: 1; }
+  .s1::after, .s2::after { content: "→" / ""; right: -46px; top: 50%; transform: translateY(-50%); }
+  .s3::after { content: "↓" / ""; bottom: -44px; left: 50%; transform: translateX(-50%); }
+  .s4::after, .s5::after { content: "←" / ""; left: -46px; top: 50%; transform: translateY(-50%); }
+  .s6::after { content: "↑" / ""; top: -44px; left: 50%; transform: translateX(-50%); }
+  @media (max-width: 900px) {
+    .loop { grid-template-columns: minmax(0, 1fr); gap: 44px; }
+    .s3, .s4, .s5, .s6 { grid-column: 1; grid-row: auto; }
+    .step::after { content: "↓" / ""; top: auto; right: auto; bottom: -42px; left: 24px; transform: none; }
+    .s6::after { content: "↺ back to 1" / ""; font-size: 1rem; bottom: -32px; }
+  }
+</style>

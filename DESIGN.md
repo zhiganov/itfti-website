@@ -286,6 +286,9 @@ The excerpt shows support from the fictional Lantern Guild, one fictional
 Hypercerts review under **What others say**, and the complete theory-of-change
 diagram. It ends before the text alternative and uses no live published record.
 
+### How It Fits Together
+A homepage section before **Your data, open to other apps** (#194, Artem 2026-12-15). Six steps as an ordered list, so the text is the diagram: Work it out (AI skill), Publish (MCP connector), Keep it (ATProto), Others read it (ATProto), Find funding (MCP server), Ask (project page). Each step is a 3px-bordered box with its number and title in Zilla Slab, one or two plain sentences, and the technology as a small uppercase label over a 2px rule. Like the exhibit window, these boxes are an exception to the seal being the only frame. Above 900px they snake in a 3 by 2 grid (1, 2, 3, then 4, 5, 6 back from the right) with drawn arrows; below, they stack with down arrows and "↺ back to 1". The arrows are hidden from screen readers.
+
 ### Link Previews
 
 Link previews are 1200 × 630 PNGs and use the [approved share-card

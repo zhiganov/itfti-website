@@ -1,4 +1,5 @@
 ---
+import FitsTogether from "../components/FitsTogether.astro";
 import HeroConversation from "../components/HeroConversation.astro";
 import Base from "../layouts/Base.astro";
 import HomepageAppPicker from "../components/HomepageAppPicker.astro";
@@ -97,6 +98,16 @@ const manifest = `{
         ))}
       </ul>
       <p class="fine">Solid: live. Dashed: planned.</p>
+    </div>
+  </section>
+
+  <section class="course grid" id="loop-diagram" aria-labelledby="fits-title">
+    <div class="head">
+      <h2 id="fits-title">How it fits together</h2>
+      <p class="tag rule-solid">An AI skill, two MCP servers and your own ATProto account.</p>
+    </div>
+    <div class="body">
+      <FitsTogether />
     </div>
   </section>
 
