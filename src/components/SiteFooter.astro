@@ -22,7 +22,7 @@ const onChangelog = ["/changelog", "/changelog.html"].includes(Astro.url.pathnam
         <ul>
           <li><a href="/itf">For builders</a></li>
           <li><a href="/fti">For funders</a></li>
-          <li><a href="/fti/needs">Organisation needs</a></li>
+          <li><a href="/fti/needs">Contribution opportunities</a></li>
           <li><a href="/changelog" aria-current={onChangelog ? "page" : undefined}>Changelog</a></li>
         </ul>
       </nav>
@@ -34,7 +34,6 @@ const onChangelog = ["/changelog", "/changelog.html"].includes(Astro.url.pathnam
         {formatLicence === "CC0" && <p>The needs spec, schema, publisher guide and fictional examples are <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>. This dedication does not cover the private MCP implementation.</p>}
         <p>Netlify uses hosting logs to report page views and referral sources. Its Real User Monitoring script sends measurements of loading speed, responsiveness and layout stability to Netlify. Neither tool uses cookies. See <a href="https://www.netlify.com/privacy/">Netlify’s privacy notice</a>.</p>
       </div>
-      <p class="seal-note">The seal: I, t, F, t, I form the walls of a maze. Entrance at the bottom, exit at the top.</p>
     </div>
   </div>
 </footer>
@@ -94,7 +93,6 @@ const onChangelog = ["/changelog", "/changelog.html"].includes(Astro.url.pathnam
   nav a { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--display); font-size: var(--step-1); font-weight: 700; }
   .footer-notes { display: grid; grid-template-columns: 2fr 1fr; gap: 20px 48px; padding-top: 24px; font-size: 14px; line-height: 1.6; }
   .footer-notes p + p { margin-top: 12px; }
-  .seal-note { max-width: 30ch; justify-self: end; }
   @media (max-width: 1100px) {
     .invitation { grid-column: 1 / span 7; }
     .club { grid-column: 8 / span 5; }
@@ -104,7 +102,6 @@ const onChangelog = ["/changelog", "/changelog.html"].includes(Astro.url.pathnam
     .club { max-width: 42ch; }
     .footer-wayfinding { flex-direction: column; align-items: flex-start; }
     .footer-notes { grid-template-columns: 1fr; }
-    .seal-note { max-width: 40ch; justify-self: start; }
   }
   @media (max-width: 720px) {
     h2 { font-size: clamp(2.4rem, 9vw, 4rem); }

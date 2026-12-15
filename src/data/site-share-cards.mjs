@@ -22,7 +22,7 @@ export const siteCards = {
     'Describe your funding programmes, check the file against the schema, and link it from your site.'),
   '/fti/thanks': funder('Thanks for writing to ItFtI',
     'We’ll reply by email. While you wait, you can look through the format and publishing guide.'),
-  '/fti/needs': funder('Requests for skilled help',
+  '/fti/needs': funder('Contribution opportunities',
     'Describe the work your organisation needs and show what’s paid, pro bono or still undecided.'),
   '/fti/needs/publish': funder('Publish a request for skilled help',
     'Tell people what needs doing, what pay or expenses are available, and how to respond.'),
