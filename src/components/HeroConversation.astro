@@ -7,11 +7,12 @@
 // shows at once. Screen readers get the whole text from a separate list; the
 // animated copy is hidden from them so scripted messages aren't announced.
 const messages = [
-  { who: "You", text: "Help me explain how Maple Desk leads to change. We run weekly drop-in workshops where residents get help with council forms." },
-  { who: "ItF", text: "Here’s a first pathway. Weekly workshops → residents get help with their forms: your sign-in sheets support that. → They complete applications on their own: not enough evidence yet. → They get the support they’re entitled to." },
-  { who: "ItF", text: "The biggest gap: nothing shows whether people apply on their own later. One follow-up question at the next workshop could tell you." },
-  { who: "You", text: "Turn it into a project page." },
-  { who: "ItF", text: "Here’s the draft, with that gap kept visible. Check it, then publish it from your own account." },
+  { who: "You", text: "A council fund wants a theory of change for Maple Desk’s drop-in workshops. I don’t have one." },
+  { who: "ItF", text: "Here’s one from what you already do. Workshops help residents with council forms. They then apply on their own. So they get the support they’re entitled to." },
+  { who: "ItF", text: "Your records back the first step. Nothing shows the second yet, so say so. Funders trust an honest gap more than a claim you can’t back up." },
+  { who: "You", text: "Which funds would fit?" },
+  { who: "ItF", text: "Two open calls fit: Riverside Trust’s community fund, closing 31 January, and the council’s small grants, open all year. Each links to its source." },
+  { who: "ItF", text: "Here’s a draft request for Riverside Trust, with a link to your project page." },
 ];
 ---
 <figure class="conversation" aria-labelledby="conversation-caption" data-conversation>
@@ -32,13 +33,13 @@ const messages = [
     {messages.map((m) => <li>{m.who}: {m.text}</li>)}
   </ol>
   <div class="under">
-    <figcaption id="conversation-caption">A fictional conversation. Maple Desk isn’t a real project.</figcaption>
+    <figcaption id="conversation-caption">A fictional conversation. Maple Desk and these funds aren’t real.</figcaption>
     <button type="button" class="control" data-control hidden>Pause</button>
   </div>
 </figure>
 
 <script>
-  const STEP_MS = 1100; // five messages finish in about 4.7 seconds
+  const STEP_MS = 900; // six messages finish in about 4.8 seconds
   for (const figure of document.querySelectorAll<HTMLElement>("[data-conversation]")) {
     const viewport = figure.querySelector<HTMLElement>("[data-viewport]")!;
     const items = [...figure.querySelectorAll<HTMLElement>(".message")];
