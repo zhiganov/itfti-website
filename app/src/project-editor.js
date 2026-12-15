@@ -284,6 +284,10 @@ export async function editProject(main, context, key) {
   projectPageHolder(api, did).then(({ handle }) => { accountLine.textContent = `Signed in as ${handle}`; });
 
   let fields = fieldsFromProject(offered && !offered.started ? offered.record : loaded?.record);
+  // A page is usually handed to the account that runs the project, so the
+  // copy starts claimed even when the offered page was unclaimed. An account
+  // that doesn't run it either ticks the box (ItF#217, 2026-12-15).
+  if (offered && !offered.started) fields.unclaimed = false;
   const suggestions = api.listAreas().catch(() => []);
   let stagedTheory = null;
   let candidate = null;

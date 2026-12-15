@@ -182,14 +182,16 @@ test('an outside reading can stay a reading by the holder when the project takes
   await page.goto(startUrl);
   const panel = page.locator('#offered');
   await expect(panel).toContainText(`${holderName} wrote it from outside the project, as their view of how it works.`);
-  // The project's own account runs it, so it unticks the box.
-  await page.getByRole('checkbox', { name: "I don't run this project" }).uncheck();
-  await expect(page.getByRole('checkbox', { name: "I don't run this project" })).toBeFocused();
+  // A hand-over usually goes to the account that runs the project, so the box
+  // starts unticked even though the offered page was unclaimed (ItF#217).
+  await expect(page.getByRole('checkbox', { name: "I don't run this project" })).not.toBeChecked();
   await expect(panel.getByRole('radio', { name: `Keep it as ${holderName}’s reconstruction` })).toBeChecked();
   await namedButton(page, 'Review before publishing').click();
   await approveAndPublish(page, 'Publish project');
   await expect(page.locator('.origin-note')).toBeVisible();
   expect(account.writes).toHaveLength(1);
+  // The new page is the project's own: no unclaimed flag carried over (ItF#217).
+  expect(account.writes[0].body.record).not.toHaveProperty('unclaimed');
   // The old page's own readings come across too, then the holder's reading.
   expect(account.writes[0].body.record.readings).toEqual([...mapleDesk.project.readings, {
     uri: `at://${owner}/${theoryCollection}/${inferredTheoryKey}`, cid: account.getRecord(theoryCollection, inferredTheoryKey).cid,
@@ -201,7 +203,9 @@ test('a page can move between two accounts that don’t run the project, and sta
   offerTo(account, reader, { unclaimed: true });
   await page.goto(startUrl);
   const panel = page.locator('#offered');
-  await expect(page.getByRole('checkbox', { name: "I don't run this project" })).toBeChecked();
+  // The box starts unticked (ItF#217); an account that doesn't run the project ticks it.
+  await page.getByRole('checkbox', { name: "I don't run this project" }).check();
+  await expect(page.getByRole('checkbox', { name: "I don't run this project" })).toBeFocused();
   await expect(panel.getByRole('radio', { name: /Publish it as your reconstruction/ })).toBeChecked();
   await expect(panel.getByRole('radio', { name: /Keep it as/ })).toHaveCount(0);
   await namedButton(page, 'Review before publishing').click();
