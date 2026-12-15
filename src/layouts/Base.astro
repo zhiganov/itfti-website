@@ -11,7 +11,9 @@ interface Props {
   formatLicence?: "CC0";
 }
 const { title, description, current, formatLicence } = Astro.props;
-const canonical = new URL(Astro.url.pathname, Astro.site);
+// Match internal links: /how-it-works, not /how-it-works.html; /, not /index.
+const canonicalPath = Astro.url.pathname.replace(/\.html$/, "").replace(/(^|\/)index$/, "$1").replace(/(.)\/$/, "$1") || "/";
+const canonical = new URL(canonicalPath, Astro.site);
 const card = siteCardFor(Astro.url.pathname);
 const imageOrigin = process.env.CONTEXT === "deploy-preview" && process.env.DEPLOY_PRIME_URL || Astro.site;
 ---
@@ -32,7 +34,7 @@ const imageOrigin = process.env.CONTEXT === "deploy-preview" && process.env.DEPL
     <meta property="og:image" content={new URL(`/share-cards/${card.slug}.png`, imageOrigin)} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content={`${card.title} — ${card.summary}`} />
+    <meta property="og:image:alt" content={`${card.title}: ${card.summary}`} />
     <meta property="og:url" content={canonical} />
     <meta name="twitter:card" content="summary_large_image" />
   </head>

@@ -6,7 +6,7 @@ const body = `# ItFtI
 
 > ItFtI makes purposeful work easier to support. Impact to Funding (ItF) is a plugin for AI assistants that helps builders explain how their work leads to change, and ask for support. Funding to Impact (FtI) helps them find funding that fits, and lets funders publish what they fund and who can apply.
 
-Records people publish with ItFtI live in their own ATProto (Bluesky) accounts, not in an ItFtI database. ItFtI doesn't certify impact or rank projects, and it doesn't contact anyone for you.
+Records people publish with ItFtI live in their own ATProto accounts (Bluesky or any other ATProto provider), not in an ItFtI database. ItFtI doesn't certify impact or rank projects, and it doesn't contact anyone for you.
 
 ## Impact to Funding (for builders)
 
@@ -23,15 +23,16 @@ Then type /itf:impact-to-funding. In Codex or OpenCode, run \`npx skills add zhi
 
 ## The app and the hosted MCP
 
-- [app.itfti.org](https://app.itfti.org): impact profiles, project pages with theories of change and funding, guilds, and funder pages. Pages are public; publishing needs a Bluesky sign-in.
-- https://mcp.itfti.org/mcp: a remote MCP server. It publishes and edits a person's profile, projects, theories of change, funding, contributions and guild, after they sign in with Bluesky. Each write is approved by the person first.
+- [How it fits together](https://itfti.org/how-it-works): which parts talk to which, and where your records live.
+- [app.itfti.org](https://app.itfti.org): impact profiles, project pages with theories of change and funding, guilds, and funder pages. Pages are public; publishing needs a sign-in with an ATProto account.
+- https://mcp.itfti.org/mcp: a remote MCP server. It publishes and edits a person's profile, projects, theories of change, funding, contributions and guild, after they sign in with an ATProto account. Each write is approved by the person first.
 
 ## Funding to Impact (for funders)
 
 - [Funding to Impact](https://itfti.org/fti): publish what you fund in one JSON file on your own site.
 - [The file format](https://itfti.org/fti/format) and [JSON schema](https://itfti.org/schema/fti-manifest-0.1.json), built on CommonGrants. Draft 0.1, CC0.
 - [Contribution opportunities](https://itfti.org/fti/needs): a separate format for organisations to publish the skilled help they need, with its [schema](https://itfti.org/schema/fti-needs-0.1.json).
-- https://fti.itfti.org/mcp: a remote MCP server that searches funding (grants, fellowships and funder directories), each result linked to its source. It needs a sign-in.
+- https://fti.itfti.org/mcp: a remote MCP server that searches funding (grants, fellowships and funder directories), each result linked to its source.
 
 ## Optional
 

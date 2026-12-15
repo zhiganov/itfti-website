@@ -5,102 +5,135 @@
 // how your assistant reaches ItFtI. Hand-drawn SVG in the site's one ink, with
 // the same relations in words underneath.
 const words = [
-  "Your AI assistant runs the ItF skill, which helps you explain how your work leads to change.",
+  "Your AI assistant (Claude Code, Codex, OpenCode, Claude or ChatGPT) runs the ItF plugin, which helps you explain how your work leads to change.",
   "To publish, the assistant calls the ItFtI connector, an MCP server at mcp.itfti.org. You approve each record, and the connector writes it to your own ATProto account.",
   "You can also sign in to the app at app.itfti.org, which reads and edits the same records.",
   "Your account is on Bluesky or any other ATProto provider. It holds your profile, projects, theories of change, funding, contributions and guild, and outlasts ItFtI.",
   "Changes in your account stream into ItFtI’s index, which powers search and “Supported by” in the app.",
-  "Other ATProto apps add to the picture: reviews published on Hypercerts show on your project page.",
+  "Other ATProto apps add to the picture. Evaluations, evidence and acknowledgements that people publish about your project in Hypercerts apps show on your project page, and your organisation’s profile on Certified shows beside it. Any app can also use your records, because they’re yours and open.",
   "To find funding, your assistant calls FtI discovery, a second MCP server at fti.itfti.org. It reads funders’ files and funding directories, and links each result to its source.",
-  "You ask a funder for support with a link to your project page, and the funder reads it in the app.",
+  "ItF drafts an application, and you send it to the funder with a link to your project page. The funder reads it in the app.",
+];
+// Short glosses for the three terms the drawing leans on (Artem, 2026-12-15).
+const glosses = [
+  ["MCP server", "how an AI assistant connects to an outside service."],
+  ["Index", "a public list of profiles and projects, kept up to date from ATProto."],
+  ["ATProto", "the open network behind Bluesky. Your account stores your records."],
 ];
 ---
 <figure class="fits" aria-labelledby="fits-caption">
   <div class="scroll">
-    <svg viewBox="0 0 1000 560" role="img" aria-label="Your records live in your own ATProto account. ItFtI's connector and app write them with your approval; ItFtI's index, other apps and funders read them. Your AI assistant reaches ItFtI through two MCP servers.">
+    <!-- A group, not role="img", so the linked boxes stay reachable. The words
+         list below carries every relation; drawn text outside the links is
+         hidden from screen readers so it isn't read out of order. -->
+    <svg viewBox="0 0 1000 620" role="group" aria-label="Your records live in your own ATProto account. ItFtI's connector and app write them with your approval; ItFtI's index, other apps and funders read them. Your AI assistant reaches ItFtI through two MCP servers.">
       <defs>
         <marker id="fits-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M0,0 L10,5 L0,10 z" fill="currentColor" />
         </marker>
       </defs>
 
-      <g class="band" text-anchor="middle">
-        <text x="135" y="16">WHERE YOU WORK</text>
-        <text x="455" y="16">ITFTI</text>
-        <text x="840" y="16">THE OPEN NETWORK</text>
+      <g class="band" text-anchor="middle" aria-hidden="true">
+        <text x="125" y="18">WHERE YOU WORK</text>
+        <text x="465" y="18">ItFtI</text>
+        <text x="860" y="18">THE OPEN NETWORK</text>
       </g>
 
-      <g fill="none" stroke="currentColor" stroke-width="2.5">
-        <rect x="20" y="30" width="230" height="190" />
-        <rect x="45" y="116" width="180" height="82" stroke-width="2" />
-        <rect x="330" y="40" width="250" height="60" />
-        <rect x="330" y="150" width="250" height="60" />
-        <rect x="330" y="260" width="250" height="60" />
-        <rect x="330" y="430" width="250" height="60" />
-        <rect x="700" y="270" width="280" height="60" />
-        <rect x="700" y="410" width="280" height="100" />
+      <g aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-width="2.5">
+          <rect x="10" y="34" width="230" height="276" />
+          <rect x="28" y="182" width="194" height="110" stroke-width="2" />
+          <rect x="340" y="44" width="250" height="68" />
+          <rect x="340" y="164" width="250" height="68" />
+        </g>
+        <g text-anchor="middle">
+          <text class="t" x="125" y="64">Your AI assistant</text>
+          <text class="s" x="125" y="94">Claude Code, Codex,</text>
+          <text class="s" x="125" y="118">OpenCode, Claude,</text>
+          <text class="s" x="125" y="142">ChatGPT</text>
+          <text class="t" x="125" y="212">ItF plugin</text>
+          <text class="s" x="125" y="238">explain how your work</text>
+          <text class="s" x="125" y="259">leads to change</text>
+
+          <text class="t" x="465" y="74">ItFtI connector</text>
+          <text class="s" x="465" y="98">MCP server · mcp.itfti.org</text>
+          <text class="t" x="465" y="194">Index</text>
+          <text class="s" x="465" y="218">search · “Supported by”</text>
+        </g>
       </g>
-      <rect x="700" y="30" width="280" height="200" fill="currentColor" />
 
       <g text-anchor="middle">
-        <text class="t" x="135" y="58">Your AI assistant</text>
-        <text class="s" x="135" y="80">Claude Code, Codex,</text>
-        <text class="s" x="135" y="97">Claude, ChatGPT</text>
-        <text class="t" x="135" y="144">ItF skill</text>
-        <text class="s" x="135" y="165">explain how your work</text>
-        <text class="s" x="135" y="182">leads to change</text>
-
-        <text class="t" x="455" y="66">ItFtI connector</text>
-        <text class="s" x="455" y="87">MCP server · mcp.itfti.org</text>
-        <text class="t" x="455" y="176">Index</text>
-        <text class="s" x="455" y="197">search · “Supported by”</text>
-        <text class="t" x="455" y="286">App</text>
-        <text class="s" x="455" y="307">app.itfti.org pages and editor</text>
-        <text class="t" x="455" y="456">FtI discovery</text>
-        <text class="s" x="455" y="477">MCP server · fti.itfti.org</text>
-
-        <g class="on-ink">
-          <text class="t" x="840" y="62">Your ATProto account</text>
-          <text class="s" x="840" y="83">on Bluesky or any provider</text>
-          <text class="s" x="840" y="114">profile · projects</text>
-          <text class="s" x="840" y="133">theories of change</text>
-          <text class="s" x="840" y="152">funding · contributions</text>
-          <text class="s" x="840" y="171">guild</text>
-          <text class="k" x="840" y="210">Yours. It outlasts ItFtI.</text>
+        <a class="node" href="https://app.itfti.org" aria-labelledby="fits-app">
+          <rect x="340" y="284" width="250" height="68" class="box" />
+          <text class="t" id="fits-app" x="465" y="314">App</text>
+          <text class="s" x="465" y="338" aria-hidden="true">app.itfti.org pages and editor</text>
+        </a>
+        <a class="node" href="/fti" aria-labelledby="fits-discovery">
+          <rect x="340" y="456" width="250" height="68" class="box" />
+          <text class="t" id="fits-discovery" x="465" y="486">FtI discovery</text>
+          <text class="s" x="465" y="510" aria-hidden="true">MCP server · fti.itfti.org</text>
+        </a>
+        <a class="node account" href="https://app.itfti.org/edit#account-creation" aria-labelledby="fits-account">
+          <rect x="730" y="34" width="260" height="230" fill="currentColor" />
+          <g class="on-ink">
+            <text class="t" id="fits-account" x="860" y="66">Your ATProto account</text>
+            <g aria-hidden="true">
+              <text class="s" x="860" y="91">on Bluesky or any provider</text>
+              <text class="s" x="860" y="126">profile · projects</text>
+              <text class="s" x="860" y="147">theories of change</text>
+              <text class="s" x="860" y="168">funding · contributions</text>
+              <text class="s" x="860" y="189">guild</text>
+              <text class="k" x="860" y="240">Yours. It outlasts ItFtI.</text>
+            </g>
+          </g>
+        </a>
+        <g aria-hidden="true">
+          <rect x="730" y="300" width="260" height="68" fill="none" stroke="currentColor" stroke-width="2.5" />
+          <text class="t" x="860" y="330">Other ATProto apps</text>
+          <text class="s" x="860" y="354">Hypercerts, Certified</text>
         </g>
-        <text class="t" x="840" y="296">Other ATProto apps</text>
-        <text class="s" x="840" y="317">Hypercerts reviews</text>
-        <text class="t" x="840" y="436">Funders</text>
-        <text class="s" x="840" y="458">fti-manifest.json on their site</text>
-        <text class="s" x="840" y="476">funding directories,</text>
-        <text class="s" x="840" y="494">fellowship lists</text>
+        <a class="node" href="/fti" aria-labelledby="fits-funders">
+          <rect x="730" y="446" width="260" height="116" class="box" />
+          <text class="t" id="fits-funders" x="860" y="476">Funders</text>
+          <g aria-hidden="true">
+            <text class="s" x="860" y="501">fti-manifest.json on their site</text>
+            <text class="s" x="860" y="522">funding directories,</text>
+            <text class="s" x="860" y="543">fellowship lists</text>
+          </g>
+        </a>
       </g>
 
-      <g fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#fits-arrow)">
-        <line x1="250" y1="70" x2="328" y2="70" />
-        <line x1="580" y1="70" x2="697" y2="70" />
-        <line x1="700" y1="180" x2="583" y2="180" />
-        <line x1="455" y1="210" x2="455" y2="257" />
-        <line x1="582" y1="272" x2="717" y2="233" marker-start="url(#fits-arrow)" />
-        <line x1="700" y1="300" x2="583" y2="300" />
-        <polyline points="135,220 135,460 327,460" />
-        <line x1="700" y1="460" x2="583" y2="460" />
-        <line x1="745" y1="410" x2="545" y2="323" />
-        <polyline points="60,220 60,540 840,540 840,513" />
-      </g>
-
-      <g class="e">
-        <text x="289" y="62" text-anchor="middle">publish</text>
-        <text x="289" y="88" text-anchor="middle">you approve</text>
-        <text x="639" y="62" text-anchor="middle">writes records</text>
-        <text x="641" y="172" text-anchor="middle">changes stream in</text>
-        <text x="465" y="238">serves</text>
-        <text x="612" y="244" text-anchor="middle">edit · read</text>
-        <text x="641" y="292" text-anchor="middle">reviews shown</text>
-        <text x="232" y="452" text-anchor="middle">search funding</text>
-        <text x="641" y="452" text-anchor="middle">read, with sources</text>
-        <text x="668" y="356" text-anchor="middle">read your page</text>
-        <text x="450" y="532" text-anchor="middle">ask for support, with a link to your page</text>
+      <g aria-hidden="true">
+        <g fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#fits-arrow)">
+          <line x1="240" y1="78" x2="338" y2="78" />
+          <line x1="590" y1="78" x2="727" y2="78" />
+          <line x1="730" y1="198" x2="593" y2="198" />
+          <line x1="465" y1="232" x2="465" y2="281" />
+          <line x1="592" y1="290" x2="745" y2="268" marker-start="url(#fits-arrow)" />
+          <line x1="730" y1="334" x2="593" y2="334" />
+          <line x1="940" y1="266" x2="940" y2="298" />
+          <polyline points="125,310 125,490 337,490" />
+          <line x1="730" y1="490" x2="593" y2="490" />
+          <line x1="560" y1="355" x2="788" y2="445" marker-start="url(#fits-arrow)" />
+          <polyline points="50,310 50,596 860,596 860,565" />
+        </g>
+        <g class="e">
+          <text x="289" y="69" text-anchor="middle">publish</text>
+          <text x="289" y="97" text-anchor="middle">you approve</text>
+          <text x="660" y="69" text-anchor="middle">writes records</text>
+          <text x="661" y="189" text-anchor="middle">changes stream in</text>
+          <text x="475" y="262">serves</text>
+          <text x="660" y="268" text-anchor="middle">edit · read</text>
+          <text x="661" y="325" text-anchor="middle">evidence of</text>
+          <text x="661" y="357" text-anchor="middle">your work</text>
+          <text x="922" y="289" text-anchor="end">any app can use your records</text>
+          <text x="232" y="481" text-anchor="middle">search funding</text>
+          <text x="661" y="481" text-anchor="middle">funders’ files,</text>
+          <text x="661" y="509" text-anchor="middle">with sources</text>
+          <text x="706" y="400">discover projects · check updates</text>
+          <text x="200" y="587" text-anchor="middle">ItF drafts an application</text>
+          <text x="630" y="587" text-anchor="middle">you send it, with a link to your page</text>
+        </g>
       </g>
     </svg>
   </div>
@@ -110,23 +143,53 @@ const words = [
     <ol>{words.map((w) => <li>{w}</li>)}</ol>
   </details>
   <ol class="words-small">{words.map((w) => <li>{w}</li>)}</ol>
+  <dl class="glosses">
+    {glosses.map(([term, text]) => <div><dt>{term}:</dt> <dd>{text}</dd></div>)}
+  </dl>
 </figure>
 
 <style>
   .fits { margin: 0; display: grid; gap: 14px; min-width: 0; }
   .scroll { overflow-x: auto; }
-  svg { display: block; width: 100%; height: auto; color: var(--red); }
+  svg { display: block; width: 100%; height: auto; color: var(--red); overflow: visible; }
+  /* Sizes are in user units. The drawing is 1000 units wide and shows from
+     901px, where the page leaves about 810px for it: the smallest label (14)
+     renders at about 11.3px and edge labels (14.5) at about 11.8px. */
   svg text { fill: currentColor; font-family: var(--body); }
-  svg .band text { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; }
-  svg .t { font-family: var(--display); font-size: 16px; font-weight: 700; }
-  svg .s { font-size: 12.5px; }
-  svg .k { font-size: 12.5px; font-weight: 700; }
-  svg .e text { font-size: 11.5px; font-style: italic; }
+  svg .band text { font-size: 14px; font-weight: 600; letter-spacing: 0.08em; }
+  svg .t { font-family: var(--display); font-size: 19px; font-weight: 700; }
+  svg .s { font-size: 14px; }
+  svg .k { font-size: 14px; font-weight: 700; }
+  svg .e text { font-size: 14.5px; }
   svg .on-ink text { fill: var(--paper); }
+  svg .box { fill: var(--paper); stroke: currentColor; stroke-width: 2.5; }
+  svg a, svg a:hover { color: inherit; cursor: pointer; }
+  svg a:hover .t { text-decoration: underline; text-decoration-thickness: 2px; }
+  svg a:focus { outline: none; }
+  svg a:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
   figcaption { font-size: 0.9rem; max-width: 68ch; }
+  /* Glosses: a small definition list in hint size, shown at every width. */
+  .glosses { display: grid; gap: 4px; font-size: 0.9rem; max-width: 68ch; }
+  .glosses div { display: block; }
+  .glosses dt { display: inline; font-weight: 600; }
+  .glosses dd { display: inline; margin: 0; }
   .words-small { display: none; margin: 0; padding-left: 1.4em; gap: 12px; }
-  .in-words summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+  /* A drawn plus that becomes a minus when open, from borders so it keeps
+     its ink in forced colours. */
+  .in-words summary { position: relative; cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; padding-left: 26px; list-style: none; }
+  .in-words summary::-webkit-details-marker { display: none; }
+  .in-words summary::before, .in-words summary::after { content: ""; position: absolute; left: 2px; top: 50%; width: 14px; height: 0; border-top: 2.5px solid currentColor; transform: translateY(-50%); }
+  .in-words summary::after { transform: translateY(-50%) rotate(90deg); }
+  .in-words[open] summary::after { display: none; }
   .in-words ol { margin: 8px 0 0; padding-left: 1.4em; display: grid; gap: 8px; font-size: 0.95rem; }
+  /* Forced colours: one system ink on the system ground. The account box
+     inverts: CanvasText fill with Canvas text. */
+  @media (forced-colors: active) {
+    svg { forced-color-adjust: none; color: CanvasText; }
+    svg .on-ink text { fill: Canvas; }
+    svg .box { fill: Canvas; }
+    svg a:focus-visible { outline-color: Highlight; }
+  }
   /* The drawing needs a wide screen. Below 900px the same relations show as
      a numbered list instead, and the drawing and its collapsed copy are hidden. */
   @media (max-width: 900px) {

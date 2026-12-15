@@ -49,7 +49,7 @@ export function recordView(record) {
       el('h2', {}, 'Support & further detail'),
       el('ul', { className: 'plain-links' },
         record.supportProfile && el('li', {}, link(httpsUrl(record.supportProfile), 'How to support my work')),
-        record.badge && el('li', {}, link(httpsUrl(record.badge), 'View my impact card')),
+        record.badge && el('li', {}, link(httpsUrl(record.badge), 'View my ItF badge')),
       ),
     ),
   );

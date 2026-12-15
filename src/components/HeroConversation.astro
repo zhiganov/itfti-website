@@ -1,11 +1,13 @@
 ---
 // A fictional conversation with ItF, shown in the hero (Artem, 2026-12-15).
 // It plays like a real chat in a small fixed window: each message arrives at
-// the bottom and older ones scroll up under a fading top edge. It plays once,
-// in under five seconds (WCAG 2.2.2), with Pause while playing and Replay
-// after. Without JavaScript, or with reduced motion, the finished conversation
-// shows at once. Screen readers get the whole text from a separate list; the
-// animated copy is hidden from them so scripted messages aren't announced.
+// the bottom and older ones scroll up under a hard edge below the bar. It
+// plays once, in under five seconds (WCAG 2.2.2), with Pause while playing and
+// Replay after. Once it stops (finished or paused), with reduced motion, or
+// without JavaScript, the window scrolls by hand and is a named, focusable
+// region (WCAG 1.4.4, 2.1.1). Reduced motion and no-JS start at the top.
+// Screen readers get the whole text from a separate list; the animated copy is
+// hidden from them so scripted messages aren't announced.
 const messages = [
   { who: "You", text: "A council fund wants a theory of change for Maple Desk’s drop-in workshops. I don’t have one." },
   { who: "ItF", text: "Here’s one from what you already do. Workshops help residents with council forms. They then apply on their own. So they get the support they’re entitled to." },
@@ -17,8 +19,8 @@ const messages = [
 ---
 <figure class="conversation" aria-labelledby="conversation-caption" data-conversation>
   <div class="window">
-    <div class="bar" aria-hidden="true">Your AI assistant, with ItF</div>
-    <div class="viewport" data-viewport>
+    <div class="window-bar" id="conversation-title" aria-hidden="true">Your AI assistant, with ItF</div>
+    <div class="viewport" data-viewport role="region" aria-labelledby="conversation-title" tabindex="0">
       <ol class="messages" role="list" aria-hidden="true">
         {messages.map((m) => (
           <li class:list={["message", m.who === "You" ? "from-you" : "from-itf"]}>
@@ -34,12 +36,14 @@ const messages = [
   </ol>
   <div class="under">
     <figcaption id="conversation-caption">A fictional conversation. Maple Desk and these funds aren’t real.</figcaption>
-    <button type="button" class="control" data-control hidden>Pause</button>
+    <button type="button" class="control" data-control aria-describedby="conversation-title" hidden>Pause</button>
   </div>
 </figure>
 
 <script>
   const STEP_MS = 900; // six messages finish in about 4.8 seconds
+  const FIRST_MS = 300; // first message, once scrolled to or on Replay
+  const FIRST_IN_VIEW_MS = 1200; // first message when the window is on screen at load, so the headline is read first
   for (const figure of document.querySelectorAll<HTMLElement>("[data-conversation]")) {
     const viewport = figure.querySelector<HTMLElement>("[data-viewport]")!;
     const items = [...figure.querySelectorAll<HTMLElement>(".message")];
@@ -49,30 +53,44 @@ const messages = [
     let timer: number | undefined;
     let playing = false;
 
-    const toBottom = () => viewport.scrollTo({ top: viewport.scrollHeight, behavior: reduced ? "auto" : "smooth" });
-    const label = () => { control.textContent = playing ? "Pause" : shown < items.length ? "Play" : "Replay"; };
+    // While it plays, the window scrolls itself and can't be scrolled or
+    // focused. Stopped, it is a focusable region that scrolls by hand.
+    const setPlaying = (value: boolean) => {
+      playing = value;
+      figure.classList.toggle("playing", value);
+      if (value) viewport.removeAttribute("tabindex");
+      else viewport.tabIndex = 0;
+      control.textContent = playing ? "Pause" : shown < items.length ? "Play" : "Replay";
+    };
+    const toBottom = () => viewport.scrollTo({ top: viewport.scrollHeight, behavior: "smooth" });
     const step = () => {
       items[shown].classList.remove("pending");
       shown += 1;
       toBottom();
-      if (shown >= items.length) { playing = false; timer = undefined; label(); return; }
+      if (shown >= items.length) { timer = undefined; setPlaying(false); return; }
       timer = window.setTimeout(step, STEP_MS);
     };
-    const play = () => {
+    const play = (firstDelay = FIRST_MS) => {
       if (shown >= items.length) { items.forEach((item) => item.classList.add("pending")); shown = 0; viewport.scrollTop = 0; }
-      playing = true; label();
-      timer = window.setTimeout(step, shown === 0 ? 300 : STEP_MS);
+      setPlaying(true);
+      timer = window.setTimeout(step, shown === 0 ? firstDelay : STEP_MS);
     };
-    const pause = () => { window.clearTimeout(timer); playing = false; label(); };
+    const pause = () => { window.clearTimeout(timer); setPlaying(false); };
 
     figure.classList.add("scripted");
-    if (reduced) { toBottom(); continue; } // the finished conversation, no motion
+    if (reduced) { viewport.scrollTop = 0; continue; } // the finished conversation from the top, no motion, no control
     items.forEach((item) => item.classList.add("pending"));
+    figure.classList.add("playing"); // empty and waiting: not scrollable yet
+    viewport.removeAttribute("tabindex");
     control.hidden = false;
     control.addEventListener("click", () => (playing ? pause() : play()));
-    // Start when the window is on screen, so phones that scroll to it still see it play.
+    // Start when the window is half on screen, so phones that scroll to it
+    // still see it play. If it is already on screen at load, wait a little longer.
+    let initial = true;
     const watch = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) { watch.disconnect(); play(); }
+      const visible = entries.some((entry) => entry.isIntersecting);
+      if (visible) { watch.disconnect(); play(initial ? FIRST_IN_VIEW_MS : FIRST_MS); }
+      initial = false;
     }, { threshold: 0.5 });
     watch.observe(viewport);
   }
@@ -80,31 +98,32 @@ const messages = [
 
 <style>
   .conversation { display: grid; gap: 12px; margin: 0; }
-  .window { border: 3px solid var(--red); background: var(--paper); box-shadow: 10px 10px 0 var(--red-wash); }
-  .bar { padding: 7px 14px; background: var(--red); color: var(--paper); font-size: 0.8rem; font-weight: 600; }
-  /* A fixed, small window. Without JavaScript it scrolls; scripted, it scrolls
-     itself and the oldest messages fade out under the top edge. */
-  .viewport { height: 320px; overflow-y: auto; }
-  .scripted .viewport { overflow-y: hidden; mask-image: linear-gradient(to bottom, transparent 0, #000 56px); }
-  .messages { list-style: none; margin: 0; padding: 18px; display: grid; gap: 14px; font-size: 0.95rem; line-height: 1.5; }
+  /* The frame and bar are the shared .window in global.css. A fixed, small
+     window in rem, so it grows with text size. It always scrolls by hand,
+     except while the conversation plays and scrolls itself. A 10px paper band
+     under the bar is the hard top edge: messages are clipped there, so a red
+     bubble never meets the red bar and nothing fades. */
+  .viewport { height: 20rem; margin-top: 10px; overflow-y: auto; overscroll-behavior: contain; }
+  .viewport:focus-visible { outline-offset: -3px; }
+  .playing .viewport { overflow-y: hidden; }
+  .messages { list-style: none; margin: 0; padding: 8px 18px 18px; display: grid; gap: 14px; font-size: 0.95rem; line-height: 1.5; }
   .message { max-width: 46ch; display: grid; gap: 4px; }
   .message.pending { display: none; }
   .message p { margin: 0; padding: 10px 14px; border: 2px solid var(--red); }
   .from-you { justify-self: end; }
   .from-you p { background: var(--red); color: var(--paper); }
   .from-itf { justify-self: start; }
-  .who { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+  .who { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; }
   .from-you .who { justify-self: end; }
   .under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
   figcaption { font-size: 0.9rem; }
   .control { min-height: 44px; padding: 0 2px; border: 0; background: none; color: var(--red); font: 700 1rem var(--display); text-decoration: underline 2px; text-underline-offset: 0.22em; cursor: pointer; }
   .control:hover { color: var(--red-deep); }
-  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
   @media (prefers-reduced-motion: no-preference) {
     .message { animation: arrive 0.45s var(--ease-out) both; }
     @keyframes arrive { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   }
   @media (max-width: 900px) {
-    .viewport { height: 300px; }
+    .viewport { height: 18.75rem; }
   }
 </style>

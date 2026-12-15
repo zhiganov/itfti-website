@@ -15,7 +15,7 @@ for (const path of Object.keys(siteCards)) {
     const file = path === '/' ? 'index.html' : `${path.slice(1)}.html`;
     const html = await readFile(new URL(file, dist), 'utf8');
     assert.ok(html.includes(`<meta property="og:image" content="${imageOrigin}/${image}"`));
-    assert.ok(html.includes(`<meta property="og:image:alt" content="${card.title} — `));
+    assert.ok(html.includes(`<meta property="og:image:alt" content="${card.title}: `));
     assert.match(html, /property="og:image:width" content="1200"/);
     assert.match(html, /property="og:image:height" content="630"/);
     assert.match(html, /name="twitter:card" content="summary_large_image"/);

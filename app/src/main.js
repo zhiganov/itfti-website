@@ -679,7 +679,7 @@ async function editor(main, version) {
       el('section', { className: 'editor-section' },
         el('h2', {}, 'Support & further detail'),
         supportLinkField('How people can support your work', fields.supportProfile),
-        field('Impact-card URL (optional)', 'badge', fields.badge, {
+        field('ItF badge URL (optional)', 'badge', fields.badge, {
           type: 'url', maxlength: '2048', help: 'Linking doesn’t certify it.',
         }),
       ),

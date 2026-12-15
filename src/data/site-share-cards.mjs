@@ -7,7 +7,7 @@ export const siteCards = {
   '/': {
     kind: 'home',
     title: 'Find the way from impact to funding.',
-    summary: 'Playbooks for the AI assistant you already use, an MCP to find funding that fits, and a file format funders publish.',
+    summary: 'A plugin for the AI assistant you already use, an MCP to find funding that fits, and a file format funders publish.',
   },
   '/itf': {
     title: 'Impact to Funding',
