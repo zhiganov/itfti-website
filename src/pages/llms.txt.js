@@ -25,7 +25,7 @@ Then type /itf:impact-to-funding. In Codex or OpenCode, run \`npx skills add zhi
 
 - [How it fits together](https://itfti.org/how-it-works): which parts talk to which, and where your records live.
 - [app.itfti.org](https://app.itfti.org): impact profiles, project pages with theories of change and funding, guilds, and funder pages. Pages are public; publishing needs a sign-in with an ATProto account.
-- https://mcp.itfti.org/mcp: a remote MCP server. It publishes and edits a person's profile, projects, theories of change, funding, contributions and guild, after they sign in with Bluesky. Each write is approved by the person first.
+- https://mcp.itfti.org/mcp: a remote MCP server. It publishes and edits a person's profile, projects, theories of change, funding, contributions and guild, after they sign in with an ATProto account. Each write is approved by the person first.
 
 ## Funding to Impact (for funders)
 
