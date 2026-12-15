@@ -1,0 +1,45 @@
+---
+// A fictional conversation with ItF, shown in the hero (Artem, 2026-12-15).
+// CSS only: each message fades in after the one before. With reduced motion
+// everything shows at once, and screen readers get the whole text.
+const messages = [
+  { who: "You", text: "Help me explain how Maple Desk leads to change. We run weekly drop-in workshops where residents get help with council forms." },
+  { who: "ItF", text: "Here’s a first pathway. Weekly workshops → residents get help with their forms: your sign-in sheets support that. → They complete applications on their own: not enough evidence yet. → They get the support they’re entitled to." },
+  { who: "ItF", text: "The biggest gap: nothing shows whether people apply on their own later. One follow-up question at the next workshop could tell you." },
+  { who: "You", text: "Turn it into a project page." },
+  { who: "ItF", text: "Here’s the draft, with that gap kept visible. Check it, then publish it from your own account." },
+];
+---
+<figure class="conversation" aria-labelledby="conversation-caption">
+  <div class="window">
+    <div class="bar" aria-hidden="true">Your AI assistant, with ItF</div>
+    <ol class="messages" role="list">
+      {messages.map((m, i) => (
+        <li class:list={["message", m.who === "You" ? "from-you" : "from-itf"]} style={`--i: ${i}`}>
+          <span class="who">{m.who}</span>
+          <p>{m.text}</p>
+        </li>
+      ))}
+    </ol>
+  </div>
+  <figcaption id="conversation-caption">A fictional conversation. Maple Desk isn’t a real project.</figcaption>
+</figure>
+
+<style>
+  .conversation { display: grid; gap: 12px; margin: 0; }
+  .window { border: 3px solid var(--red); background: var(--paper); box-shadow: 10px 10px 0 var(--red-wash); }
+  .bar { padding: 7px 14px; background: var(--red); color: var(--paper); font-size: 0.8rem; font-weight: 600; }
+  .messages { list-style: none; margin: 0; padding: 18px; display: grid; gap: 14px; font-size: 0.95rem; line-height: 1.5; }
+  .message { max-width: 46ch; display: grid; gap: 4px; }
+  .message p { margin: 0; padding: 10px 14px; border: 2px solid var(--red); }
+  .from-you { justify-self: end; }
+  .from-you p { background: var(--red); color: var(--paper); }
+  .from-itf { justify-self: start; }
+  .who { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+  .from-you .who { justify-self: end; }
+  figcaption { font-size: 0.9rem; }
+  @media (prefers-reduced-motion: no-preference) {
+    .message { animation: arrive 0.5s var(--ease-out) both; animation-delay: calc(0.4s + var(--i) * 1.6s); }
+    @keyframes arrive { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  }
+</style>

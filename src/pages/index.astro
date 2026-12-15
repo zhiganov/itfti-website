@@ -1,4 +1,5 @@
 ---
+import HeroConversation from "../components/HeroConversation.astro";
 import Base from "../layouts/Base.astro";
 import HomepageAppPicker from "../components/HomepageAppPicker.astro";
 import { itfVersion } from "../data/itf-release.mjs";
@@ -35,17 +36,16 @@ const manifest = `{
   current="home"
 >
   <section class="hero grid" aria-labelledby="hero-title">
-    <img class="seal" src="/itfti-seal.svg" width="1824" height="1820"
-      alt="The ItFtI seal: the letters I, t, F, t, I form the walls of a maze, with an entrance at the bottom and an exit at the top." />
     <div class="copy">
       <h1 id="hero-title">Find the way from impact to funding.</h1>
-      <p class="lede">ItF is a set of playbooks for the AI assistant you already use. It helps you work out where your skills are useful, show what difference your work makes, and ask for the support to keep going.</p>
+      <p class="lede">ItF is a set of playbooks for the AI assistant you already use. It helps you work out where your skills are useful, explain how your work leads to change, and ask for the support to keep going.</p>
       <div class="entry-actions">
         <a class="slab" href="#install">Use ItF in your app</a>
         <a class="funder-link" href="/fti/publish">Funders: publish with FtI</a>
       </div>
       <p class="entry-note">Free and open source. Experimental.</p>
     </div>
+    <div class="hero-exhibit"><HeroConversation /></div>
   </section>
 
   <section class="course maze grid" id="maze" aria-labelledby="maze-title">
@@ -148,8 +148,8 @@ const manifest = `{
 
 <style>
   .hero { align-items: center; row-gap: 32px; padding-bottom: clamp(40px, 6vw, 96px); }
-  .seal { grid-column: 1 / span 6; width: 100%; height: auto; max-height: min(64svh, 640px); object-fit: contain; }
-  .copy { grid-column: 7 / span 6; }
+  .copy { grid-column: 1 / span 6; }
+  .hero-exhibit { grid-column: 7 / span 6; min-width: 0; }
   .lede { font-size: var(--step-1); line-height: 1.4; margin-top: 0.7em; }
   .entry-actions { margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
   .funder-link { display: inline-flex; align-items: center; min-height: 44px; }
@@ -188,14 +188,13 @@ const manifest = `{
 
   @media (max-width: 900px) {
     .hero { min-height: 0; }
-    .seal { grid-column: 1 / -1; max-width: 460px; justify-self: center; max-height: none; }
+    .hero-exhibit { grid-column: 1 / -1; }
     .copy, .head, .body, .exhibit { grid-column: 1 / -1; }
     .head { position: static; }
     .publishes div { grid-template-columns: 1fr; gap: 2px; }
   }
   @media (max-width: 720px) {
     .hero { row-gap: 20px; }
-    .seal { max-width: 210px; justify-self: start; }
     .entry-actions { flex-direction: column; align-items: flex-start; margin-top: 18px; gap: 2px; }
     .ecosystem { grid-template-columns: minmax(0, 1fr); }
   }
