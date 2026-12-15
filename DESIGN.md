@@ -283,7 +283,7 @@ The home hero shows a fictional conversation with ItF (`src/components/HeroConve
 It plays like a real chat, following the guidance on moving content (WCAG 2.2.2, and the research on auto-rotating carousels):
 - **A small fixed window,** 20rem high (18.75rem on phones), so there's no large empty frame and it grows with text size. Each message arrives at the bottom and older ones scroll up. A 10px paper band under the bar is a hard top edge: messages are clipped there, with no fade, so a red bubble never meets the red bar.
 - **It plays once, in under five seconds,** one message every 0.9s, and stops on the final exchange. It never loops, and nothing fades out while it's the newest message.
-- **A quiet control under the window:** Pause while playing, Play after a pause, Replay at the end. Its description is the window's title (`aria-describedby`), so it says what it pauses without more visible text.
+- **A quiet control under the window:** Pause while playing, Play after a pause. It hides once the conversation ends, because the window then scrolls by hand; Replay was dropped on 2026-12-15 (Artem). Its description is the window's title (`aria-describedby`), so it says what it pauses without more visible text.
 - **It starts when the window is half on screen,** so a phone that scrolls to it still sees it play. If the window is already on screen at load, the first message waits 1.2s, so the headline is read first.
 - **Once it stops,** finished or paused, the window scrolls by hand. It is then a region named by its bar title (`aria-labelledby`) with `tabindex="0"`, so keyboard users can scroll it, and nothing is lost at 200% text. While it plays it can't be scrolled or focused.
 - **With reduced motion,** or without JavaScript, the finished conversation shows at once from the top, there's no control, and the window is the same named, scrollable region.
@@ -294,6 +294,11 @@ capture of the app's Maple Desk test fixture. It gets a short course of its own.
 The excerpt shows support from the fictional Lantern Guild, one fictional
 Hypercerts review under **What others say**, and the complete theory-of-change
 diagram. It ends before the text alternative and uses no live published record.
+
+### Homepage: the problem and Questions
+The problem sits in its own course with no heading, one large sentence: "Builders lose time on vague funding pages. Funders read applications that were never a fit." Its old heading, "The maze", was dropped on 2026-12-15 (Artem).
+
+The homepage ends with **Questions**, a short FAQ after the FtI course (#questions). Each question is a `details` element under a 2px seal-red top rule, with a bottom rule after the last. The summary has the same drawn plus and minus marker as the words list on `/how-it-works`, a 44px minimum height, and the answer is indented to the question text, at most 62ch wide. All start closed and work without script. Answers are one to three short sentences and follow the work and impact rule. The six questions and answers were approved by Artem on 2026-12-15; new ones need his approval first.
 
 ### How It Fits Together
 Its own page, `/how-it-works` (#194, Artem 2026-12-15), linked from **Your data, open to other apps** on the homepage and from the footer. It was first placed on the homepage and moved because it was too heavy there. Its job is to show which parts talk to which, not a sequence of steps; the first version (six cards with arrows) was rejected for that reason.
