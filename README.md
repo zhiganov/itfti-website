@@ -14,12 +14,24 @@ same renderer for its fallback image and for cards drawn from public records.
 
 ## Website changelog
 
-When a user-visible website or profile app change ships, add an entry at the
-top of [`src/data/changelog.json`](src/data/changelog.json). Use the live date
-(`YYYY-MM-DD`), the affected area, a short title, and a plain description of
-what changed for readers. Include a `link` with `href` and `label` when guidance
-or a merged PR is useful. The list appears at `/changelog`. Skill release notes
-stay in the [Impact to Funding repository](https://github.com/zhiganov/impact-to-funding/releases).
+The changelog at `/changelog` is written by hand, for builders and funders, not
+generated from commits or pull request titles.
+
+- **The entry ships with the change.** A pull request that changes something
+  visitors can see adds an entry at the top of
+  [`src/data/changelog.json`](src/data/changelog.json): the live date
+  (`YYYY-MM-DD`), a short title, a plain summary of what changed for readers,
+  and a `link` (`href` and `label`). Link to the live feature where there is
+  one; otherwise link the pull request, which the page labels "Pull request #N"
+  by itself. Entry wording is approved by Artem with the rest of the PR's copy.
+- **A check reminds you.** The "Changelog entry" workflow fails a pull request
+  that changes `src/`, `public/` or `app/src/` without touching
+  `changelog.json`. Refactors, tests and fixes visitors won't notice take the
+  `no-changelog` label instead.
+- **Other repositories.** When an Impact to Funding release or an
+  `itfti-server` change is visible to users, add an entry here too, linking
+  that repository's pull request or release. Skill release notes stay in the
+  [Impact to Funding repository](https://github.com/zhiganov/impact-to-funding/releases).
 
 ## Public formats
 

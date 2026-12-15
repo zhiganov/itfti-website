@@ -1,5 +1,53 @@
 [
   {
+    "date": "2026-12-15",
+    "title": "A new homepage",
+    "summary": "The homepage opens with a short, fictional chat with ItF. It drafts a theory of change, finds funds that fit and drafts an application. A Questions section at the end answers common ones.",
+    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/193", "label": "Pull request #193" }
+  },
+  {
+    "date": "2026-12-15",
+    "title": "How it fits together",
+    "summary": "A new page shows which parts talk to which: your AI assistant, the ItF plugin, your ATProto account, the app, funders and FtI.",
+    "link": { "href": "/how-it-works", "label": "See how it fits together" }
+  },
+  {
+    "date": "2026-12-15",
+    "title": "A plain header",
+    "summary": "The site header now has plain links, with a menu button on phones. The letters I, t, F, t, I are no longer the navigation.",
+    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/192", "label": "Pull request #192" }
+  },
+  {
+    "date": "2026-12-15",
+    "title": "Contribution opportunities",
+    "summary": "The format for organisations asking for skilled help is now called contribution opportunities. Its address hasn’t changed.",
+    "link": { "href": "/fti/needs", "label": "See contribution opportunities" }
+  },
+  {
+    "date": "2026-12-15",
+    "title": "A guide for AI agents",
+    "summary": "itfti.org/llms.txt tells AI agents what ItF and FtI are and how to install the plugin.",
+    "link": { "href": "/llms.txt", "label": "Read llms.txt" }
+  },
+  {
+    "date": "2026-12-15",
+    "title": "Accepting a page makes it yours",
+    "summary": "When you accept a page someone offered you, your new page now starts as your own project, not as an outside reading.",
+    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/199", "label": "Pull request #199" }
+  },
+  {
+    "date": "2026-12-15",
+    "title": "A clearer changelog",
+    "summary": "This page now groups changes by day, and each change has its own link.",
+    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/200", "label": "Pull request #200" }
+  },
+  {
+    "date": "2026-12-14",
+    "title": "Link previews with their own images",
+    "summary": "Shared links to itfti.org pages and to public project, profile, guild and theory pages show their own image. Pages added by someone outside the project say “unofficial”.",
+    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/183", "label": "Pull request #183" }
+  },
+  {
     "date": "2026-12-14",
     "title": "Guild pages",
     "summary": "A guild is a group that keeps a practice going and supports several projects. Its page lists the projects it says it supports, and each of those project pages shows “Supported by” with a note that the project hasn’t confirmed it. You can create a guild from Your projects.",
