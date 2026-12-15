@@ -26,6 +26,10 @@ export const siteCards = {
     'Describe the work your organisation needs and show what’s paid, pro bono or still undecided.'),
   '/fti/needs/publish': funder('Publish a request for skilled help',
     'Tell people what needs doing, what pay or expenses are available, and how to respond.'),
+  '/how-it-works': {
+    title: 'How it fits together',
+    summary: 'Your AI assistant, two MCP servers, the app and your own ATProto account.',
+  },
   '/changelog': {
     title: 'Changelog',
     summary: 'Recent updates to the ItFtI website and profile app.',
