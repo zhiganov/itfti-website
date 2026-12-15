@@ -55,9 +55,11 @@ const onChangelog = ["/changelog", "/changelog.html"].includes(Astro.url.pathnam
   a:focus-visible { outline-color: var(--paper); }
   ::selection { background: var(--paper); color: var(--red); }
   .footer-opening { align-items: start; row-gap: 40px; }
-  .invitation { grid-column: 1 / span 7; }
-  h2 { font-size: clamp(3rem, 6.8vw, 6rem); line-height: 1.02; }
-  h2 span { display: block; }
+  /* Each line stays whole: the statement is sized to its column (about 8em
+     wide per line, so 12cqi fits), up to 6rem. */
+  .invitation { grid-column: 1 / span 7; container-type: inline-size; }
+  h2 { font-size: min(6rem, 12cqi); line-height: 1.02; }
+  h2 span { display: block; white-space: nowrap; }
   .club { grid-column: 9 / span 4; }
   h3 { font-size: var(--step-2); line-height: 1.1; }
   h3 a { text-decoration-thickness: 2px; }
@@ -105,7 +107,7 @@ const onChangelog = ["/changelog", "/changelog.html"].includes(Astro.url.pathnam
     .footer-notes { grid-template-columns: 1fr; }
   }
   @media (max-width: 720px) {
-    h2 { font-size: clamp(2.4rem, 9vw, 4rem); }
+    h2 { font-size: min(4rem, 12cqi); }
     nav ul { flex-direction: column; gap: 4px; }
     .support { max-width: 100%; }
   }

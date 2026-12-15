@@ -11,7 +11,9 @@ interface Props {
   formatLicence?: "CC0";
 }
 const { title, description, current, formatLicence } = Astro.props;
-const canonical = new URL(Astro.url.pathname, Astro.site);
+// Match internal links: /how-it-works, not /how-it-works.html; /, not /index.
+const canonicalPath = Astro.url.pathname.replace(/\.html$/, "").replace(/(^|\/)index$/, "$1").replace(/(.)\/$/, "$1") || "/";
+const canonical = new URL(canonicalPath, Astro.site);
 const card = siteCardFor(Astro.url.pathname);
 const imageOrigin = process.env.CONTEXT === "deploy-preview" && process.env.DEPLOY_PRIME_URL || Astro.site;
 ---

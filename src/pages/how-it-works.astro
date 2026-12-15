@@ -10,6 +10,13 @@ import FitsTogether from "../components/FitsTogether.astro";
   <section class="grid diagram">
     <div class="wide"><FitsTogether /></div>
   </section>
+  <div class="course grid next">
+    <p class="actions">
+      <a class="slab" href="https://app.itfti.org/#use-ai">Use ItF in your app</a>
+      <a class="text-link" href="/fti">Funders: publish with FtI</a>
+      <a class="text-link" href="https://app.itfti.org">Open the app</a>
+    </p>
+  </div>
 </Base>
 
 <style>
@@ -18,6 +25,13 @@ import FitsTogether from "../components/FitsTogether.astro";
   .heading { grid-column: 1 / span 4; }
   .body { grid-column: 5 / -1; min-width: 0; }
   .wide { grid-column: 1 / -1; min-width: 0; padding-bottom: clamp(32px, 5vw, 72px); }
+  /* The closing row: the homepage's entry actions, one slab and text links. */
+  .next { border-top: 4px solid var(--red); }
+  .actions { grid-column: 1 / -1; max-width: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; }
+  .text-link { display: inline-flex; align-items: center; min-height: 44px; }
+  @media (max-width: 720px) {
+    .actions { flex-direction: column; align-items: flex-start; gap: 2px; }
+  }
   @media (max-width: 900px) {
     .intro { row-gap: 16px; }
     .heading, .body { grid-column: 1 / -1; }

@@ -77,7 +77,7 @@ const manifest = `{
   <section class="course grid exhibit-course" aria-labelledby="exhibit-caption">
     <figure class="exhibit">
       <div class="window">
-        <div class="bar" aria-hidden="true">app.itfti.org/project/…</div>
+        <div class="window-bar" aria-hidden="true">app.itfti.org/project/…</div>
         <img src="/examples/project-fictional.webp" width="1600" height="1362" loading="lazy"
           alt="The fictional Maple Desk project page, with its theory of change diagram, support from Lantern Guild, and a Hypercerts review under What others say." />
       </div>
@@ -183,8 +183,7 @@ const manifest = `{
   .exhibit figcaption { font-size: 0.9rem; max-width: 60ch; }
   .snippet { margin: 0; padding: 14px 16px; background: var(--red-wash); overflow-x: auto; font-size: 0.85rem; line-height: 1.5; }
   .snippet code { background: none; padding: 0; }
-  .window { max-width: min(560px, calc(100% - 10px)); border: 3px solid var(--red); background: var(--paper); box-shadow: 10px 10px 0 var(--red-wash); }
-  .window .bar { padding: 7px 14px; background: var(--red); color: var(--paper); font-size: 0.8rem; }
+  .exhibit .window { max-width: min(560px, calc(100% - 10px)); }
 
   @media (max-width: 900px) {
     .hero { min-height: 0; }

@@ -2,6 +2,7 @@
 import Base from "../layouts/Base.astro";
 import CopyButton from "../components/CopyButton.astro";
 import InstallCommands from "../components/InstallCommands.astro";
+import { itfVersion } from "../data/itf-release.mjs";
 const repo = "https://github.com/zhiganov/impact-to-funding";
 const profilePrompt = "A fictional repair café has held three monthly sessions. Using only that fact, show me an itf.profile-draft/0.1-local JSON draft. Keep it in this conversation. Don't invent outcomes, browse, connect profile tools, or publish.";
 const jobs = [
@@ -28,7 +29,7 @@ const starts = [
   <section class="intro grid" aria-labelledby="t">
     <div class="head">
       <h1 id="t">Impact to Funding</h1>
-      <p class="tag rule-solid">For builders. Experimental, v0.8.0. Open source.</p>
+      <p class="tag rule-solid">For builders. Experimental, {itfVersion}. Open source.</p>
     </div>
     <div class="body">
       <p class="big">Put your skills towards real problems, and make a case for support that holds up.</p>
