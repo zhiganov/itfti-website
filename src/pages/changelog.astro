@@ -22,6 +22,7 @@ function linkLabel(link) {
 }
 ---
 <Base title="Changelog · ItFtI" current="changelog" description="Recent updates to the ItFtI website and app.">
+  <div class="intro-wrap">
   <section class="intro grid" aria-labelledby="changelog">
     <h1 id="changelog" class="rail">Changelog</h1>
     <div class="main">
@@ -29,6 +30,7 @@ function linkLabel(link) {
       <p>For changes to the Impact to Funding plugin you install in your AI assistant, see the <a href="https://github.com/zhiganov/impact-to-funding/releases">release notes</a>.</p>
     </div>
   </section>
+  </div>
 
   {days.map((day) => (
     <section class="day grid" id={day.date} aria-labelledby={`day-${day.date}`}>
@@ -50,6 +52,13 @@ function linkLabel(link) {
   .rail { grid-column: 1 / span 4; align-self: start; }
   .main { grid-column: 5 / span 8; min-width: 0; }
 
+  /* At large text sizes "Changelog" outgrows the rail: give it its own row
+     instead of breaking the word (about 40em of body text across). */
+  .intro-wrap { container-type: inline-size; }
+  @container (max-width: 41em) {
+    .intro { row-gap: 16px; }
+    .intro .rail, .intro .main { grid-column: 1 / -1; }
+  }
   .intro { padding-block: clamp(32px, 5vw, 72px); align-items: baseline; }
   .intro .main { display: grid; gap: 0.8em; max-width: 40rem; }
   .lede { font-size: var(--step-1); line-height: 1.4; }
