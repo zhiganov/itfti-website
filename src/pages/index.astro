@@ -104,9 +104,9 @@ const manifest = `{
   <section class="course grid" id="loop-diagram" aria-labelledby="fits-title">
     <div class="head">
       <h2 id="fits-title">How it fits together</h2>
-      <p class="tag rule-solid">An AI skill, two MCP servers and your own ATProto account.</p>
+      <p class="tag rule-solid">Which parts talk to which, and where your records live.</p>
     </div>
-    <div class="body">
+    <div class="wide">
       <FitsTogether />
     </div>
   </section>
@@ -168,6 +168,7 @@ const manifest = `{
 
   .head { grid-column: 1 / span 4; align-self: start; position: sticky; top: 24px; }
   .body { grid-column: 5 / span 8; display: grid; gap: 1.1em; min-width: 0; }
+  .wide { grid-column: 1 / -1; min-width: 0; margin-top: 8px; }
   .big { font-family: var(--display); font-weight: 500; font-size: var(--step-1); line-height: 1.3; max-width: 34ch; }
   .tag { margin-top: 14px; padding-top: 10px; font-weight: 600; max-width: 26ch; }
 
@@ -200,7 +201,7 @@ const manifest = `{
   @media (max-width: 900px) {
     .hero { min-height: 0; }
     .hero-exhibit { grid-column: 1 / -1; }
-    .copy, .head, .body, .exhibit { grid-column: 1 / -1; }
+    .copy, .head, .body, .exhibit, .wide { grid-column: 1 / -1; }
     .head { position: static; }
     .publishes div { grid-template-columns: 1fr; gap: 2px; }
   }
