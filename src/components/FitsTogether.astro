@@ -14,6 +14,12 @@ const words = [
   "To find funding, your assistant calls FtI discovery, a second MCP server at fti.itfti.org. It reads funders’ files and funding directories, and links each result to its source.",
   "You ask a funder for support with a link to your project page, and the funder reads it in the app.",
 ];
+// Short glosses for the three terms the drawing leans on (Artem, 2026-12-15).
+const glosses = [
+  ["MCP server", "how an AI assistant connects to an outside service."],
+  ["Index", "a public list of profiles and projects, kept up to date from ATProto."],
+  ["ATProto", "the open network behind Bluesky. Your account stores your records."],
+];
 ---
 <figure class="fits" aria-labelledby="fits-caption">
   <div class="scroll">
@@ -108,7 +114,7 @@ const words = [
           <line x1="730" y1="334" x2="593" y2="334" />
           <polyline points="125,310 125,490 337,490" />
           <line x1="730" y1="490" x2="593" y2="490" />
-          <line x1="790" y1="446" x2="560" y2="355" />
+          <line x1="560" y1="355" x2="788" y2="445" />
           <polyline points="50,310 50,596 860,596 860,565" />
         </g>
         <g class="e">
@@ -120,8 +126,9 @@ const words = [
           <text x="660" y="268" text-anchor="middle">edit · read</text>
           <text x="661" y="325" text-anchor="middle">reviews shown</text>
           <text x="232" y="481" text-anchor="middle">search funding</text>
-          <text x="661" y="481" text-anchor="middle">read, with sources</text>
-          <text x="706" y="400">read your page</text>
+          <text x="661" y="481" text-anchor="middle">funders’ files,</text>
+          <text x="661" y="509" text-anchor="middle">with sources</text>
+          <text x="706" y="400">discover projects · check updates</text>
           <text x="450" y="587" text-anchor="middle">ask for support, with a link to your page</text>
         </g>
       </g>
@@ -133,6 +140,9 @@ const words = [
     <ol>{words.map((w) => <li>{w}</li>)}</ol>
   </details>
   <ol class="words-small">{words.map((w) => <li>{w}</li>)}</ol>
+  <dl class="glosses">
+    {glosses.map(([term, text]) => <div><dt>{term}:</dt> <dd>{text}</dd></div>)}
+  </dl>
 </figure>
 
 <style>
@@ -155,6 +165,11 @@ const words = [
   svg a:focus { outline: none; }
   svg a:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
   figcaption { font-size: 0.9rem; max-width: 68ch; }
+  /* Glosses: a small definition list in hint size, shown at every width. */
+  .glosses { display: grid; gap: 4px; font-size: 0.9rem; max-width: 68ch; }
+  .glosses div { display: block; }
+  .glosses dt { display: inline; font-weight: 600; }
+  .glosses dd { display: inline; margin: 0; }
   .words-small { display: none; margin: 0; padding-left: 1.4em; gap: 12px; }
   /* A drawn plus that becomes a minus when open, from borders so it keeps
      its ink in forced colours. */
