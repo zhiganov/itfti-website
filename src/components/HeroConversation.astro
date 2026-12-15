@@ -2,8 +2,8 @@
 // A fictional conversation with ItF, shown in the hero (Artem, 2026-12-15).
 // It plays like a real chat in a small fixed window: each message arrives at
 // the bottom and older ones scroll up under a hard edge below the bar. It
-// plays once, in under five seconds (WCAG 2.2.2), with Pause while playing and
-// Replay after. Once it stops (finished or paused), with reduced motion, or
+// plays once, in under five seconds (WCAG 2.2.2), with Pause and Play while it
+// plays and no control after it ends (Artem, 2026-12-15). Once it stops (finished or paused), with reduced motion, or
 // without JavaScript, the window scrolls by hand and is a named, focusable
 // region (WCAG 1.4.4, 2.1.1). Reduced motion and no-JS start at the top.
 // Screen readers get the whole text from a separate list; the animated copy is
@@ -42,7 +42,7 @@ const messages = [
 
 <script>
   const STEP_MS = 900; // six messages finish in about 4.8 seconds
-  const FIRST_MS = 300; // first message, once scrolled to or on Replay
+  const FIRST_MS = 300; // first message, once scrolled to
   const FIRST_IN_VIEW_MS = 1200; // first message when the window is on screen at load, so the headline is read first
   for (const figure of document.querySelectorAll<HTMLElement>("[data-conversation]")) {
     const viewport = figure.querySelector<HTMLElement>("[data-viewport]")!;
@@ -60,7 +60,8 @@ const messages = [
       figure.classList.toggle("playing", value);
       if (value) viewport.removeAttribute("tabindex");
       else viewport.tabIndex = 0;
-      control.textContent = playing ? "Pause" : shown < items.length ? "Play" : "Replay";
+      control.textContent = playing ? "Pause" : "Play";
+      control.hidden = shown >= items.length; // finished: the window scrolls by hand instead
     };
     const toBottom = () => viewport.scrollTo({ top: viewport.scrollHeight, behavior: "smooth" });
     const step = () => {
@@ -71,7 +72,6 @@ const messages = [
       timer = window.setTimeout(step, STEP_MS);
     };
     const play = (firstDelay = FIRST_MS) => {
-      if (shown >= items.length) { items.forEach((item) => item.classList.add("pending")); shown = 0; viewport.scrollTop = 0; }
       setPlaying(true);
       timer = window.setTimeout(step, shown === 0 ? firstDelay : STEP_MS);
     };

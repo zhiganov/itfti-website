@@ -29,6 +29,14 @@ const manifest = `{
     "intake": { "mode": "public_application", "cadence": "rolling" }
   }]
 }`;
+const faq = [
+  ["Is it free?", "Yes. ItF is free and open source. It’s experimental."],
+  ["Which assistants does it work with?", "Claude Code, Codex and OpenCode. In Claude chat it works through a plugin; a ChatGPT plugin is coming."],
+  ["Do I need a Bluesky account?", "Only to publish. ItF works in your assistant without one. Publishing uses an ATProto account: Bluesky or any other provider."],
+  ["Where does my data go?", "What you publish lives in your own ATProto account, not in an ItFtI database. Drafts stay in your assistant until you approve them."],
+  ["Does ItF contact funders?", "No. It drafts an application from your evidence and the funder’s call, and you send it."],
+  ["Does ItFtI certify impact?", "No. It helps you explain how your work leads to change and keep claims within your evidence. Funders judge for themselves."],
+];
 ---
 <Base
   title="ItFtI: Making purposeful work easier to support"
@@ -48,8 +56,7 @@ const manifest = `{
     <div class="hero-exhibit"><HeroConversation /></div>
   </section>
 
-  <section class="course maze grid" id="maze" aria-labelledby="maze-title">
-    <h2 id="maze-title" class="head">The maze</h2>
+  <section class="course maze grid" id="maze">
     <div class="body">
       <p class="big">Builders lose time on vague funding pages. Funders read applications that were never a fit.</p>
     </div>
@@ -144,9 +151,31 @@ const manifest = `{
       <p class="actions"><a class="slab" href="/fti/publish">Publish with FtI</a><a class="slab-ghost" href="/fti/format">The file format</a></p>
     </div>
   </section>
+  <section class="course grid" id="questions" aria-labelledby="questions-title">
+    <h2 id="questions-title" class="head">Questions</h2>
+    <div class="body faq">
+      {faq.map(([q, a]) => (
+        <details>
+          <summary>{q}</summary>
+          <p>{a}</p>
+        </details>
+      ))}
+    </div>
+  </section>
 </Base>
 
 <style>
+  /* Questions: one folded answer per question, with the drawn plus and minus
+     used by "The diagram in words" (DESIGN.md). */
+  .faq { display: grid; gap: 0; }
+  .faq details { border-top: 2px solid var(--red); }
+  .faq details:last-child { border-bottom: 2px solid var(--red); }
+  .faq summary { position: relative; cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; padding: 10px 0 10px 28px; list-style: none; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::before, .faq summary::after { content: ""; position: absolute; left: 2px; top: 50%; width: 14px; height: 0; border-top: 2.5px solid currentColor; transform: translateY(-50%); }
+  .faq summary::after { transform: translateY(-50%) rotate(90deg); }
+  .faq details[open] summary::after { display: none; }
+  .faq details p { margin: 0 0 16px 28px; max-width: 62ch; }
   .hero { align-items: center; row-gap: 32px; padding-bottom: clamp(40px, 6vw, 96px); }
   .copy { grid-column: 1 / span 6; }
   .hero-exhibit { grid-column: 7 / span 6; min-width: 0; }
