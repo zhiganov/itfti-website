@@ -18,6 +18,7 @@ import {
   sortSupports, SupportFieldError, supportedPage, supportEnded, supportProjectRef,
 } from './guilds.js';
 import { guildByline, guildDetails, readSupportedPage, supportItem, supportList } from './guild-view.js';
+import { projectNames } from './project-ref.js';
 
 // Publishing a guild from Your projects (#162, slice 2): the guild record,
 // edited on its own page, and the supports records, each added or edited on
@@ -68,6 +69,7 @@ export function guildSection({ api, signedIn, ownsRoute, loginAgain, setWorking 
   const section = el('section', { className: 'work-section guild-own', 'aria-labelledby': 'guild-title' });
   let group = null;
   let supports = null;
+  let names = new Map(); // project uri → the live page's name
   let failed = false;
   let asking = null; // { kind: 'end' | 'remove', key }
   let working = false;
@@ -79,6 +81,9 @@ export function guildSection({ api, signedIn, ownsRoute, loginAgain, setWorking 
     try {
       const [read, listed] = await Promise.all([api.readGroup(did), api.listSupports(did)]);
       group = read.record;
+      const nameOf = projectNames(api);
+      const refs = listed.map(({ record }) => record.project).filter((ref) => ref?.uri);
+      names = new Map(await Promise.all(refs.map(async (ref) => [ref.uri, await nameOf(ref)])));
       supports = sortSupports(listed);
     } catch {
       failed = true;
@@ -127,7 +132,7 @@ export function guildSection({ api, signedIn, ownsRoute, loginAgain, setWorking 
 
   function row(entry) {
     const { key, record } = entry;
-    const name = record.project.name;
+    const name = names.get(record.project.uri) || record.project.name;
     const page = supportedPage(record);
     const ended = supportEnded(record);
     const head = [page ? link(projectPath(page.did, page.key), name) : el('strong', {}, name), ended && [' ', badge('Ended')]];

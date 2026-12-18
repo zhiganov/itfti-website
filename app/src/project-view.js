@@ -19,6 +19,7 @@ import { areaTags } from './area-view.js';
 import { signedInHint } from './signed-in.js';
 import { handleOf, NO_HANDLE } from './account-names.js';
 import { guildPath, supportedByLine } from './guilds.js';
+import { liveProjectName } from './project-ref.js';
 import { confirmedLine, confirmPath, partDetails, partPlacement, partProject, partsByProject } from './contributions.js';
 
 const dates = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
@@ -489,8 +490,10 @@ export function contributionItem(entry, part) {
 // A part this person published for a project that doesn't name them.
 // The provenance is said in full at body size, as for unclaimed pages. When the
 // project page can't be checked (moved or gone), only who described it is said.
-export function otherPartItem(part, own, { checked = true } = {}) {
-  const name = part.record.project?.name || 'A project';
+// `record` is the live project page, when it was read: its name wins over the
+// copy saved in the part (#162).
+export function otherPartItem(part, own, { checked = true, record = null } = {}) {
+  const name = liveProjectName(part.record.project, record) || 'A project';
   const ref = recordRef(partProject(part.record), PROJECT);
   return el('li', {},
     ref ? link(projectPath(ref.actor, ref.key), name) : el('strong', {}, name),
@@ -553,10 +556,10 @@ async function showContributions(slot, api, did, { hasProfile = true, handle = '
       if (!page) return suppressedDids.has(ref.actor) || contributorHidden(uri, did) ? null : { part, checked: false };
       const placement = partPlacement({ did: ref.actor, uri, record: page.record }, did);
       if (placement === 'hidden') return null;
-      if (placement === 'moved') return { part, checked: false };
+      if (placement === 'moved') return { part, checked: false, record: page.record };
       // A page that names them but isn't in the index yet still shows as confirmed.
       if (placement === 'confirmed') return { late: { did: ref.actor, key: ref.key, uri, record: page.record, handle: '' }, part };
-      return { part, checked: true };
+      return { part, checked: true, record: page.record };
     }))).filter(Boolean);
     if (!slot.isConnected) return;
     for (const { late, part } of checkedParts.filter(({ late }) => late)) {
@@ -570,7 +573,7 @@ async function showContributions(slot, api, did, { hasProfile = true, handle = '
       el('ul', { className: 'plain-links project-list' }, named.map((entry) => contributionItem(entry, parts.get(entry.uri)))),
       own && namedPrompt(named, did, parts, handle)));
     if (others.length) slot.append(section('Other contributions',
-      el('ul', { className: 'plain-links project-list' }, others.map(({ part, checked }) => otherPartItem(part, own, { checked })))));
+      el('ul', { className: 'plain-links project-list' }, others.map(({ part, checked, record }) => otherPartItem(part, own, { checked, record })))));
   } catch {
     if (slot.isConnected) {
       slot.append(loadFailed('Couldn’t load contributions.', async () => {

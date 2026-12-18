@@ -110,6 +110,19 @@ test('a part for a project that doesn’t name them shows under Other contributi
   await expect(page.getByRole('heading', { name: 'Contributors', exact: true })).toHaveCount(0);
 });
 
+test('Other contributions shows the project’s live name, not the copy saved in the part (#162)', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, signedInAs: reader });
+  account.store(contributionCollection, '3mwcj3b6uak5b', {
+    $type: contributionCollection, project: { name: 'Old Maple name', uri: projectUri },
+    role: 'Ran a repair evening', kind: 'facilitation', status: 'done', createdAt: '2026-12-01T10:00:00Z',
+  }, reader);
+  await page.goto(readerProfile);
+  const other = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Other contributions', exact: true }) });
+  await expect(other.getByRole('link', { name: mapleDesk.project.name, exact: true })).toBeVisible();
+  await expect(other).toContainText(`Described by them. ${mapleDesk.project.name} doesn’t list them as a contributor.`);
+  await expect(other).not.toContainText('Old Maple name');
+});
+
 test('an earlier sign-in is asked to approve contributions first', async ({ page, mockAccount }) => {
   await named(page, mockAccount, { scope: noContributionScope });
   await page.goto(confirmUrl);

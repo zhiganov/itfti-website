@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-12-18",
+    "title": "Renamed projects show their new name",
+    "summary": "After a project is renamed, the supports listed under Your guild and the Other contributions on a profile show its new name, not the one saved when they were written.",
+    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/203", "label": "Pull request #203" }
+  },
+  {
     "date": "2026-12-15",
     "title": "A new homepage",
     "summary": "The homepage opens with a short, fictional chat with ItF. It drafts a theory of change, finds funds that fit and drafts an application. A Questions section at the end answers common ones.",
