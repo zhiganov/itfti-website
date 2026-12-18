@@ -213,6 +213,17 @@ test('ending a support asks first, then marks it ended in place', async ({ page,
   expect(account.writes[1].body.record.periodEnd).toBeUndefined();
 });
 
+test('a support row shows the project’s live name, not the copy saved when it was written (#162)', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  account.store(groupCollection, 'self', guildRecord);
+  account.store(supportsCollection, supportKey, { ...supportRecord, project: { ...supportRecord.project, name: 'Old Maple name' } });
+  await page.goto('/projects/edit');
+  const row = guildSection(page).locator('.guild-support-row');
+  await expect(namedLink(row, 'Maple Desk')).toBeVisible();
+  await expect(row).not.toContainText('Old Maple name');
+  expect(account.writes).toEqual([]);
+});
+
 test('removing a support asks first and deletes only that record', async ({ page, mockAccount }) => {
   const account = await mockAccount({ existing: true });
   account.store(groupCollection, 'self', guildRecord);
