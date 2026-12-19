@@ -313,10 +313,19 @@ since records already written under the old version would break.
 
 ### Publishing a change
 
-1. Change the lexicon in `lexicons/` (or `lexicons/draft/`), and run
+The [Lexicons workflow](../.github/workflows/lexicons.yml) does this:
+
+1. Change the lexicon in `lexicons/` (or `lexicons/draft/`). Run
    `npm run lexicons` to see whether it reads `changed` or `blocked`.
-2. Make an app password for the itfti.org account.
-3. Run `npm run lexicons -- --publish --handle itfti.org` with that password in
-   `ITFTI_LEXICON_APP_PASSWORD`, from your own terminal.
-4. Run `npm run lexicons` again: every lexicon should read `unchanged`.
+2. Open a pull request. The workflow's check job runs the same check and
+   fails on a `blocked` change.
+3. Merge it. The publish job publishes what changed, then checks that every
+   lexicon reads `unchanged`. It can also be started by hand from the
+   Actions tab.
+
+The publish job signs in with the itfti.org app password, stored as the
+secret `ITFTI_LEXICON_APP_PASSWORD` in the `lexicons` environment, which
+only `main` may use. To publish by hand instead, run
+`npm run lexicons -- --publish --handle itfti.org` with that password in
+`ITFTI_LEXICON_APP_PASSWORD`, from your own terminal.
 

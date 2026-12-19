@@ -10,8 +10,10 @@ Verify the actual PDS write/read behavior before claiming interoperability.
 Network publication was chosen and done on 2026-12-13 (#155): the itfti.org
 account (`did:plc:yxthgv5wnngoxlyebxdnthoe`), which `_lexicon.itfti.org`
 points at, holds the lexicons listed in `scripts/publish-lexicons.mjs`.
-Publish only with that script, which refuses breaking changes. The app
-password and any DNS change are Artem's steps, not an agent's.
+Publish only with that script, which refuses breaking changes. The
+Lexicons workflow runs it on merge to main (README, "Publishing a change").
+The app password, the `lexicons` environment and its secret, and any DNS
+change are Artem's steps, not an agent's.
 
 Source: https://atproto.com/guides/publishing-lexicons
 
