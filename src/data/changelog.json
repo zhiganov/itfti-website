@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-19",
+    "title": "A theory of change on guild pages",
+    "summary": "A guild can now publish its own theory of change and flywheel, shown on its guild page like a project’s. Import a draft written with ItF from Your projects, then approve it.",
+    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/221", "label": "Pull request #221" }
+  },
+  {
+    "date": "2026-12-19",
     "title": "Manage your pages from Claude or ChatGPT",
     "summary": "The app’s home page now shows how to connect ItF to Claude, ChatGPT or a terminal agent. Your AI tool drafts changes to your profile and projects, and nothing is published until you approve it. These steps are new and not fully tested.",
     "link": { "href": "https://app.itfti.org/#use-ai", "label": "See how to connect" }
