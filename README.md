@@ -15,21 +15,24 @@ same renderer for its fallback image and for cards drawn from public records.
 ## Website changelog
 
 The changelog at `/changelog` is written by hand, for builders and funders, not
-generated from commits or pull request titles.
+generated from commits or pull request titles. It covers the product: the app,
+the ItF plugins and the MCP servers. The landing site (itfti.org's own pages)
+is a marketing asset and gets no entries (Artem, 2026-12-19).
 
 - **The entry ships with the change.** A pull request that changes something
-  visitors can see adds an entry at the top of
+  people can see in the product adds an entry at the top of
   [`src/data/changelog.json`](src/data/changelog.json): the live date
   (`YYYY-MM-DD`), a short title, a plain summary of what changed for readers,
   and a `link` (`href` and `label`). Link to the live feature where there is
   one; otherwise link the pull request, which the page labels "Pull request #N"
   by itself. Entry wording is approved by Artem with the rest of the PR's copy.
 - **A check reminds you.** The "Changelog entry" workflow fails a pull request
-  that changes `src/`, `public/` or `app/src/` without touching
-  `changelog.json`. Refactors, tests and fixes visitors won't notice take the
-  `no-changelog` label instead.
-- **Other repositories.** When an Impact to Funding release or an
-  `itfti-server` change is visible to users, add an entry here too, linking
+  that changes the app (`app/src/`, `app/public/`, `app/netlify/` or
+  `app/index.html`) without touching `changelog.json`. Refactors, tests and
+  fixes people won't notice take the `no-changelog` label instead.
+- **Other repositories.** When an Impact to Funding release (the plugins)
+  or an `itfti-server` change (the MCP servers) is visible to users, add an
+  entry here too, linking
   that repository's pull request or release. Skill release notes stay in the
   [Impact to Funding repository](https://github.com/zhiganov/impact-to-funding/releases).
 

@@ -32,7 +32,7 @@ export const siteCards = {
   },
   '/changelog': {
     title: 'Changelog',
-    summary: 'Recent updates to the ItFtI website and profile app.',
+    summary: 'Recent updates to the ItFtI app, plugins and MCP servers.',
   },
 };
 
