@@ -131,14 +131,16 @@ test('the loop is drawn without Mermaid', async ({ page }) => {
   await expect(sectionNamed(page, 'Theory of change').getByText("The diagram couldn't be drawn. Every link is in words below.")).toBeVisible();
 });
 
-for (const [width, height] of [[390, 844], [1440, 900]]) {
-  test(`at ${width}px both theories fit the page, and the loop stays inside its own scroller`, async ({ page }) => {
+// Phones get a tall loop; wider spaces, the circle (narrower boxes up to 720px).
+for (const [width, height, shape] of [[350, 760, 'column'], [390, 844, 'column'], [640, 900, 'TD'], [1440, 900, 'LR']]) {
+  test(`at ${width}px both theories fit the page, and the whole loop is in view (${shape})`, async ({ page }) => {
     await mockProjectRequests(page, { extraTheories: flywheels });
     await page.setViewportSize({ width, height });
     await page.goto(projectUrl);
     const diagram = page.getByRole('region', { name: 'Flywheel diagram' });
     await expect(diagram.locator('svg.toc-loop')).toBeVisible();
-    await expect(diagram).toHaveAttribute('data-direction', width > 720 ? 'LR' : 'TD');
+    await expect(diagram).toHaveAttribute('data-direction', shape);
+    await expect(diagram.locator('svg.toc-loop-column')).toHaveCount(shape === 'column' ? 1 : 0);
     await expect(page.getByRole('region', { name: 'Theory of change diagram' }).locator('svg')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const sizes = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth }));
@@ -146,23 +148,72 @@ for (const [width, height] of [[390, 844], [1440, 900]]) {
     // Labels stay at a readable size: the loop is never scaled down.
     const scale = await diagram.locator('svg.toc-loop').evaluate((svg) => svg.getBoundingClientRect().width / svg.viewBox.baseVal.width);
     expect(scale).toBeCloseTo(1, 2);
-    // A loop opens with its first step, at the top, in view; if it is wider
-    // than the screen, the guide says to scroll.
+    // No sideways scrolling, and every box and every link's words fully inside the region.
     const view = await diagram.evaluate((scroller) => {
       const frame = scroller.getBoundingClientRect();
-      const first = scroller.querySelector('g.node').getBoundingClientRect();
-      return { overflows: scroller.scrollWidth > scroller.clientWidth, shown: first.left >= frame.left && first.right <= frame.right };
+      const within = (element) => {
+        const box = element.getBoundingClientRect();
+        return box.left >= frame.left - 0.5 && box.right <= frame.right + 0.5;
+      };
+      return {
+        overflows: scroller.scrollWidth > scroller.clientWidth,
+        boxes: [...scroller.querySelectorAll('g.node')].every(within),
+        words: [...scroller.querySelectorAll('.toc-loop-label rect')].every(within),
+      };
     });
-    expect(view.shown).toBe(true);
-    await expect(sectionNamed(page, heading).getByText('Scroll sideways to see the whole diagram.')).toBeVisible({ visible: view.overflows });
+    expect(view).toEqual({ overflows: false, boxes: true, words: true });
+    await expect(sectionNamed(page, heading).getByText('Scroll sideways to see the whole diagram.')).toBeHidden();
     // For review of the design (ttW#211), when asked for.
-    if (process.env.FLYWHEEL_SCREENSHOTS) {
+    if (process.env.FLYWHEEL_SCREENSHOTS && (width === 390 || width === 1440)) {
       mkdirSync(process.env.FLYWHEEL_SCREENSHOTS, { recursive: true });
       await page.screenshot({ path: `${process.env.FLYWHEEL_SCREENSHOTS}/project-both-theories-${width}x${height}.png`, fullPage: true });
       await diagram.screenshot({ path: `${process.env.FLYWHEEL_SCREENSHOTS}/flywheel-diagram-${width}.png` });
     }
   });
 }
+
+test('the tall loop goes down step by step and back up on the left, with every word and interaction', async ({ page }) => {
+  await mockProjectRequests(page, { extraTheories: flywheels });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(projectUrl);
+  const wheel = sectionNamed(page, heading);
+  const diagram = page.getByRole('region', { name: 'Flywheel diagram' });
+  await expect(diagram.locator('svg.toc-loop-column')).toBeVisible();
+  await expect(diagram.locator('svg desc')).toHaveText('A flywheel. Open “All links as text”, after the diagram, to read each link.');
+  const boxes = diagram.locator('g.node[role="button"]');
+  await expect(boxes).toHaveCount(6);
+  // The steps in turning order, top to bottom, the first at the top.
+  const tops = await diagram.locator('g.node:not(.condition) rect').evaluateAll((rects) => rects.map((rect) => rect.getBoundingClientRect().top));
+  expect([...tops].sort((a, b) => a - b)).toEqual(tops);
+  // Four arrows down, one back up, one from the condition.
+  await expect(diagram.locator('path.toc-loop-link')).toHaveCount(6);
+  await expect(diagram.locator('.toc-loop-label')).toHaveText(['supported', 'partly supported', 'not enough evidence', 'condition']);
+  await boxes.nth(2).click();
+  await expect(wheel.locator('.toc-node-detail')).toHaveText('Outcome: Regulars start helping newcomers with their forms');
+  await boxes.nth(5).focus();
+  await page.keyboard.press('Enter');
+  await expect(wheel.locator('.toc-node-detail')).toHaveText('Condition: The library keeps lending the room for free');
+  await expect(boxes.first().locator('title')).toHaveText('Weekly drop-in workshops Anyone can come; no booking.');
+});
+
+test('the tall loop in forced colours is drawn in system colours', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockProjectRequests(page, { extraTheories: flywheels });
+  await page.goto(projectUrl);
+  // A straight line down has no width, so it counts as attached rather than visible.
+  const link = page.getByRole('region', { name: 'Flywheel diagram' }).locator('svg.toc-loop-column path.toc-loop-link').first();
+  await expect(link).toBeAttached();
+  const [stroke, text] = await link.evaluate((path) => {
+    const probe = document.createElement('span');
+    probe.style.color = 'CanvasText';
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return [getComputedStyle(path).stroke, colour];
+  });
+  expect(stroke).toBe(text);
+});
 
 test('in forced colours the loop is drawn in system colours', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });

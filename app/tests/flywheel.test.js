@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import mapleDesk from './fixtures/maple-desk.json' with { type: 'json' };
 import flywheel from './fixtures/maple-desk-flywheel.json' with { type: 'json' };
-import { boxEdge, flywheelLoop, linkWords, loopLayout, theoryKind, turnArc, wrapWords } from '../src/flywheel.js';
+import { boxEdge, columnLayout, flywheelLoop, linkWords, loopLayout, theoryKind, turnArc, wrapWords } from '../src/flywheel.js';
 import { theoryTitle } from '../src/project-view.js';
 import { THEORY, validateProjectRecord } from '../src/projects.js';
 import { shortNodeLabel } from '../src/toc-mermaid.mjs';
@@ -116,3 +116,32 @@ test('a line leaves a box at its edge', () => {
   assert.deepEqual(boxEdge({ x: 0, y: 0, width: 100, height: 40 }, { x: 200, y: 0 }, 0), { x: 50, y: 0 });
   assert.deepEqual(boxEdge({ x: 0, y: 0, width: 100, height: 40 }, { x: 0, y: -100 }, 0), { x: 0, y: -20 });
 });
+
+for (const width of [310, 350, 520]) {
+  test(`the tall loop stacks the steps in order within ${width}px, conditions under their step`, () => {
+    const loop = flywheelLoop(flywheel);
+    const layout = columnLayout(loop, flywheel.nodes.map(shortNodeLabel), { width });
+    assert.equal(layout.kind, 'column');
+    assert.ok(layout.viewBox.width <= width);
+    const boxes = [...layout.steps, ...layout.conditions];
+    for (const [at, box] of boxes.entries()) {
+      assert.ok(box.x - box.width / 2 >= 0 && box.x + box.width / 2 <= layout.viewBox.width, `${box.lines} fits across`);
+      assert.ok(box.y - box.height / 2 >= 0 && box.y + box.height / 2 <= layout.viewBox.height);
+      for (const other of boxes.slice(at + 1)) assert.equal(overlaps(box, other), false, `${box.lines} / ${other.lines}`);
+    }
+    // One column, top to bottom in turning order, with room for an arrow between.
+    for (const [at, step] of layout.steps.entries()) {
+      assert.equal(step.x, layout.centre);
+      if (at) assert.ok(step.y - step.height / 2 >= layout.steps[at - 1].y + layout.steps[at - 1].height / 2 + 36);
+    }
+    // The lane for the way back is left of every box.
+    assert.ok(layout.laneX < layout.stepLeft);
+    assert.ok(boxes.every((box) => box.x - box.width / 2 > layout.laneX));
+    // The condition is under the step it leans on, in the right half.
+    const [room] = layout.conditions;
+    const step = layout.steps[room.links[0].step];
+    const next = layout.steps[room.links[0].step + 1];
+    assert.ok(room.y > step.y && room.y < next.y);
+    assert.ok(room.x - room.width / 2 > layout.centre);
+  });
+}

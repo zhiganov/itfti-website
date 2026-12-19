@@ -1,6 +1,6 @@
 import { button, el } from './dom.js';
 import { shortNodeLabel, tocToMermaid } from './toc-mermaid.mjs';
-import { boxEdge, flywheelLoop, linkWords, loopLayout, theoryKind, turnArc } from './flywheel.js';
+import { boxEdge, columnLayout, COLUMN_BELOW, flywheelLoop, linkWords, loopLayout, theoryKind, turnArc } from './flywheel.js';
 
 let renderer;
 let nextId = 0;
@@ -116,11 +116,20 @@ function loopBox(shape, source, lineHeight) {
 // A turn's words sit just inside the circle, beside their arc, where the
 // middle of the wheel leaves room; a condition's sit on its line. They stay
 // inside the drawing, moved along sideways if need be.
-function loopLabel(words, at, compact, bounds, { inside = null } = {}) {
+function loopLabel(words, at, compact, bounds, { inside = null, end = false, upright = true } = {}) {
   if (!words) return null;
   const width = [...words].length * (compact ? 6.4 : 6.9) + 12;
   const height = compact ? 18 : 20;
   let { x, y } = at;
+  // Read along a line going up: turned a quarter, kept within the drawing's height.
+  if (!upright) {
+    y = Math.min(Math.max(y, bounds.y + width / 2), bounds.y + bounds.height - width / 2);
+    return svg('g', { class: 'toc-loop-label', 'aria-hidden': 'true', transform: `rotate(-90 ${x} ${y})` },
+      svg('rect', { x: x - width / 2, y: y - height / 2, width, height }),
+      svg('text', { x, y, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, words));
+  }
+  // To the left of a point, ending just before it.
+  if (end) x -= width / 2;
   if (inside) {
     const ux = Math.cos(inside.angle);
     const uy = Math.sin(inside.angle);
@@ -134,24 +143,55 @@ function loopLabel(words, at, compact, bounds, { inside = null } = {}) {
     svg('text', { x, y, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, words));
 }
 
+// Tall: an arrow straight down from each step to the next, its words to
+// its left, and the way back up the lane on the left, its words along it.
+function columnTurns(loop, layout, line) {
+  const { steps, laneX, stepLeft, centre } = layout;
+  return loop.turns.map((link, at) => {
+    const from = steps[at];
+    if (at === steps.length - 1) {
+      const first = steps[0];
+      const d = `M ${stepLeft - 2} ${from.y} L ${laneX} ${from.y} L ${laneX} ${first.y} L ${stepLeft - 2} ${first.y}`;
+      return [line(link, d), loopLabel(linkWords(link), { x: laneX, y: (from.y + first.y) / 2 }, true, layout.viewBox, { upright: false })];
+    }
+    const to = steps[at + 1];
+    const top = from.y + from.height / 2 + 2;
+    const bottom = to.y - to.height / 2 - 2;
+    return [line(link, `M ${centre} ${top} L ${centre} ${bottom}`),
+      loopLabel(linkWords(link), { x: centre - 8, y: top + 19 }, true, layout.viewBox, { end: true })];
+  });
+}
+
 // A flywheel that is one simple loop (ttW#211): its steps evenly round a
 // circle, turning clockwise from the top, with each condition in a dashed
 // box outside the circle beyond the step it leans on.
-export function loopDiagram(record, loop, { compact = false, interactive = () => {} } = {}) {
+export function loopDiagram(record, loop, { compact = false, column = 0, interactive = () => {} } = {}) {
   const labels = record.nodes.map(shortNodeLabel);
-  const layout = loopLayout(loop, labels, { compact });
+  const layout = column ? columnLayout(loop, labels, { width: column }) : loopLayout(loop, labels, { compact });
+  if (column) compact = true;
   const marker = `itfti-loop-arrow-${++nextId}`;
   const titleId = `${marker}-title`;
   const { x, y, width, height } = layout.viewBox;
-  const turns = loop.turns.map((link, at) => {
+  const line = (link, d) => svg('path', { class: `toc-loop-link ${supportLine(link.support)}`, d, 'marker-end': `url(#${marker})` });
+  const turns = column ? columnTurns(loop, layout, line) : loop.turns.map((link, at) => {
     const arc = turnArc(layout, at);
     return [
       svg('path', { class: `toc-loop-link ${supportLine(link.support)}`, d: `M ${arc.from.x} ${arc.from.y} A ${layout.radius} ${layout.radius} 0 ${arc.large ? 1 : 0} 1 ${arc.to.x} ${arc.to.y}`, 'marker-end': `url(#${marker})` }),
       loopLabel(linkWords(link), arc.middle, compact, layout.viewBox, { inside: { angle: arc.angle, radius: layout.radius } }),
     ];
   });
-  const leaning = layout.conditions.flatMap((condition) => condition.links.map(({ step, link }) => {
+  const leaning = layout.conditions.flatMap((condition) => condition.links.map(({ step, link }, index) => {
     const target = layout.steps[step];
+    // Tall: straight up into the step it sits under; a second condition
+    // under the same step goes round the first, on its left.
+    if (column && index === 0) {
+      const top = condition.y - condition.height / 2;
+      const bottom = target.y + target.height / 2 + 2;
+      const lineX = condition.stacked ? condition.x - condition.width / 2 - 6 - 4 * condition.stacked : condition.x;
+      const d = condition.stacked ? `M ${condition.x - condition.width / 2 - 2} ${condition.y} L ${lineX} ${condition.y} L ${lineX} ${bottom}`
+        : `M ${lineX} ${top - 2} L ${lineX} ${bottom}`;
+      return [line(link, d), loopLabel(linkWords(link), { x: lineX, y: (bottom + (condition.stacked ? condition.y : top)) / 2 }, compact, layout.viewBox)];
+    }
     const from = boxEdge(condition, target, 2);
     const to = boxEdge(target, condition);
     return [
@@ -166,7 +206,7 @@ export function loopDiagram(record, loop, { compact = false, interactive = () =>
     return box;
   });
   return svg('svg', {
-    class: `toc-loop${compact ? ' toc-loop-compact' : ''}`, xmlns: SVG, role: 'group',
+    class: `toc-loop${compact ? ' toc-loop-compact' : ''}${column ? ' toc-loop-column' : ''}`, xmlns: SVG, role: 'group',
     viewBox: `${x} ${y} ${width} ${height}`, width: Math.ceil(width), height: Math.ceil(height),
     'aria-labelledby': titleId, 'aria-describedby': `${marker}-desc`,
   },
@@ -205,6 +245,7 @@ export function theoryDiagram(record) {
   const detail = el('p', { className: 'toc-node-detail', 'aria-live': 'polite' });
   const figure = el('figure', { className: 'toc-figure' }, legend(record, { flywheel }), guide, scroller, detail, status);
   let direction;
+  const columnWidth = (key) => (key.startsWith('column ') ? Number(key.slice(7)) : 0);
   const updateCaption = () => {
     const overflows = !scroller.hidden && scroller.scrollWidth > scroller.clientWidth;
     scrollHint.hidden = !overflows;
@@ -268,11 +309,11 @@ export function theoryDiagram(record) {
     try {
       // The loop is drawn after this resize is delivered, so drawing it doesn't resize the figure mid-delivery.
       const diagram = loop ? await new Promise((resolve) => setTimeout(resolve)).then(() => figure.isConnected && direction === nextDirection
-        && loopDiagram(record, loop, { compact: nextDirection === 'TD', interactive }))
+        && loopDiagram(record, loop, { compact: nextDirection === 'TD', column: columnWidth(nextDirection), interactive }))
         : await mermaidDiagram(nextDirection);
       if (!diagram) return;
       scroller.replaceChildren(diagram);
-      scroller.dataset.direction = nextDirection;
+      scroller.dataset.direction = columnWidth(nextDirection) ? 'column' : nextDirection;
       scroller.hidden = false;
       status.textContent = '';
       // It opens at the start, where the story begins. "Where it ends" names
@@ -308,7 +349,9 @@ export function theoryDiagram(record) {
     }
     if (!entry.contentRect.width) return;
     updateCaption();
-    const nextDirection = matchMedia('(width > 720px)').matches ? 'LR' : 'TD';
+    // A loop too wide for its space is drawn tall, to the space's width.
+    const nextDirection = loop && entry.contentRect.width < COLUMN_BELOW ? `column ${Math.floor(entry.contentRect.width)}`
+      : matchMedia('(width > 720px)').matches ? 'LR' : 'TD';
     if (direction === nextDirection) return;
     direction = nextDirection;
     void draw(nextDirection);

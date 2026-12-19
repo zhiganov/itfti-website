@@ -137,6 +137,61 @@ export function loopLayout(loop, labels, { compact = false } = {}) {
   return { radius, steps, conditions, lineHeight, viewBox: { x: minX, y: minY, width: maxX - minX, height: maxY - minY } };
 }
 
+// Below this width the circle would scroll, so the loop is drawn tall.
+export const COLUMN_BELOW = 560;
+
+// The same loop for a narrow screen: the steps stacked in one column, the
+// width of the drawing less a lane on the left for the way back from the
+// last step to the first. Between two steps there is room for an arrow
+// with its words to its left; each condition sits under the step it leans
+// on, in the right half, with room for its own line above it.
+export function columnLayout(loop, labels, { width: total }) {
+  const margin = 6;
+  const lane = 30;
+  const lineHeight = 16;
+  const pad = 8;
+  const charWidth = 6.8;
+  const arrowRoom = 40;
+  const stepLeft = margin + lane;
+  const stepWidth = Math.max(160, Math.floor(total - stepLeft - margin));
+  const centre = stepLeft + stepWidth / 2;
+  const conditionWidth = Math.floor(stepWidth / 2 - 12);
+  const conditionLeft = stepLeft + stepWidth - conditionWidth;
+  const box = (label, width) => {
+    const lines = wrapWords(label, Math.max(8, Math.floor((width - 24) / charWidth)));
+    return { lines, width, height: lines.length * lineHeight + pad * 2 };
+  };
+  const leaning = new Map();
+  for (const condition of loop.conditions) {
+    const at = condition.links[0].step;
+    if (!leaning.has(at)) leaning.set(at, []);
+    leaning.get(at).push(condition);
+  }
+  const steps = [];
+  const conditions = [];
+  let y = 12;
+  for (const [at, node] of loop.steps.entries()) {
+    const shape = box(labels[node], stepWidth);
+    steps.push({ ...shape, node, x: centre, y: y + shape.height / 2 });
+    y += shape.height;
+    const under = leaning.get(at) ?? [];
+    let below = y + arrowRoom;
+    for (const condition of under) {
+      const placed = box(labels[condition.node], conditionWidth);
+      conditions.push({ ...placed, node: condition.node, links: condition.links, x: conditionLeft + conditionWidth / 2, y: below + placed.height / 2, stacked: conditions.filter(({ links }) => links[0].step === at).length });
+      below += placed.height + 16;
+    }
+    // After the last step only its conditions need room.
+    if (at < loop.steps.length - 1) y = Math.max(y + arrowRoom, under.length ? below : 0);
+    else y = under.length ? below - 16 : y;
+  }
+  y += 12;
+  return {
+    kind: 'column', steps, conditions, lineHeight, centre, stepLeft, laneX: margin + lane / 2,
+    viewBox: { x: 0, y: 0, width: Math.max(total, stepLeft + stepWidth + margin), height: y },
+  };
+}
+
 const inside = (point, shape, margin) => Math.abs(point.x - shape.x) <= shape.width / 2 + margin
   && Math.abs(point.y - shape.y) <= shape.height / 2 + margin;
 
