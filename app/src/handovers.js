@@ -1,7 +1,7 @@
 import { badge, buttonGroup, buttonLink, link } from './dom.js';
 import { accountName } from './account-names.js';
 import { suppressedDids } from './moderation.js';
-import { PROJECT, projectPageHolder, projectPath } from './projects.js';
+import { PROJECT, projectPath } from './projects.js';
 
 // Handovers that involve the signed-in account, read from the public index.
 // Your projects and Notifications both draw from here, with the same words.
@@ -40,9 +40,9 @@ export function waitingRow({ key, record, page }) {
   };
 }
 
-// A page this account offered that the other account hasn't started from yet.
-export async function pendingRow(api, { key, record }) {
-  const name = await projectPageHolder(api, record.offeredTo).then(({ handle }) => handle).catch(() => 'the other account');
+// A page this account offered that the other account hasn't started from yet,
+// named by the other account's handle.
+export function pendingRow({ key, record }, name) {
   return {
     text: [link(editorPath(key), record.name), ' ', badge(`Offered to ${name}: not started`)],
     step: null,

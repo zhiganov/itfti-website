@@ -110,7 +110,7 @@ export function publicationConfirmation(publishLabel, onPublish, onBack) {
     el('div', { className: 'actions' }, publishButton, button('Back to editing', { kind: 'secondary', onClick: onBack })));
 }
 
-export function projectForm(fields, { api, suggestions, onInput, onSubmit, changeRows, handover = false, reportError = null }) {
+export function projectForm(fields, { api, suggestions, onInput, onSubmit, changeRows, handover = false, reportError = null, suggestedContributors = null }) {
   const options = statuses.includes(fields.status) ? statuses : [...statuses, fields.status];
   const showSupportNote = (event) => {
     if (event.target.name === 'unclaimed') event.currentTarget.querySelector('.support-unclaimed').hidden = !event.target.checked;
@@ -131,7 +131,7 @@ export function projectForm(fields, { api, suggestions, onInput, onSubmit, chang
       field('Summary', 'summary', fields.summary, { multiline: true, rows: '4', maxlength: '3000', help: 'Up to 300 characters.' }),
       areasField(fields.areas, suggestions),
       field('Project status', 'status', fields.status, { options, optionLabel: (value) => value || 'No status' }),
-      contributorPicker(fields.contributors, { api }),
+      contributorPicker(fields.contributors, { api, suggested: suggestedContributors }),
       linksSection(fields, changeRows),
       reportsSection(fields, changeRows, reportError),
       el('section', { className: 'editor-section' },

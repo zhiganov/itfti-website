@@ -134,6 +134,8 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .contributor-picker .account-field { margin-bottom: 8px; }
 .contributor-picker > .hint { margin-top: 8px; }
 .contributor-picker { margin-bottom: 24px; }
+.contributor-suggested { margin-top: 16px; }
+.contributor-suggested-title { font-weight: 600; margin: 0 0 8px; }
 .field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 /* Every disclosure is a daisyUI collapse (app.css); its label is underlined like a link. */
 summary { cursor: pointer; text-decoration: underline; text-underline-offset: .22em; text-decoration-thickness: 2px; }

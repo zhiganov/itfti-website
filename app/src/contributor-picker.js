@@ -21,7 +21,10 @@ function identityOf(api, did) {
   return identities.get(did);
 }
 
-export function contributorPicker(value, { api }) {
+// `suggested` (optional) is a promise of people who say they worked on the
+// page (#202), from api.contributionsFor. They're listed under the field, so
+// naming one is one click; anyone already listed is left out.
+export function contributorPicker(value, { api, suggested = null }) {
   let nextId = 0;
   // Stored values are DIDs. A handle here (from an older draft) is checked like a new one.
   let entries = [...new Set(lines(value))].map((input) => (validDid(input)
@@ -66,9 +69,43 @@ export function contributorPicker(value, { api }) {
       button('Remove', { kind: 'quiet', size: 'sm', 'aria-label': `Remove ${nameOf(entry)}`, onClick: () => remove(entry) }));
   }
 
+  let people = [];
+  const suggestionList = el('ul', { className: 'contributor-list contributor-suggestions', 'aria-labelledby': 'contributor-suggestions-title' });
+  const suggestions = el('div', { className: 'contributor-suggested', hidden: true },
+    el('p', { className: 'contributor-suggested-title', id: 'contributor-suggestions-title' }, 'Say they worked on this'), suggestionList);
+
+  function suggestionRow(person) {
+    const name = accountName(person);
+    const handle = handleOf(person);
+    return el('li', {},
+      el('span', { className: 'contributor-person' },
+        accountAvatar(person),
+        el('span', {}, `${person.displayName?.trim() && handle ? `${name} (${handle})` : name}: ${person.role}`)),
+      button('Add', {
+        kind: 'secondary', size: 'sm', 'aria-label': `Add ${name}`,
+        onClick: () => {
+          const index = shownSuggestions().indexOf(person);
+          add(person.did, person);
+          // Keep the place: the next suggestion's Add, else the search field.
+          (suggestionList.querySelectorAll('button')[Math.min(index, shownSuggestions().length - 1)] || search.input).focus();
+        },
+      }));
+  }
+
+  const listed = (did) => entries.some((entry) => entry.did === did);
+  const shownSuggestions = () => people.filter((person) => !listed(person.did));
+
   function draw() {
     list.replaceChildren(...entries.map(row));
     list.hidden = entries.length === 0;
+    // Redrawn only when who is offered changes, so focus stays on an Add button.
+    const shown = shownSuggestions();
+    const offered = shown.map((person) => person.did).join(' ');
+    if (offered !== suggestionList.dataset.offered) {
+      suggestionList.dataset.offered = offered;
+      suggestionList.replaceChildren(...shown.map(suggestionRow));
+    }
+    suggestions.hidden = shown.length === 0;
   }
 
   async function check(entry) {
@@ -88,8 +125,10 @@ export function contributorPicker(value, { api }) {
         sync(`${accountName(identity)} is already listed.`);
         return;
       }
-      Object.assign(entry, { did, identity: entry.identity?.displayName ? entry.identity : identity, state: 'ok' });
+      // A suggestion's name came from the index: the account's own details replace it.
+      Object.assign(entry, { did, identity: entry.identity?.displayName && !entry.preview ? entry.identity : identity, state: 'ok' });
       delete entry.input;
+      delete entry.preview;
       sync();
     } catch (error) {
       if (!entries.includes(entry)) return;
@@ -116,7 +155,7 @@ export function contributorPicker(value, { api }) {
     }
     search.clear();
     // A chosen suggestion already carries the name and photo the person recognised.
-    const entry = validDid(input) ? { id: nextId++, did: input, state: 'checking' }
+    const entry = validDid(input) ? { id: nextId++, did: input, state: 'checking', identity: actor ? { did: input, handle: actor.handle, displayName: actor.displayName } : undefined, preview: !!actor }
       : { id: nextId++, input, state: 'checking', identity: actor ? { ...actor, handle: input } : undefined };
     entries = [...entries, entry];
     sync(`Adding ${nameOf(entry)}…`);
@@ -145,9 +184,20 @@ export function contributorPicker(value, { api }) {
     }
     else check(entry);
   }
-  return el('fieldset', { className: 'contributor-picker' },
+  // One person per account, each line checked as the index can't be trusted.
+  suggested?.then((found) => {
+    const seen = new Set();
+    people = (Array.isArray(found) ? found : []).filter((person) => validDid(person?.did) && typeof person.record?.role === 'string'
+      && !seen.has(person.did) && seen.add(person.did))
+      .map((person) => ({ did: person.did, handle: person.handle, displayName: person.displayName, role: person.record.role }));
+    draw();
+  }, () => { /* No suggestions: the field works as before. */ });
+  const picker = el('fieldset', { className: 'contributor-picker', id: 'contributors', tabindex: '-1' },
     el('legend', {}, 'Contributors'),
     hidden, list, search.element,
     button('Add', { kind: 'secondary', size: 'sm', onClick: () => add(search.input.value) }),
-    status);
+    status, suggestions);
+  // Adds a person by DID, as choosing them from the search does.
+  picker.addContributor = (did, actor) => add(did, actor);
+  return picker;
 }
