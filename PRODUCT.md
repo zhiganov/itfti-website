@@ -40,6 +40,8 @@ One loop from both ends. ItF works from the builder's side (impact → funding);
 
 ItF is a tool for builders, not for mature institutions with grant applications to write. Only a small part of its audience uses Claude Code, Codex or OpenCode, so plugins and marketplace listings in the Claude apps and ChatGPT are the more accessible way in (Artem, 2026-12-14). ItF comes with playbooks for each job. It shows a project's theory of change as a diagram. Builders form guilds, and later groups, on ATProto, and keep their records in their own accounts. It is open source.
 
+**Positioning line** (Artem, 2026-12-19): what ItFtI builds is "a public graph of theories, evidence and funding in people's own accounts". Use "graph" for technical readers (llms.txt, /how-it-works, ATProto and developer writing): "a public graph of theories of change, evidence and funding, in people's own accounts". Use "record" for general readers (the homepage, the ItF and FtI pages), where "graph" can read as a chart: "a public record of theories of change, evidence and funding, kept in people's own accounts". Reuse these instead of inventing new phrasing.
+
 ## Operating Context
 
 - ItF is installed into the agent the person already uses. The Claude Code plugin is invoked with `/itf:impact-to-funding`; skill-folder installs use `$impact-to-funding` in Codex and `@impact-to-funding` in OpenCode. Installation guide: `docs/install.md` in the ItF repo.
