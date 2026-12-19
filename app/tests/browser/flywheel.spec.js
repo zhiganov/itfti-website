@@ -39,6 +39,7 @@ test('a page with both theories shows the theory of change, then the flywheel, e
 
   // The theory of change is as it was.
   await expect(theory.getByText(/^Where it ends: Residents get the support they are entitled to/)).toBeVisible();
+  await expect(theory.locator('.toc-guide p').first()).toHaveText(/^It runs from what the project does to the change it hopes for\. Tap a box to read it in full\./);
   await expect(theory.getByRole('list', { name: 'Diagram key' })).toContainText('Impact: where it ends');
   await expect(page.getByRole('region', { name: 'Theory of change diagram' }).locator('svg')).toBeVisible();
 
@@ -46,6 +47,8 @@ test('a page with both theories shows the theory of change, then the flywheel, e
   await expect(wheel.locator('.toc-support')).toContainText('6 links.');
   await expect(wheel.getByText(hint, { exact: true })).toBeVisible();
   await expect(wheel.getByText(/Where it ends/)).toHaveCount(0);
+  await expect(wheel.locator('.toc-guide p').first()).toHaveText(/^Tap a box to read it in full\./);
+  await expect(wheel.getByText(/It runs from what the project does/)).toHaveCount(0);
   await expect(wheel.getByRole('button', { name: 'Show the end' })).toHaveCount(0);
   const key = wheel.getByRole('list', { name: 'Diagram key' });
   await expect(key).not.toContainText('Impact');

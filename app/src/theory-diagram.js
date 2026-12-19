@@ -238,7 +238,8 @@ export function theoryDiagram(record) {
     if (source) select(impact, source, { scroll: false });
   } });
   const guide = el('div', { className: 'toc-guide' },
-    el('p', {}, 'Tap a box to read it in full.', scrollHint),
+    // How to read it (ttW#106); a flywheel says how it turns instead.
+    el('p', {}, !flywheel && 'It runs from what the project does to the change it hopes for. ', 'Tap a box to read it in full.', scrollHint),
     impacts.length > 0 && el('p', {}, el('strong', {}, 'Where it ends: '), impacts.map(shortNodeLabel).join('; '), '. ', showEnd),
     // A loop has no end: the hint says how it turns instead (ttW#211).
     flywheel && el('p', { className: 'toc-turn' }, 'Each step makes the next one stronger, and the last feeds back into the first, so every turn amplifies the effort.'));
