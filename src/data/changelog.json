@@ -1,6 +1,24 @@
 [
   {
     "date": "2026-12-19",
+    "title": "Who funds what",
+    "summary": "A new page lists the funding projects say they were awarded, across ItFtI: funder, project, year, kind and amount as stated. Filter by funder, year or kind, or download it all as CSV or JSON. Amounts are never added up.",
+    "link": { "href": "https://app.itfti.org/funding", "label": "See who funds what" }
+  },
+  {
+    "date": "2026-12-19",
+    "title": "More kinds of funding",
+    "summary": "When you add funding to a project, you can now say it was equity, a recoverable grant, a donation or incubation, as well as a grant, in-kind support, a prize or a contract.",
+    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/224", "label": "Pull request #224" }
+  },
+  {
+    "date": "2026-12-19",
+    "title": "Ask your AI assistant who funds what",
+    "summary": "Through the ItFtI connector, your AI assistant can list the funding projects say they were awarded, filtered by funder, year or kind.",
+    "link": { "href": "https://github.com/zhiganov/itfti-server/pull/101", "label": "itfti-server pull request #101" }
+  },
+  {
+    "date": "2026-12-19",
     "title": "A theory of change on guild pages",
     "summary": "A guild can now publish its own theory of change and flywheel, shown on its guild page like a project’s. Import a draft written with ItF from Your projects, then approve it.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/221", "label": "Pull request #221" }
