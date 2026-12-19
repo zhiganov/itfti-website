@@ -19,6 +19,7 @@ import {
 import { guildSection } from './guild-editor.js';
 import { createFundingEditor, draftRow } from './funding-editor.js';
 import { toEvidence } from './evidence.js';
+import { useAiLink } from './use-ai.js';
 
 export { PROJECTS_PATH };
 export const projectEditorPath = (key) => `${PROJECTS_PATH}/${key ? encodeURIComponent(key) : 'new'}`;
@@ -42,7 +43,7 @@ export async function listEditableProjects(main, context) {
     const waitingKeys = new Set(handovers?.waiting.map(({ key }) => key));
     // replaceChildren would print a skipped part as "false", so leave those out.
     main.replaceChildren(...[heading('Your projects', signOut),
-      actions(buttonLink(projectEditorPath(), 'New project')),
+      actions(buttonLink(projectEditorPath(), 'New project'), useAiLink()),
       handovers?.waiting.length > 0 && el('section', { className: 'work-section handover-list', 'aria-labelledby': 'waiting-title' },
         el('h2', { id: 'waiting-title' }, 'Waiting for you'),
         el('ul', { className: 'plain-links' }, handovers.waiting.map((entry) => {

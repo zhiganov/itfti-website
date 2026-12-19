@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-19",
+    "title": "Manage your pages from Claude or ChatGPT",
+    "summary": "The app’s home page now shows how to connect ItF to Claude, ChatGPT or a terminal agent. Your AI tool drafts changes to your profile and projects, and nothing is published until you approve it. These steps are new and not fully tested.",
+    "link": { "href": "https://app.itfti.org/#use-ai", "label": "See how to connect" }
+  },
+  {
+    "date": "2026-12-19",
     "title": "Clearer errors when you import a draft",
     "summary": "An import that fails now says so next to the Import draft button, in plain words. If a draft holds a theory someone else reconstructed, you can import the rest of it without the theory.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/216", "label": "Pull request #216" }
