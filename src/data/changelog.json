@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-19",
+    "title": "Ask your AI assistant what needs you",
+    "summary": "Through the ItFtI connector, your AI assistant can read the same list as your Notifications page, with a link for each step you can take. Rows you dismissed in the app stay on your device, so it still shows them.",
+    "link": { "href": "https://github.com/zhiganov/itfti-server/pull/92", "label": "itfti-server pull request #92" }
+  },
+  {
+    "date": "2026-12-19",
     "title": "See who says they worked on your project",
     "summary": "When someone publishes their part in a project you hold and your page doesn’t name them, it shows on your Notifications page. Name them as a contributor in one step, or dismiss it. The editor suggests the same people under Contributors.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/205", "label": "Pull request #205" }
