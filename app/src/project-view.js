@@ -15,6 +15,7 @@ import { HandleNotFoundError } from './api.js';
 import { handleGoneMessage, knownHandle } from './addresses.js';
 import { supportCounts, tocLinks } from './toc-mermaid.mjs';
 import { theoryDiagram } from './theory-diagram.js';
+import { theoryKind } from './flywheel.js';
 import { areaTags } from './area-view.js';
 import { signedInHint } from './signed-in.js';
 import { handleOf, NO_HANDLE } from './account-names.js';
@@ -118,7 +119,7 @@ function theoryContent(record, { holder = null, projectName = '' } = {}) {
         && el('span', { className: 'hint' }, 'The author’s judgement, not measurements.')),
     links.length > 0 && theoryDiagram(record),
     links.length > 0 && collapse(`All links as text (${links.length})`, { className: 'toc-words' },
-      el('ol', { className: 'toc-claims', 'aria-label': 'Theory of change in words' }, links.map((entry) => linkItem(entry, sameSupport)))),
+      el('ol', { className: 'toc-claims', 'aria-label': theoryKind(record) === 'flywheel' ? 'Flywheel in words' : 'Theory of change in words' }, links.map((entry) => linkItem(entry, sameSupport)))),
     holder && el('section', { className: 'toc-about', 'aria-label': 'About this reconstruction' },
       collapse('How it was reconstructed',
         el('p', {}, `${holder.name} wrote it from outside the project.`),
@@ -326,14 +327,16 @@ export function projectTheories(theories, projectUri, project) {
       right.key.localeCompare(left.key));
 }
 
-const theoryTitle = (holder) => holder ? `Theory of change, reconstructed by ${holder.name}` : 'Theory of change';
+// Each kind of theory has its own heading (ttW#211); a reconstruction adds who wrote it.
+const kindTitles = { impact: 'Theory of change', flywheel: 'Flywheel: how each turn reinforces the next' };
+export const theoryTitle = (holder, kind = 'impact') => holder ? `${kindTitles[kind]}, reconstructed by ${holder.name}` : kindTitles[kind];
 
 // A project without a theory of change shows no theory section to visitors:
 // an absence is not news about the project. Its own address still says so.
 export function theorySection(record, holder, { version = false, projectName = '' } = {}) {
   const kind = holder ? 'reconstructed theory of change' : 'stated theory of change';
   if (!record && !version) return null;
-  const view = section(theoryTitle(holder), record ? [
+  const view = section(theoryTitle(holder, record ? theoryKind(record) : 'impact'), record ? [
     el('h3', {}, record.title),
     theoryContent(record, { holder, projectName }),
   ] : el('p', {}, `No ${kind} at this address.`));
@@ -354,16 +357,19 @@ async function showTheory(slot, api, did, key, projectUri, project, holder, hand
   try {
     const all = await api.listTheories(did);
     if (!slot.isConnected) return;
-    const [current, ...earlier] = projectTheories(all, projectUri, project);
+    const theories = projectTheories(all, projectUri, project);
+    // The theory of change first, then the flywheel, each with its own versions.
+    const [current, ...earlier] = theories.filter(({ record }) => theoryKind(record) === 'impact');
+    const [flywheel, ...earlierFlywheels] = theories.filter(({ record }) => theoryKind(record) === 'flywheel');
+    const versions = (title, entries) => entries.length > 0 && section(title, el('ul', { className: 'plain-links' },
+      entries.map(({ key: earlierKey, record }) => el('li', {},
+        link(projectPath(did, key, earlierKey), [recordDate(record.createdAt), ': ', record.title])))));
     const view = current ? theorySection(current.record, holder, { projectName: project.name, pageUrl: projectPath(did, key) })
       : signedInHint() === did ? startTheory(holder, key, handle) : null;
-    slot.replaceChildren(...(view ? [view] : []));
-    if (earlier.length) {
-      slot.append(section('Earlier versions', el('ul', { className: 'plain-links' },
-        earlier.map(({ key: earlierKey, record }) => el('li', {},
-          link(projectPath(did, key, earlierKey), [recordDate(record.createdAt), ': ', record.title]))))));
-    }
-    return current?.record;
+    slot.replaceChildren(...[view, versions('Earlier versions', earlier),
+      flywheel && theorySection(flywheel.record, holder, { projectName: project.name, pageUrl: projectPath(did, key) }),
+      versions('Earlier versions of the flywheel', earlierFlywheels)].filter(Boolean));
+    return current?.record || flywheel?.record;
   } catch {
     if (slot.isConnected) {
       slot.replaceChildren(section(theoryTitle(holder), loadFailed('Couldn’t load.', async () => {

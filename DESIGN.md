@@ -382,6 +382,15 @@ A theory of change reads like a short report. On an unclaimed page it is headed 
 
 Visible support words are supported, partly supported, not enough evidence, evidence conflicts and not checked yet. Prose here keeps a 60ch measure.
 
+##### Flywheel
+A theory of change record whose `focus` is `flywheel` says how the project's effort compounds: steps whose links loop back (ttW#210, #211). No `focus`, or any other value, is an impact theory and reads exactly as above.
+- **On the project page** the current theory of change comes first, then its "Earlier versions", then the current flywheel, then "Earlier versions of the flywheel". Each has its own support count, diagram and "All links as text". The same view rules apply to each kind. A version page (`/toc/[key]`) takes its theory's heading.
+- **Heading:** "Flywheel: how each turn reinforces the next"; a reconstruction adds ", reconstructed by [name]", as for a theory of change.
+- **Guide:** in place of "Where it ends", the line "Each step makes the next one stronger, and the last feeds back into the first, so every turn amplifies the effort." There is no "Show the end". The key has an impact row ("Impact", not "where it ends") only when the flywheel has an impact step.
+- **The loop:** when the steps (every node but conditions) and their links form one simple cycle of three or more, it is drawn as inline SVG, not Mermaid (`loopDiagram` in `app/src/theory-diagram.js`, geometry in `app/src/flywheel.js`). The steps sit evenly round a circle, the first at the top, turning clockwise; each turn is an arc of the circle with an arrowhead. Boxes and lines follow the diagram rules above: paper boxes with an ink rule by kind, thick supported, plain partly supported, dotted the rest. A turn's words sit just inside the circle beside their arc, on paper. Each condition is a dashed box outside the circle, beyond the step it leans on and within the circle's width, with a line to that step. Boxes work as in the general diagram: focusable buttons named by kind and full label, a tooltip, and the full label below on tap, click, Enter or Space. Below 720px the boxes are narrower and the type 13px rather than 14px; the drawing is never scaled down, so a loop wider than the screen scrolls inside its region, which opens centred on the first step. In forced colours the loop is drawn in system colours. The region is named "Flywheel diagram".
+- **Any other shape** (a branch, a chain that doesn't close, two loops, a condition that leans on nothing) falls back to the general Mermaid diagram, which draws links that loop back, with the same heading, guide line and region name.
+- **In the editor** the theory tab lists flywheels under "Flywheel versions", after "Theory of change versions", only when there are any. A draft with `focus: "flywheel"` publishes a flywheel; its preview carries a "Flywheel" badge beside "Preview".
+
 #### Record dates
 Dates are en-GB long dates in UTC, such as "4 December 2026". Each is a `time` element carrying the ISO datetime.
 

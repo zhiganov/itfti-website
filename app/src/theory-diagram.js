@@ -1,5 +1,6 @@
 import { button, el } from './dom.js';
 import { shortNodeLabel, tocToMermaid } from './toc-mermaid.mjs';
+import { boxEdge, flywheelLoop, linkWords, loopLayout, theoryKind, turnArc } from './flywheel.js';
 
 let renderer;
 let nextId = 0;
@@ -58,13 +59,14 @@ function dottedLegend(record) {
 const swatch = (className) => el('span', { className: `toc-swatch ${className}`, 'aria-hidden': 'true' });
 
 // Only what this diagram uses, in reading order.
-function legend(record) {
+function legend(record, { flywheel = false } = {}) {
   const kinds = new Set(record.nodes.map(({ kind }) => (kindNames[kind] ? kind : 'activity')));
   const supports = new Set(record.links.map(({ support }) => support));
   const rows = [
     (kinds.has('activity') || kinds.has('output')) && ['box-thin', [kinds.has('activity') && 'Activity', kinds.has('output') && 'output'].filter(Boolean).join(' or ')],
     kinds.has('outcome') && ['box-outcome', 'Outcome'],
-    kinds.has('impact') && ['box-impact', 'Impact: where it ends'],
+    // A flywheel has no end, so its impact is just an impact.
+    kinds.has('impact') && ['box-impact', flywheel ? 'Impact' : 'Impact: where it ends'],
     kinds.has('condition') && ['box-condition', 'Condition it depends on'],
     supports.has('supported') && ['line-thick', 'Supported'],
     supports.has('partly-supported') && ['line-plain', 'Partly supported'],
@@ -76,9 +78,115 @@ function legend(record) {
 
 const nodeLabel = (source) => `${kindNames[source.kind] || 'Activity'}: ${[source.label, source.note].filter(Boolean).join(' ')}`;
 
+const SVG = 'http://www.w3.org/2000/svg';
+const THEORY_DESCRIPTION = 'A theory of change. Open “All links as text”, after the diagram, to read each link.';
+const FLYWHEEL_DESCRIPTION = 'A flywheel. Open “All links as text”, after the diagram, to read each link.';
+
+function svg(tag, attributes = {}, ...children) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [key, value] of Object.entries(attributes)) {
+    if (value !== undefined && value !== null && value !== false) node.setAttribute(key, String(value));
+  }
+  node.append(...children.flat(Infinity).filter(Boolean));
+  return node;
+}
+
+// Line style carries support, as in the general diagram (see legend()).
+const supportLine = (support) => (support === 'supported' ? 'toc-loop-line-thick'
+  : support === 'partly-supported' ? 'toc-loop-line-plain' : 'toc-loop-line-dotted');
+
+// A box in the diagram's own words, styled by kind: 1px for activities and
+// outputs, 2px outcomes, 3px with side bars for impacts, dashed conditions.
+function loopBox(shape, source, lineHeight) {
+  const kind = kindNames[source.kind] ? source.kind : 'activity';
+  const left = shape.x - shape.width / 2;
+  const top = shape.y - shape.height / 2;
+  const firstLine = shape.y - ((shape.lines.length - 1) * lineHeight) / 2;
+  return svg('g', { class: `node toc-loop-node ${kind}` },
+    svg('rect', { x: left, y: top, width: shape.width, height: shape.height }),
+    kind === 'impact' && [
+      svg('line', { class: 'toc-loop-bar', x1: left + 8, x2: left + 8, y1: top, y2: top + shape.height }),
+      svg('line', { class: 'toc-loop-bar', x1: left + shape.width - 8, x2: left + shape.width - 8, y1: top, y2: top + shape.height }),
+    ],
+    svg('text', { x: shape.x, y: firstLine, 'text-anchor': 'middle', 'dominant-baseline': 'central' },
+      shape.lines.map((line, at) => svg('tspan', { x: shape.x, dy: at ? lineHeight : 0 }, line))));
+}
+
+// Words on a link sit on paper, with a little room around them.
+// A turn's words sit just inside the circle, beside their arc, where the
+// middle of the wheel leaves room; a condition's sit on its line. They stay
+// inside the drawing, moved along sideways if need be.
+function loopLabel(words, at, compact, bounds, { inside = null } = {}) {
+  if (!words) return null;
+  const width = [...words].length * (compact ? 6.4 : 6.9) + 12;
+  const height = compact ? 18 : 20;
+  let { x, y } = at;
+  if (inside) {
+    const ux = Math.cos(inside.angle);
+    const uy = Math.sin(inside.angle);
+    const back = inside.radius - 8 - Math.abs(ux) * width / 2 - Math.abs(uy) * height / 2;
+    x = ux * back;
+    y = uy * back;
+  }
+  x = Math.min(Math.max(x, bounds.x + width / 2), bounds.x + bounds.width - width / 2);
+  return svg('g', { class: 'toc-loop-label', 'aria-hidden': 'true' },
+    svg('rect', { x: x - width / 2, y: y - height / 2, width, height }),
+    svg('text', { x, y, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, words));
+}
+
+// A flywheel that is one simple loop (ttW#211): its steps evenly round a
+// circle, turning clockwise from the top, with each condition in a dashed
+// box outside the circle beyond the step it leans on.
+export function loopDiagram(record, loop, { compact = false, interactive = () => {} } = {}) {
+  const labels = record.nodes.map(shortNodeLabel);
+  const layout = loopLayout(loop, labels, { compact });
+  const marker = `itfti-loop-arrow-${++nextId}`;
+  const titleId = `${marker}-title`;
+  const { x, y, width, height } = layout.viewBox;
+  const turns = loop.turns.map((link, at) => {
+    const arc = turnArc(layout, at);
+    return [
+      svg('path', { class: `toc-loop-link ${supportLine(link.support)}`, d: `M ${arc.from.x} ${arc.from.y} A ${layout.radius} ${layout.radius} 0 ${arc.large ? 1 : 0} 1 ${arc.to.x} ${arc.to.y}`, 'marker-end': `url(#${marker})` }),
+      loopLabel(linkWords(link), arc.middle, compact, layout.viewBox, { inside: { angle: arc.angle, radius: layout.radius } }),
+    ];
+  });
+  const leaning = layout.conditions.flatMap((condition) => condition.links.map(({ step, link }) => {
+    const target = layout.steps[step];
+    const from = boxEdge(condition, target, 2);
+    const to = boxEdge(target, condition);
+    return [
+      svg('path', { class: `toc-loop-link ${supportLine(link.support)}`, d: `M ${from.x} ${from.y} L ${to.x} ${to.y}`, 'marker-end': `url(#${marker})` }),
+      loopLabel(linkWords(link), { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, compact, layout.viewBox),
+    ];
+  }));
+  const boxes = [...layout.steps, ...layout.conditions].map((shape) => {
+    const source = record.nodes[shape.node];
+    const box = loopBox(shape, source, layout.lineHeight);
+    interactive(box, source);
+    return box;
+  });
+  return svg('svg', {
+    class: `toc-loop${compact ? ' toc-loop-compact' : ''}`, xmlns: SVG, role: 'group',
+    viewBox: `${x} ${y} ${width} ${height}`, width: Math.ceil(width), height: Math.ceil(height),
+    'aria-labelledby': titleId, 'aria-describedby': `${marker}-desc`,
+  },
+  svg('title', { id: titleId }, record.title),
+  svg('desc', { id: `${marker}-desc` }, FLYWHEEL_DESCRIPTION),
+  svg('defs', {}, svg('marker', { id: marker, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 10, markerHeight: 10, orient: 'auto-start-reverse', markerUnits: 'userSpaceOnUse' },
+    svg('path', { class: 'toc-loop-arrow', d: 'M 0 0 L 10 5 L 0 10 z' }))),
+  turns, leaning, boxes);
+}
+
 export function theoryDiagram(record) {
-  const impacts = record.nodes.filter(({ kind }) => kind === 'impact');
-  const scroller = el('div', { className: 'toc-diagram', role: 'region', 'aria-label': 'Theory of change diagram', tabindex: '0', hidden: true });
+  const flywheel = theoryKind(record) === 'flywheel';
+  // A flywheel that is one simple loop is drawn as a loop; any other shape
+  // gets the general diagram, which already draws links that loop back.
+  let loop = null;
+  if (flywheel) {
+    try { loop = flywheelLoop(record); } catch { loop = null; }
+  }
+  const impacts = flywheel ? [] : record.nodes.filter(({ kind }) => kind === 'impact');
+  const scroller = el('div', { className: 'toc-diagram', role: 'region', 'aria-label': flywheel ? 'Flywheel diagram' : 'Theory of change diagram', tabindex: '0', hidden: true });
   const status = el('p', { className: 'hint', role: 'status' });
   const scrollHint = el('span', { hidden: true }, ' Scroll sideways to see the whole diagram.');
   const showEnd = button('Show the end', { kind: 'quiet', size: 'sm', hidden: true, onClick: () => {
@@ -91,9 +199,11 @@ export function theoryDiagram(record) {
   } });
   const guide = el('div', { className: 'toc-guide' },
     el('p', {}, 'Tap a box to read it in full.', scrollHint),
-    impacts.length > 0 && el('p', {}, el('strong', {}, 'Where it ends: '), impacts.map(shortNodeLabel).join('; '), '. ', showEnd));
+    impacts.length > 0 && el('p', {}, el('strong', {}, 'Where it ends: '), impacts.map(shortNodeLabel).join('; '), '. ', showEnd),
+    // A loop has no end: the hint says how it turns instead (ttW#211).
+    flywheel && el('p', { className: 'toc-turn' }, 'Each step makes the next one stronger, and the last feeds back into the first, so every turn amplifies the effort.'));
   const detail = el('p', { className: 'toc-node-detail', 'aria-live': 'polite' });
-  const figure = el('figure', { className: 'toc-figure' }, legend(record), guide, scroller, detail, status);
+  const figure = el('figure', { className: 'toc-figure' }, legend(record, { flywheel }), guide, scroller, detail, status);
   let direction;
   const updateCaption = () => {
     const overflows = !scroller.hidden && scroller.scrollWidth > scroller.clientWidth;
@@ -108,14 +218,31 @@ export function theoryDiagram(record) {
     if (scroll) detail.scrollIntoView?.({ block: 'nearest' });
   }
 
-  async function draw(nextDirection) {
+  // Full labels on demand: a tooltip, and the label and note below the
+  // diagram on tap, click, Enter or Space.
+  function interactive(node, source) {
+    const title = document.createElementNS(SVG, 'title');
+    title.textContent = [source.label, source.note].filter(Boolean).join(' ');
+    node.prepend(title);
+    node.setAttribute('tabindex', '0');
+    node.setAttribute('role', 'button');
+    node.setAttribute('aria-label', nodeLabel(source));
+    node.addEventListener('click', () => select(node, source));
+    node.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      select(node, source);
+    });
+  }
+
+  async function mermaidDiagram(nextDirection) {
     const workspace = el('div', { className: 'toc-render-workspace', 'aria-hidden': 'true' });
     try {
       const mermaid = await loadMermaid();
-      if (!figure.isConnected || direction !== nextDirection) return;
+      if (!figure.isConnected || direction !== nextDirection) return null;
       document.body.append(workspace);
       const { svg } = await mermaid.render(`itfti-toc-${++nextId}`, inkDiagram(tocToMermaid(record, { direction: nextDirection })), workspace);
-      if (!figure.isConnected || direction !== nextDirection) return;
+      if (!figure.isConnected || direction !== nextDirection) return null;
       // Mermaid returns sanitized SVG in strict mode. Parse it off the page
       // before fitting the diagram to its scroll container.
       const template = document.createElement('template');
@@ -126,26 +253,24 @@ export function theoryDiagram(record) {
       diagram.removeAttribute('style');
       diagram.setAttribute('width', Math.ceil(width));
       const description = diagram.querySelector('desc');
-      if (description) description.textContent = 'A theory of change. Open “All links as text”, after the diagram, to read each link.';
-      // Full labels on demand: a tooltip, and the label and note below the
-      // diagram on tap, click, Enter or Space.
+      if (description) description.textContent = flywheel ? FLYWHEEL_DESCRIPTION : THEORY_DESCRIPTION;
       for (const node of diagram.querySelectorAll('g.node')) {
-        const index = Number(/flowchart-n(\d+)-/.exec(node.id)?.[1]);
-        const source = record.nodes[index];
-        if (!source) continue;
-        const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-        title.textContent = [source.label, source.note].filter(Boolean).join(' ');
-        node.prepend(title);
-        node.setAttribute('tabindex', '0');
-        node.setAttribute('role', 'button');
-        node.setAttribute('aria-label', nodeLabel(source));
-        node.addEventListener('click', () => select(node, source));
-        node.addEventListener('keydown', (event) => {
-          if (event.key !== 'Enter' && event.key !== ' ') return;
-          event.preventDefault();
-          select(node, source);
-        });
+        const source = record.nodes[Number(/flowchart-n(\d+)-/.exec(node.id)?.[1])];
+        if (source) interactive(node, source);
       }
+      return diagram;
+    } finally {
+      workspace.remove();
+    }
+  }
+
+  async function draw(nextDirection) {
+    try {
+      // The loop is drawn after this resize is delivered, so drawing it doesn't resize the figure mid-delivery.
+      const diagram = loop ? await new Promise((resolve) => setTimeout(resolve)).then(() => figure.isConnected && direction === nextDirection
+        && loopDiagram(record, loop, { compact: nextDirection === 'TD', interactive }))
+        : await mermaidDiagram(nextDirection);
+      if (!diagram) return;
       scroller.replaceChildren(diagram);
       scroller.dataset.direction = nextDirection;
       scroller.hidden = false;
@@ -153,7 +278,10 @@ export function theoryDiagram(record) {
       // It opens at the start, where the story begins. "Where it ends" names
       // the impact above, and "Show the end" scrolls to it.
       scroller.scrollLeft = 0;
-      if (nextDirection === 'TD' && scroller.scrollWidth > scroller.clientWidth) {
+      if (loop) {
+        // A loop starts at the top: centre the circle.
+        scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) / 2;
+      } else if (nextDirection === 'TD' && scroller.scrollWidth > scroller.clientWidth) {
         // Top to bottom, the start is the top row: centre its first box.
         const frame = scroller.getBoundingClientRect();
         // Start from what the project does, not from a condition it depends on.
@@ -171,8 +299,6 @@ export function theoryDiagram(record) {
       status.textContent = "The diagram couldn't be drawn. Every link is in words below.";
       const words = figure.parentElement?.querySelector('details.toc-words');
       if (words) words.open = true;
-    } finally {
-      workspace.remove();
     }
   }
   const observer = new ResizeObserver(([entry]) => {

@@ -43,9 +43,11 @@ const entry = (did, collection, rkey, value, contentId = cid) => ({
   uri: `at://${did}/${collection}/${rkey}`, cid: contentId, value,
 });
 
-export async function mockProjectRequests(page, { project = {}, theories = true, siteOrigin, editedReading = false, funding = [], theory = {}, parts = [], cited = {}, hypercerts = null, group = null, supports = null } = {}) {
+export async function mockProjectRequests(page, { project = {}, theories = true, extraTheories = [], siteOrigin, editedReading = false, funding = [], theory = {}, parts = [], cited = {}, hypercerts = null, group = null, supports = null } = {}) {
   // Extra fields for every theory version served, such as method.
   const withTheory = (record) => ({ ...record, ...theory });
+  // More theory versions for this page, such as flywheels: [key, record] pairs.
+  const served = new Map([...records, ...extraTheories]);
   const seen = [];
   const projectRecord = {
     ...mapleDesk.project,
@@ -131,7 +133,7 @@ export async function mockProjectRequests(page, { project = {}, theories = true,
       } else if (collection === theoryCollection) {
         if (!theories) data = { records: [] };
         else {
-          const entries = [...records].map(([key, record]) => entry(owner, collection, key, withTheory(record)));
+          const entries = [...served].map(([key, record]) => entry(owner, collection, key, withTheory(record)));
           // The newest stated theory is in a subsequent page.
           data = query.has('cursor') ? { records: entries.slice(0, 2) } : { records: entries.slice(2), cursor: 'page-two' };
         }
@@ -145,8 +147,8 @@ export async function mockProjectRequests(page, { project = {}, theories = true,
         data = entry(did, collection, key, cited[`${did}/${collection}/${key}`]);
       } else if (did === owner && collection === projectCollection) {
         data = entry(owner, collection, key, key === movedKey ? movedProject : projectRecord, 'updated-project-cid');
-      } else if (did === owner && collection === theoryCollection && records.has(key)) {
-        data = entry(owner, collection, key, withTheory(records.get(key)));
+      } else if (did === owner && collection === theoryCollection && served.has(key)) {
+        data = entry(owner, collection, key, withTheory(served.get(key)));
       } else if (did === owner && collection === 'org.itfti.profile') {
         data = entry(owner, collection, key, {
           $type: collection, summary: 'A fictional profile for browser tests.', createdAt: '2026-12-04T10:00:00Z',
