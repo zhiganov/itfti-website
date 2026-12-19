@@ -58,3 +58,12 @@ test('a contribution record names a public project page by address and says what
   const { project, ...inSpace } = part;
   assert.equal(check(CONTRIBUTION, inSpace), inSpace);
 });
+
+test('a theory can say its focus: impact (the default) or flywheel, and an unknown value still validates (ttW#210)', () => {
+  for (const focus of ['impact', 'flywheel', 'some-later-kind']) {
+    const record = { ...mapleDesk.theory, focus };
+    assert.deepEqual(validateProjectRecord(THEORY, record), record);
+  }
+  assert.throws(() => validateProjectRecord(THEORY, { ...mapleDesk.theory, focus: 'x'.repeat(33) }), InvalidProjectRecord);
+  assert.throws(() => validateProjectRecord(THEORY, { ...mapleDesk.theory, focus: 3 }), InvalidProjectRecord);
+});
