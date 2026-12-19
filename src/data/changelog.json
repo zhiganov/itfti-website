@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-19",
+    "title": "Flywheels on project pages",
+    "summary": "A project can now publish a flywheel next to its theory of change: how each turn of its work reinforces the next. A simple loop is drawn as a circle, or as a tall loop on phones.",
+    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/214", "label": "Pull request #214" }
+  },
+  {
+    "date": "2026-12-19",
     "title": "Ask your AI assistant what needs you",
     "summary": "Through the ItFtI connector, your AI assistant can read the same list as your Notifications page, with a link for each step you can take. Rows you dismissed in the app stay on your device, so it still shows them.",
     "link": { "href": "https://github.com/zhiganov/itfti-server/pull/92", "label": "itfti-server pull request #92" }
