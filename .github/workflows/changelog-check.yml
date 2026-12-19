@@ -1,6 +1,7 @@
-# A reminder, not automation: a pull request that changes what visitors see
-# (the site in src/ or public/, or the app in app/src/) should add an entry to
-# src/data/changelog.json. Refactors, tests and fixes nobody would notice take
+# A reminder, not automation: a pull request that changes the product people
+# use (the app in app/) should add an entry to src/data/changelog.json. The
+# landing site (src/, public/) is a marketing asset and needs none (Artem,
+# 2026-12-19). Refactors, tests and fixes nobody would notice take
 # the "no-changelog" label instead. See README.md, "Website changelog".
 
 name: Changelog entry
@@ -31,15 +32,15 @@ jobs:
             exit 0
           fi
           changed=$(git diff --name-only "$BASE...$HEAD")
-          visible=$(printf '%s\n' "$changed" | grep -E '^(src/|public/|app/src/)' | grep -v '^src/data/changelog.json$' || true)
+          visible=$(printf '%s\n' "$changed" | grep -E '^app/(src/|public/|netlify/|index\.html$)' || true)
           if [ -z "$visible" ]; then
-            echo "No visitor-facing files changed."
+            echo "No app files changed."
             exit 0
           fi
           if printf '%s\n' "$changed" | grep -qx 'src/data/changelog.json'; then
             echo "Changelog entry found."
             exit 0
           fi
-          echo "::error::This pull request changes visitor-facing files but adds no entry to src/data/changelog.json. Add one, or label the pull request no-changelog if visitors won't notice the change."
+          echo "::error::This pull request changes the app but adds no entry to src/data/changelog.json. Add one, or label the pull request no-changelog if people won't notice the change."
           printf '%s\n' "$visible"
           exit 1

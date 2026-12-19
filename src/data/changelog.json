@@ -19,45 +19,9 @@
   },
   {
     "date": "2026-12-15",
-    "title": "A new homepage",
-    "summary": "The homepage opens with a short, fictional chat with ItF. It drafts a theory of change, finds funds that fit and drafts an application. A Questions section at the end answers common ones.",
-    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/193", "label": "Pull request #193" }
-  },
-  {
-    "date": "2026-12-15",
-    "title": "How it fits together",
-    "summary": "A new page shows which parts talk to which: your AI assistant, the ItF plugin, your ATProto account, the app, funders and FtI.",
-    "link": { "href": "/how-it-works", "label": "See how it fits together" }
-  },
-  {
-    "date": "2026-12-15",
-    "title": "A plain header",
-    "summary": "The site header now has plain links, with a menu button on phones. The letters I, t, F, t, I are no longer the navigation.",
-    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/192", "label": "Pull request #192" }
-  },
-  {
-    "date": "2026-12-15",
-    "title": "Contribution opportunities",
-    "summary": "The format for organisations asking for skilled help is now called contribution opportunities. Its address hasn’t changed.",
-    "link": { "href": "/fti/needs", "label": "See contribution opportunities" }
-  },
-  {
-    "date": "2026-12-15",
-    "title": "A guide for AI agents",
-    "summary": "itfti.org/llms.txt tells AI agents what ItF and FtI are and how to install the plugin.",
-    "link": { "href": "/llms.txt", "label": "Read llms.txt" }
-  },
-  {
-    "date": "2026-12-15",
     "title": "Accepting a page makes it yours",
     "summary": "When you accept a page someone offered you, your new page now starts as your own project, not as an outside reading.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/199", "label": "Pull request #199" }
-  },
-  {
-    "date": "2026-12-15",
-    "title": "A clearer changelog",
-    "summary": "This page now groups changes by day, and each change has its own link.",
-    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/200", "label": "Pull request #200" }
   },
   {
     "date": "2026-12-14",
@@ -138,12 +102,6 @@
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/108", "label": "Read about the theory section" }
   },
   {
-    "date": "2026-12-05",
-    "title": "Try drafting a profile with your agent",
-    "summary": "Start from the app home or the profile editor. Choose your agent and copy a fictional prompt. The instructions open in a new tab from the editor, so you can return to the draft you were working on.",
-    "link": { "href": "/itf#profile-draft", "label": "Try a fictional profile draft" }
-  },
-  {
     "date": "2026-12-04",
     "title": "Public app links show what you’re sharing",
     "summary": "Links to a public profile, project or theory of change carry a title and description for that record. Previews of outside readings credit the publishing account.",
@@ -154,12 +112,6 @@
     "title": "Publish a project page with an outside reading",
     "summary": "You can publish an unclaimed page for a project you don’t run. The page names the publishing account, labels the outside reading, and links to the publisher for claim or removal requests.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/82", "label": "Read about unclaimed project pages" }
-  },
-  {
-    "date": "2026-12-04",
-    "title": "Website link previews explain where you’ll land",
-    "summary": "Shared links describe the page they point to. Readers can tell whether a link leads to guidance for builders, the funder format, or a guide to asking for skilled help.",
-    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/80", "label": "Read about website previews" }
   },
   {
     "date": "2026-12-04",
