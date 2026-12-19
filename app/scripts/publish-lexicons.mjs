@@ -39,9 +39,19 @@ export function loadSchemas(files = PUBLISH, read = (file) => readFileSync(new U
   const lexicons = new Lexicons();
   for (const doc of docs) {
     if (!/^org\.itfti\.[a-zA-Z]+$/.test(doc.id ?? '')) throw new Error(`${doc.id}: only org.itfti.* lexicons are published here.`);
-    lexicons.add(doc);
+    // Lexicons.add rewrites refs in place ("#x" to "lex:org.itfti.y#x"),
+    // which isn't lexicon syntax, so it gets a copy and the files go up as written.
+    lexicons.add(structuredClone(doc));
   }
   return docs;
+}
+
+// A ref as one string, however it's written: "#x", "org.itfti.y#x" and
+// "lex:org.itfti.y#x" are the same ref ("lex:" came from early publishes).
+export function refId(ref, id) {
+  const bare = String(ref).replace(/^lex:/, '');
+  const full = bare.startsWith('#') ? `${id}${bare}` : bare;
+  return full.endsWith('#main') ? full.slice(0, -5) : full;
 }
 
 // The record for one lexicon: the lexicon itself, typed as a schema record.
@@ -67,12 +77,13 @@ export function compatibility(before, after) {
     if (!a || typeof a !== 'object') return;
     if (!b || typeof b !== 'object') return problems.push(`${at(path)} was removed.`);
     if (a.type !== b.type) return problems.push(`${at(path)} changed type from ${a.type} to ${b.type}.`);
-    if (a.type === 'ref' && a.ref !== b.ref) problems.push(`${at(path)} now refers to ${b.ref}, not ${a.ref}.`);
+    const ref = (value) => refId(value, after.id);
+    if (a.type === 'ref' && ref(a.ref) !== ref(b.ref)) problems.push(`${at(path)} now refers to ${b.ref}, not ${a.ref}.`);
     if (a.type === 'record' && a.key !== b.key) problems.push(`${at(path)} changed its record key from ${a.key} to ${b.key}.`);
     if (a.type === 'record') compare(a.record, b.record, `${path}.record`);
     if (a.type === 'array') compare(a.items, b.items, `${path}.items`);
     if (a.type === 'union') {
-      for (const ref of a.refs ?? []) if (!(b.refs ?? []).includes(ref)) problems.push(`${at(path)} no longer allows ${ref}.`);
+      for (const old of a.refs ?? []) if (!(b.refs ?? []).some((value) => ref(value) === ref(old))) problems.push(`${at(path)} no longer allows ${old}.`);
       if (!a.closed && b.closed) problems.push(`${at(path)} was closed.`);
     }
     if (a.type === 'object') {
