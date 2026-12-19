@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createApi, MAX_SUPPORTS } from '../src/api.js';
 import { clearHandles, rememberHandle } from '../src/addresses.js';
 import {
-  firstLine, GROUP, guildName, guildPath, InvalidGuildRecord, MAX_GROUP_CHARS, parseGuildPath, permanentGuildPath,
+  firstLine, GROUP, guildName, guildPath, guildTheoryPath, InvalidGuildRecord, MAX_GROUP_CHARS, parseGuildPath, parseGuildTheoryPath, permanentGuildPath,
   sortSupports, SUPPORTS, supportEnded, supportedPage, supportPeriod, validateGroupRecord, validateSupportsRecord,
 } from '../src/guilds.js';
 
@@ -153,4 +153,17 @@ test('guild addresses use the handle when known, and the DID form is permanent',
   for (const path of ['/guild/', '/guild/%zz', '/guild/lantern-guild.example/extra', '/guild/handle.invalid', '/profile/lantern-guild.example', null]) {
     assert.equal(parseGuildPath(path), null, String(path));
   }
+});
+
+test('a guild theory version has its own address under the guild (#178)', () => {
+  clearHandles();
+  assert.equal(guildTheoryPath(DID, '3mwcj3b6uak2f'), `/guild/${encodeURIComponent(DID)}/toc/3mwcj3b6uak2f`);
+  assert.deepEqual(parseGuildTheoryPath(`/guild/${encodeURIComponent(DID)}/toc/3mwcj3b6uak2f`), { did: DID, theoryKey: '3mwcj3b6uak2f' });
+  assert.deepEqual(parseGuildTheoryPath('/guild/Lantern-Guild.example/toc/3mwcj3b6uak2f'), { handle: 'lantern-guild.example', theoryKey: '3mwcj3b6uak2f' });
+  for (const path of ['/guild/lantern-guild.example', '/guild/lantern-guild.example/toc', '/guild/lantern-guild.example/x/3mwcj3b6uak2f',
+    '/guild/lantern-guild.example/toc/a/b', '/guild/not%20a%20handle/toc/3mwcj3b6uak2f', '/project/x/toc/3mwcj3b6uak2f']) {
+    assert.equal(parseGuildTheoryPath(path), null, path);
+  }
+  // The guild page's own address is unchanged.
+  assert.equal(parseGuildPath('/guild/lantern-guild.example/toc/3mwcj3b6uak2f'), null);
 });

@@ -217,7 +217,13 @@ export function loopDiagram(record, loop, { compact = false, column = 0, interac
   turns, leaning, boxes);
 }
 
-export function theoryDiagram(record) {
+// subject says whose work the diagram runs from: a project's, or a guild's (#178).
+const subjectGuides = {
+  project: 'It runs from what the project does to the change it hopes for. ',
+  guild: 'It runs from what the guild does to the change it hopes for. ',
+};
+
+export function theoryDiagram(record, { subject = 'project' } = {}) {
   const flywheel = theoryKind(record) === 'flywheel';
   // A flywheel that is one simple loop is drawn as a loop; any other shape
   // gets the general diagram, which already draws links that loop back.
@@ -239,7 +245,7 @@ export function theoryDiagram(record) {
   } });
   const guide = el('div', { className: 'toc-guide' },
     // How to read it (ttW#106); a flywheel says how it turns instead.
-    el('p', {}, !flywheel && 'It runs from what the project does to the change it hopes for. ', 'Tap a box to read it in full.', scrollHint),
+    el('p', {}, !flywheel && (subjectGuides[subject] || subjectGuides.project), 'Tap a box to read it in full.', scrollHint),
     impacts.length > 0 && el('p', {}, el('strong', {}, 'Where it ends: '), impacts.map(shortNodeLabel).join('; '), '. ', showEnd),
     // A loop has no end: the hint says how it turns instead (ttW#211).
     flywheel && el('p', { className: 'toc-turn' }, 'Each step makes the next one stronger, and the last feeds back into the first, so every turn amplifies the effort.'));

@@ -14,7 +14,7 @@ import {
   publicationConfirmation, reportsSection,
 } from './project-form.js';
 import {
-  endSupportRecord, guildName, guildPath, makeGroupRecord, makeSupportRecord, monthOf, resolveSupportProject,
+  endSupportRecord, GUILD_THEORY_EDIT_PATH, guildName, guildPath, makeGroupRecord, makeSupportRecord, monthOf, resolveSupportProject,
   sortSupports, SupportFieldError, supportedPage, supportEnded, supportProjectRef,
 } from './guilds.js';
 import { guildByline, guildDetails, readSupportedPage, supportItem, supportList } from './guild-view.js';
@@ -27,9 +27,11 @@ import { projectNames } from './project-ref.js';
 export const GUILD_EDIT_PATH = '/projects/guild';
 export const supportEditorPath = (key) => `${GUILD_EDIT_PATH}/support/${key ? encodeURIComponent(key) : 'new'}`;
 
-// { guild: true }, { support: true, key }, or null for any other address.
+// { guild: true }, { guildTheory: true }, { support: true, key }, or null
+// for any other address.
 export function guildEditRoute(path) {
   if (path === GUILD_EDIT_PATH) return { guild: true };
+  if (path === GUILD_THEORY_EDIT_PATH) return { guildTheory: true };
   const match = /^\/projects\/guild\/support\/([^/]+)$/.exec(path);
   if (!match) return null;
   if (match[1] === 'new') return { support: true, key: null };
@@ -51,13 +53,13 @@ const sameRecord = (left, right) => {
 // What removing the guild did, said on Your projects where it lands.
 let removedNotice = '';
 
-function approvalNeeded(main, title, { loginAgain, signOut }) {
+export function approvalNeeded(main, title, { loginAgain, signOut }) {
   const allow = button('Allow access', { onClick: loginAgain });
   main.replaceChildren(editorHeading(title, signOut), el('p', {}, 'This needs a new approval.'), actions(allow));
   main.querySelector('h1').focus();
 }
 
-function loadError(main, title, { reload, signOut }) {
+export function loadError(main, title, { reload, signOut }) {
   main.replaceChildren(editorHeading(title, signOut), notice('Couldn’t load.', true),
     actions(button('Try again', { onClick: reload }), link(PROJECTS_PATH, 'Back to your projects')));
 }
@@ -171,6 +173,7 @@ export function guildSection({ api, signedIn, ownsRoute, loginAgain, setWorking 
             el('p', { className: 'guild-own-name' }, link(guildPath(did), guildName(group) || 'Your guild')),
             buttonGroup(
               buttonLink(GUILD_EDIT_PATH, 'Edit guild', { kind: 'secondary', size: 'sm' }),
+              buttonLink(GUILD_THEORY_EDIT_PATH, 'Add a theory of change', { kind: 'secondary', size: 'sm' }),
               buttonLink(supportEditorPath(), 'Add a project it supports', { kind: 'secondary', size: 'sm' })),
           ] : [
             el('p', { className: 'hint' }, 'For a group that supports several projects.'),

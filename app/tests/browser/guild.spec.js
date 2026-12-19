@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { goneHandle, groupRecord, guild, guildUrl, handleGuildUrl, mapleKey, mockGuildRequests, noGuild } from '../fixtures/guild-requests.js';
+import {
+  earlierGuildTheoryKey, goneHandle, groupRecord, guild, guildTheories, guildTheoryKey, guildUrl, handleGuildUrl, mapleKey, mockGuildRequests, noGuild,
+} from '../fixtures/guild-requests.js';
 
 const escaped = (path) => new RegExp(`${path.replace(/[.%]/g, '\\$&')}$`);
 const supportsList = (page) => page.locator('.guild-supports');
@@ -109,4 +111,84 @@ test('the guild record and its supports are read from the guild’s own account 
   await expect(supportsList(page).locator(':scope > li')).toHaveCount(3);
   expect(seen.some(({ collection, repo }) => collection === 'org.itfti.group' && repo === guild)).toBe(true);
   expect(seen.some(({ collection, repo }) => collection === 'org.itfti.supports' && repo === guild)).toBe(true);
+});
+
+// A guild's own theory of change and flywheel (#178).
+const sectionNamed = (page, name) => page.locator('section.work-section').filter({
+  has: page.getByRole('heading', { level: 2, name, exact: true }),
+});
+const flywheelHeading = 'Flywheel: how each turn reinforces the next';
+
+test('a guild page shows its newest theory of change and flywheel, each with its earlier versions', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const seen = await mockGuildRequests(page, { theories: guildTheories });
+  await page.goto(handleGuildUrl);
+  const theory = sectionNamed(page, 'Theory of change');
+  await expect(theory.getByRole('heading', { level: 3, name: 'How Lantern Guild keeps open methods going' })).toBeVisible();
+  await expect(theory.getByText(/^Published 10 December 2026/)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Theory of change diagram' }).locator('svg')).toBeVisible();
+  await expect(theory.getByText(/^All links as text \(\d+\)$/)).toBeVisible();
+  await expect(theory.locator('.toc-guide p').first()).toHaveText(/^It runs from what the guild does to the change it hopes for\. Tap a box to read it in full\./);
+  await expect(page.getByText(/what the project does/)).toHaveCount(0);
+  const wheel = sectionNamed(page, flywheelHeading);
+  await expect(wheel.getByRole('heading', { level: 3, name: 'How each Lantern Guild meeting feeds the next' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Flywheel diagram' })).toBeVisible();
+  // After the guild's details, before the projects it supports, in the project page's order.
+  const headings = await page.locator('main h2').allTextContents();
+  const order = ['Support', 'Theory of change', 'Earlier versions', flywheelHeading, 'Projects it supports'].map((text) => headings.indexOf(text));
+  expect(order.every((at) => at >= 0), JSON.stringify(headings)).toBe(true);
+  expect([...order].sort((a, b) => a - b)).toEqual(order);
+  // One earlier version; the project page's theory and the reconstruction aren't the guild's.
+  await expect(sectionNamed(page, 'Earlier versions').getByRole('link')).toHaveText(['20 November 2026: Earlier Lantern Guild theory']);
+  await expect(sectionNamed(page, 'Earlier versions of the flywheel')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText('A project page theory');
+  await expect(page.locator('main')).not.toContainText('A reconstruction of the guild');
+  await expect(page.locator('main')).not.toContainText(/reconstructed by/i);
+  // Visitors get no owner prompt.
+  await expect(page.getByRole('complementary', { name: 'For you only' })).toHaveCount(0);
+  expect(seen.some(({ collection, repo }) => collection === 'org.itfti.theoryOfChange' && repo === guild)).toBe(true);
+
+  // An earlier version opens at its own address, with a way back.
+  await sectionNamed(page, 'Earlier versions').getByRole('link').click();
+  await expect(page).toHaveURL(escaped(`/guild/lantern-guild.example/toc/${earlierGuildTheoryKey}`));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lantern Guild');
+  await expect(sectionNamed(page, 'Theory of change').getByRole('heading', { level: 3, name: 'Earlier Lantern Guild theory' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Projects it supports' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'View guild page', exact: true }).click();
+  await expect(page).toHaveURL(escaped(handleGuildUrl));
+  await expect(sectionNamed(page, 'Theory of change').getByRole('heading', { level: 3, name: 'How Lantern Guild keeps open methods going' })).toBeVisible();
+
+  // A version that isn't the guild's own says there is none at that address.
+  await page.goto('/guild/lantern-guild.example/toc/3mwcj3b6uak4e');
+  await expect(page.getByText('No stated theory of change at this address.', { exact: true })).toBeVisible();
+  await page.goto(`/guild/lantern-guild.example/toc/${guildTheoryKey}`);
+  await expect(sectionNamed(page, 'Theory of change').getByRole('heading', { level: 3, name: 'How Lantern Guild keeps open methods going' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('a guild without a theory shows visitors no theory section, and its holder a way to add one', async ({ page }) => {
+  await mockGuildRequests(page);
+  await page.goto(handleGuildUrl);
+  await expect(supportsList(page).locator(':scope > li')).toHaveCount(3);
+  await expect(page.getByRole('heading', { name: 'Theory of change' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: flywheelHeading })).toHaveCount(0);
+  await expect(page.locator('.guild-theory')).toBeEmpty();
+
+  await page.evaluate((did) => localStorage.setItem('itfti.signedInDid', did), guild);
+  await page.reload();
+  const panel = page.getByRole('complementary', { name: 'For you only' });
+  await expect(panel).toContainText('Only you see this. No theory of change yet.');
+  await expect(panel.getByRole('link', { name: 'Add a theory of change' })).toHaveAttribute('href', '/projects/guild/theory');
+  await expect(panel).toContainText('You: @lantern-guild.example');
+});
+
+test('a guild theory and flywheel fit a 390px screen', async ({ page }) => {
+  await mockGuildRequests(page, { theories: guildTheories });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(handleGuildUrl);
+  await expect(page.getByRole('region', { name: 'Flywheel diagram' })).toBeVisible();
+  await expect(supportsList(page).locator(':scope > li')).toHaveCount(3);
+  const sizes = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth }));
+  expect(sizes.scrollWidth, JSON.stringify(sizes)).toBeLessThanOrEqual(sizes.width);
 });

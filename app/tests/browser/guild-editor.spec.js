@@ -1,7 +1,8 @@
 import { expect, test as base } from '@playwright/test';
-import { owner, projectCollection, projectKey } from '../fixtures/project-requests.js';
+import { handleProjectUrl, owner, projectCollection, projectKey, theoryCollection } from '../fixtures/project-requests.js';
+import mapleDraft from '../fixtures/maple-desk-draft.json' with { type: 'json' };
 import {
-  groupCollection, mockProjectEditorRequests, noGuildScope, reader, supportsCollection,
+  editorProjectUrl, groupCollection, mockProjectEditorRequests, noGuildScope, reader, supportsCollection,
 } from '../fixtures/project-editor-requests.js';
 
 // Publishing a guild from Your projects (#162, slice 2).
@@ -314,4 +315,146 @@ test('unsaved guild and support forms warn before leaving, as the project editor
   await namedLink(page, 'Back to your projects').click();
   await expect(page.getByLabel('What the support covers', { exact: true })).toHaveValue('Peer review');
   expect(messages).toHaveLength(2);
+});
+
+// A guild's theory of change (#178): imported from a draft, previewed as the
+// guild page will show it, and written only after approval.
+const guildUri = `at://${owner}/${groupCollection}/self`;
+const guildTheory = { ...mapleDraft.theoryOfChange, title: 'How Lantern Guild keeps open methods going' };
+const guildDraft = { format: mapleDraft.format, guildUri, theoryOfChange: guildTheory };
+const importForm = (page) => page.locator('.project-draft-import');
+
+async function importDraft(page, draft, label = 'Guild draft JSON') {
+  const form = importForm(page);
+  if (!await form.getByLabel(label, { exact: true }).isVisible()) await form.getByText('Import a draft from ItF', { exact: true }).click();
+  await form.getByLabel(label, { exact: true }).fill(JSON.stringify(draft));
+  await namedButton(form, 'Import draft').click();
+}
+
+test('the guild holder imports a guild theory draft, previews it as the guild page will show it, and publishes it only after approval', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, withTheories: true });
+  const { cid: groupCid } = account.store(groupCollection, 'self', guildRecord);
+  await page.goto('/projects/edit');
+  await namedLink(guildSection(page), 'Add a theory of change').click();
+  await expect(page).toHaveURL('/projects/guild/theory');
+  await expect(h1(page, 'Theory of change')).toBeVisible();
+  await expect(page.getByText('No stated theory of change has been published.', { exact: true })).toBeVisible();
+  // The project page's theories aren't the guild's.
+  await expect(page.locator('.project-versions')).toHaveCount(0);
+  // The guide names the guild and its record, as the project editor's names the project.
+  const guide = page.locator('.theory-guide');
+  await expect(guide.getByRole('heading', { level: 2, name: 'Add a theory of change' })).toBeVisible();
+  await expect(guide.getByText('Write it with ItF, then import it here.', { exact: true })).toBeVisible();
+  await expect(guide.locator('.theory-guide-ask')).toHaveText(
+    `Prepare an app.itfti.org draft with our stated theory of change for our guild Lantern Guild, guildUri ${guildUri}.`);
+  await expect(importForm(page).getByText('Write it with ItF, then import it here.', { exact: true })).toHaveCount(0);
+  await expect(importForm(page).getByLabel('Choose a guild draft', { exact: true })).toBeAttached();
+  await expect(importForm(page).getByLabel('Project draft JSON', { exact: true })).toHaveCount(0);
+
+  // Only a draft for this account's guild comes in.
+  await importDraft(page, { format: mapleDraft.format, theoryOfChange: guildTheory });
+  await expect(importForm(page).getByRole('alert')).toHaveText('Couldn’t import. This draft is for a project page. Import a draft with guildUri for your guild.');
+  await importDraft(page, { ...guildDraft, guildUri: `at://${reader}/${groupCollection}/self` });
+  await expect(importForm(page).getByRole('alert')).toHaveText('Couldn’t import. The draft must point to the guild in your signed-in account.');
+  await importDraft(page, { ...guildDraft, theoryOfChange: { ...guildTheory, view: 'inferred' } });
+  await expect(importForm(page).getByRole('alert')).toContainText('A guild page shows only the guild’s own theory of change.');
+
+  await importDraft(page, guildDraft);
+  await expect(page.locator('.project-import-result')).toContainText('Draft imported. Each part is kept on this device until you publish or discard it.');
+  const waiting = page.locator('.theory-waiting');
+  await expect(waiting).toContainText(`Waiting: ${guildTheory.title}, from your draft`);
+  // Kept on this device until it is published or discarded.
+  await page.reload();
+  await expect(page.locator('.theory-waiting')).toContainText(guildTheory.title);
+  await namedButton(page.locator('.theory-waiting'), 'Review and publish').click();
+
+  await expect(h1(page, 'Preview your theory of change')).toBeVisible();
+  const preview = page.locator('.guild-preview');
+  await expect(preview.getByRole('heading', { level: 2, name: 'Lantern Guild' })).toBeVisible();
+  await expect(preview.getByRole('heading', { level: 2, name: 'Theory of change' })).toBeVisible();
+  await expect(preview.getByRole('heading', { level: 3, name: guildTheory.title })).toBeVisible();
+  await expect(preview.getByRole('region', { name: 'Theory of change diagram' })).toBeVisible();
+  await expect(preview.locator('.toc-guide p').first()).toHaveText(/^It runs from what the guild does to the change it hopes for\. Tap a box to read it in full\./);
+  await approveAndPublish(page, 'Publish theory of change', account);
+  await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
+  expect(account.writes).toHaveLength(1);
+  const { action, body } = account.writes[0];
+  expect(action).toBe('createRecord');
+  expect(body.collection).toBe(theoryCollection);
+  expect(body.rkey).toMatch(tid);
+  expect(body.record).toMatchObject({ $type: theoryCollection, view: 'stated', title: guildTheory.title, project: { uri: guildUri, cid: groupCid } });
+  await expect(page.locator('.project-versions').getByRole('link', { name: guildTheory.title }))
+    .toHaveAttribute('href', `/guild/maple-desk.example/toc/${body.rkey}`);
+  await expect(page.locator('.theory-waiting')).toHaveCount(0);
+
+  // The guild page shows it; the project page's own theory is unaffected.
+  await namedLink(page.locator('.editor-status'), 'View guild page').click();
+  await expect(page.locator('section.work-section').filter({ has: page.getByRole('heading', { level: 2, name: 'Theory of change', exact: true }) })
+    .getByRole('heading', { level: 3, name: guildTheory.title })).toBeVisible();
+  await page.goto(handleProjectUrl);
+  const projectTheory = page.locator('section.work-section').filter({ has: page.getByRole('heading', { level: 2, name: 'Theory of change', exact: true }) });
+  await expect(projectTheory.getByRole('heading', { level: 3, name: 'How Maple Desk helps residents' })).toBeVisible();
+  await expect(projectTheory.locator('.toc-guide p').first()).toHaveText(/^It runs from what the project does to the change it hopes for\./);
+  await expect(page.locator('main')).not.toContainText(guildTheory.title);
+
+  // The holder removes the version, asked in place, swapping on its CID.
+  await page.goto('/projects/guild/theory');
+  const versions = page.locator('.project-versions');
+  await namedButton(versions, 'Remove version').click();
+  await expect(versions.getByText('Delete this version from your account?', { exact: true })).toBeVisible();
+  await namedButton(versions, 'Keep this version').click();
+  await expect(namedButton(versions, 'Remove version')).toBeFocused();
+  await namedButton(versions, 'Remove version').click();
+  await namedButton(versions, 'Delete this version').click();
+  await expect(page.getByText('Theory version deleted.', { exact: true })).toBeVisible();
+  expect(account.writes.slice(1).map(({ action: kind, body: sent }) => [kind, sent.collection, sent.rkey])).toEqual([['deleteRecord', theoryCollection, body.rkey]]);
+  expect(account.writes[1].body.swapRecord).toEqual(expect.any(String));
+  await expect(page.getByText('No stated theory of change has been published.', { exact: true })).toBeVisible();
+});
+
+test('a guild theory whose guild changed since it was loaded asks for a reload and writes nothing', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  account.store(groupCollection, 'self', guildRecord);
+  await page.goto('/projects/guild/theory');
+  await importDraft(page, guildDraft);
+  await namedButton(page.locator('.theory-waiting'), 'Review and publish').click();
+  // Edited elsewhere after the page loaded.
+  account.store(groupCollection, 'self', { ...guildRecord, summary: 'Edited elsewhere.', updatedAt: '2026-12-18T10:00:00.000Z' });
+  await page.getByRole('checkbox', { name: 'I approve this content for anyone to read.', exact: true }).check();
+  await namedButton(page, 'Publish theory of change').click();
+  await expect(page.getByText('This record changed elsewhere. Reload it before making another change.', { exact: true })).toBeVisible();
+  expect(account.writes).toEqual([]);
+  await namedButton(page, 'Try again').click();
+  // The draft is still waiting.
+  await expect(page.locator('.theory-waiting')).toContainText(guildTheory.title);
+});
+
+test('a sign-in from before guilds is asked for a new approval on the guild theory page', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, scope: noGuildScope });
+  account.store(groupCollection, 'self', guildRecord);
+  await page.goto('/projects/guild/theory');
+  await expect(page.getByText('This needs a new approval.', { exact: true })).toBeVisible();
+  await expect(namedButton(page, 'Allow access')).toBeVisible();
+  expect(account.writes).toEqual([]);
+});
+
+test('the project editor sends a guild theory draft to Your guild', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  account.store(groupCollection, 'self', guildRecord);
+  await page.goto(editorProjectUrl);
+  await importDraft(page, guildDraft, 'Project draft JSON');
+  await expect(importForm(page).getByRole('alert')).toHaveText('Couldn’t import. This draft is for a guild’s theory of change. Import it under “Your guild” on Your projects.');
+  expect(account.writes).toEqual([]);
+});
+
+test('the guild theory page fits a 390px screen', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  account.store(groupCollection, 'self', guildRecord);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/projects/guild/theory');
+  await importDraft(page, guildDraft);
+  await namedButton(page.locator('.theory-waiting'), 'Review and publish').click();
+  await expect(page.locator('.guild-preview').getByRole('region', { name: 'Theory of change diagram' })).toBeVisible();
+  const sizes = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth }));
+  expect(sizes.scrollWidth, JSON.stringify(sizes)).toBeLessThanOrEqual(sizes.width);
 });

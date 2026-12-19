@@ -158,7 +158,7 @@ function projectChanged(previous, candidate) {
   return !recordsEqual(before, after);
 }
 
-const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' };
+export const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' };
 
 // An imported draft's project details and theory of change are kept on this
 // device until each is published or discarded, as funding drafts are. A new
@@ -211,24 +211,28 @@ function theoryGuide(mode, project) {
 
 // A failed import says so inside the import form, right after its button, so
 // it shows where the person is looking (#79).
-function importProblem({ message, withoutTheory }) {
+export function importProblem({ message, withoutTheory }) {
   return el('div', { className: 'project-import-error' },
     el('p', { className: 'notice', role: 'alert', tabindex: '-1', id: 'project-import-error' },
       el('strong', {}, 'Couldn’t import.'), ' ', message),
     withoutTheory && uiButton('Import without the theory', { kind: 'secondary', size: 'sm', onClick: withoutTheory }));
 }
 
-function draftImport({ pasted, open, onToggle, onImport, onPasteChange, error }) {
-  const file = field('Choose a project draft', 'project-draft-file', '', {
+// A guild's theory editor uses the same import, with its own first line (#178).
+export function draftImport({
+  pasted, open, onToggle, onImport, onPasteChange, error, intro = 'Each part goes to its own tab. You review each before publishing.',
+  textLabel = 'Project draft JSON', fileLabel = 'Choose a project draft',
+}) {
+  const file = field(fileLabel, 'project-draft-file', '', {
     type: 'file', accept: '.json,application/json',
   });
   const form = el('form', { onSubmit: (event) => {
     event.preventDefault();
     onImport(new FormData(form).get('project-draft-json'), file.querySelector('input').files[0]);
   } },
-  el('p', {}, 'Each part goes to its own tab. You review each before publishing.'),
+  intro && el('p', {}, intro),
   el('p', {}, buttonLink(`${ITF_INSTALL_URL}#install`, ['Get ItF', srOnly(' (opens in a new tab)')], { kind: 'quiet', size: 'sm', ...NEW_TAB })),
-  field('Project draft JSON', 'project-draft-json', pasted, {
+  field(textLabel, 'project-draft-json', pasted, {
     multiline: true, rows: '4', spellcheck: 'false', onInput: (event) => onPasteChange(event.target.value),
   }),
   file,
@@ -257,11 +261,13 @@ function checkTheoryForProject(theory, project) {
 const INFERRED_THEORY = 'InferredOnClaimed';
 // Said in the import form, where the rest of the draft can still come in.
 const IMPORT_INFERRED = 'Your page shows your own theory of change. This draft has a theory someone else reconstructed.';
+// A guild's theory of change is imported where the guild is edited (#178).
+const GUILD_DRAFT = 'This draft is for a guild’s theory of change. Import it under “Your guild” on Your projects.';
 const FILE_CHANGED = 'This file changed after you chose it. Choose it again, then import.';
 
 // Browsers refuse to read a chosen file that changed or moved on disk since,
 // with a DOMException in their own words.
-async function readDraftFile(file) {
+export async function readDraftFile(file) {
   try {
     return await file.text();
   } catch (error) {
@@ -691,6 +697,7 @@ export async function editProject(main, context, key) {
         source = file ? await readDraftFile(file) : text;
       }
       const draft = parseProjectDraft(source);
+      if (draft.guildUri) throw new Error(GUILD_DRAFT);
       if (retry) delete draft.theoryOfChange;
       if (draft.project?.movedFrom) {
         if (key) throw new Error('A draft that starts from an offered page makes a new project. Open “New project” to import it.');

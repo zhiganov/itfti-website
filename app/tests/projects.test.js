@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import mapleDesk from './fixtures/maple-desk.json' with { type: 'json' };
-import { InvalidProjectRecord, PROJECT, THEORY, validateProjectRecord } from '../src/projects.js';
+import { allowsNewTheory, allowsTheoryView, InvalidProjectRecord, PROJECT, THEORY, theoriesForPage, validateProjectRecord } from '../src/projects.js';
 import { tocLinks, tocToMermaid, tocToText } from '../src/toc-mermaid.mjs';
 
 test('the copied generator reproduces the pinned Maple Desk diagram', async () => {
@@ -66,4 +66,26 @@ test('a theory can say its focus: impact (the default) or flywheel, and an unkno
   }
   assert.throws(() => validateProjectRecord(THEORY, { ...mapleDesk.theory, focus: 'x'.repeat(33) }), InvalidProjectRecord);
   assert.throws(() => validateProjectRecord(THEORY, { ...mapleDesk.theory, focus: 3 }), InvalidProjectRecord);
+});
+
+// A guild's theory of change points at its guild record (#178).
+test('a guild theory points at the guild record at key self and is always the guild’s own', () => {
+  const guildRef = { uri: 'at://did:web:lantern-guild.example/org.itfti.group/self', cid: mapleDesk.theory.project.cid };
+  const theory = { ...mapleDesk.theory, project: guildRef };
+  assert.equal(validateProjectRecord(THEORY, theory), theory);
+  assert.equal(validateProjectRecord(THEORY, { ...theory, focus: 'flywheel' }).focus, 'flywheel');
+  assert.throws(() => validateProjectRecord(THEORY, { ...theory, view: 'inferred' }),
+    (error) => error instanceof InvalidProjectRecord && /guild’s own theory of change/.test(error.message));
+  assert.throws(() => validateProjectRecord(THEORY, { ...theory, project: { ...guildRef, uri: guildRef.uri.replace(/self$/, '3mwcj3b6uak2f') } }),
+    /The guild address is invalid/);
+  // A guild record has no unclaimed flag, so only a stated theory shows or may be added.
+  const group = { $type: 'org.itfti.group', kind: 'guild', name: 'Lantern Guild', createdAt: '2026-11-02T10:00:00Z' };
+  assert.equal(allowsTheoryView('stated', group), true);
+  assert.equal(allowsTheoryView('inferred', group), false);
+  assert.equal(allowsNewTheory('stated', group), true);
+  assert.equal(allowsNewTheory('inferred', group), false);
+  const entries = [{ key: 'a', record: theory }, { key: 'b', record: mapleDesk.theory }];
+  assert.deepEqual(theoriesForPage(entries, guildRef.uri).map(({ key }) => key), ['a']);
+  // A project's theory is unaffected.
+  assert.equal(validateProjectRecord(THEORY, mapleDesk.theory), mapleDesk.theory);
 });
