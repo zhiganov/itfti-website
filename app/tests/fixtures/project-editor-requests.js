@@ -1,4 +1,5 @@
 import mapleDesk from './maple-desk.json' with { type: 'json' };
+import mapleFlywheel from './maple-desk-flywheel.json' with { type: 'json' };
 import { earlierKeys, fundingCollection, inferredTheoryKey, movedKey, owner, projectCollection, projectKey, recentKey, theoryCollection } from './project-requests.js';
 
 export const oldProjectScope = 'atproto repo:org.itfti.profile';
@@ -6,6 +7,7 @@ export const editorProjectUrl = `/projects/edit/${projectKey}`;
 export const otherProjectTheoryKey = '3mwcj3b6uak36';
 export const reader = 'did:web:reader.example';
 export const readerTheoryKey = '3mwcj3b6uak3a';
+export const flywheelKey = '3mwcj3b6uak3f';
 export const contributor = 'did:web:mira.example';
 
 const pds = 'https://pds.example.org';
@@ -31,6 +33,8 @@ export async function mockProjectEditorRequests(page, {
   scope = fullScope,
   existing = false,
   withTheories = false,
+  // A flywheel version for the page as well (ttW#211).
+  withFlywheel = false,
   failFirstTheory = false,
   signedInAs = owner,
   // 'fail' makes the contributions index unreachable.
@@ -77,6 +81,7 @@ export async function mockProjectEditorRequests(page, {
       });
       store(theoryCollection, readerTheoryKey, { ...theory, view: 'inferred', title: 'External Maple reading' }, reader);
     }
+    if (withFlywheel) store(theoryCollection, flywheelKey, { ...mapleFlywheel, project: { ...mapleFlywheel.project, cid } });
   }
 
   page.on('pageerror', error => errors.push(error.message));

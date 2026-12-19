@@ -11,6 +11,7 @@ import {
   validateProjectRecord,
 } from './projects.js';
 import { contributorSection, projectDetails, projectTheories, theorySection, unclaimedNotice } from './project-view.js';
+import { theoryKind } from './flywheel.js';
 import {
   changeFieldRows, collectProjectFields, editorHeading, fieldsFromProject, makeProjectRecord, projectForm, PROJECTS_PATH, publicationConfirmation,
 } from './project-form.js';
@@ -138,9 +139,11 @@ async function loadOffered(api, did, uri) {
       return { title: 'A reconstruction', author: 'another account' };
     }
   }));
+  const offeredTheories = projectTheories(theories, offeredUri, record);
   return {
     uri: offeredUri, did: holderDid, key: ref.key, record, holderName: holder.name, holderHandle: holder.handle, readings,
-    theory: projectTheories(theories, offeredUri, record)[0] || null,
+    // The theory of change comes first; a flywheel only when it's all there is.
+    theory: offeredTheories.find(({ record: theory }) => theoryKind(theory) === 'impact') || offeredTheories[0] || null,
     funding: sortFunding(fundingForProject(funding, offeredUri)).map(({ record: entry }) => withoutManaged(entry)),
     started: started || null,
   };
@@ -962,12 +965,21 @@ export async function editProject(main, context, key) {
     draw();
   }
 
+  // Theory of change versions, then flywheel versions when there are any (ttW#211).
   function versionList() {
     const unclaimed = loaded.record.unclaimed === true;
-    const versions = versionsFor();
-    return el('section', { className: 'editor-section' },
+    const all = versionsFor();
+    const versions = all.filter(({ record }) => theoryKind(record) === 'impact');
+    const flywheels = all.filter(({ record }) => theoryKind(record) === 'flywheel');
+    return [el('section', { className: 'editor-section' },
       el('h2', {}, unclaimed ? 'Versions of your reconstruction' : 'Theory of change versions'),
-      versions.length ? el('ul', { className: 'plain-links project-versions' }, versions.map((entry) =>
+      versions.length ? versionItems(versions)
+        : el('p', {}, unclaimed ? 'No reconstruction has been published.' : 'No stated theory of change has been published.')),
+    flywheels.length > 0 && el('section', { className: 'editor-section' }, el('h2', {}, 'Flywheel versions'), versionItems(flywheels))];
+  }
+
+  function versionItems(versions) {
+    return el('ul', { className: 'plain-links project-versions' }, versions.map((entry) =>
         el('li', {},
           link(projectPath(did, key, entry.key), entry.record.title),
           el('time', { datetime: entry.record.createdAt, className: 'hint' },
@@ -976,8 +988,7 @@ export async function editProject(main, context, key) {
           removal === entry ? el('div', {},
             el('p', {}, 'Delete this version from your account?'),
             actions(button('Delete this version', () => removeVersion(entry)), button('Keep this version', () => changeRemoval(null), true)))
-            : quietButton('Remove version', () => changeRemoval(entry)))))
-        : el('p', {}, unclaimed ? 'No reconstruction has been published.' : 'No stated theory of change has been published.'));
+            : quietButton('Remove version', () => changeRemoval(entry)))));
   }
 
   function removalSection() {
@@ -1203,7 +1214,7 @@ export async function editProject(main, context, key) {
 
   function preview() {
     const { project, holder, contributors } = candidate;
-    const theory = loaded ? projectTheories(loaded.theories, loaded.uri, project)[0]?.record : undefined;
+    const theory = loaded ? projectTheories(loaded.theories, loaded.uri, project).find(({ record }) => theoryKind(record) === 'impact')?.record : undefined;
     const backToEditing = () => {
       candidate = null;
       draw();
@@ -1231,7 +1242,7 @@ export async function editProject(main, context, key) {
     };
     return [
       el('div', { className: 'review-note project-preview-intro' },
-        el('p', {}, badge('Preview'))),
+        el('p', {}, badge('Preview'), theoryKind(theory) === 'flywheel' && [' ', badge('Flywheel')])),
       el('article', { className: 'project-preview' }, el('h2', { className: 'preview-project-name' }, loaded.record.name),
         holder && unclaimedNotice(loaded.record, holder, true, key ? projectPath(did, key) : ''),
         theorySection(theory, holder, { projectName: loaded.record.name })),

@@ -334,6 +334,27 @@ main > .record, .record-source > *, .profile-page > div > .work-section { max-wi
 .toc-figure figcaption { margin-top: 8px; }
 .toc-diagram { overflow: auto; max-width: 100%; border-block: 2px solid var(--ink); }
 .toc-diagram svg { display: block; height: auto; max-width: none; }
+/* A flywheel drawn as a loop (ttW#211): one ink on paper, as the general diagram. */
+.toc-loop { font-family: "Libre Franklin", system-ui, sans-serif; font-size: 14px; }
+.toc-loop.toc-loop-compact { font-size: 13px; }
+.toc-diagram svg.toc-loop { margin-inline: auto; }
+.toc-loop text { fill: var(--ink); }
+.toc-loop-node rect { fill: var(--paper); stroke: var(--ink); stroke-width: 1px; }
+.toc-loop-node.outcome rect { stroke-width: 2px; }
+.toc-loop-node.impact rect { stroke-width: 3px; }
+.toc-loop-node.condition rect { stroke-dasharray: 4 3; }
+.toc-loop-bar { stroke: var(--ink); stroke-width: 1px; }
+.toc-loop-link { fill: none; stroke: var(--ink); stroke-width: 1.5px; }
+.toc-loop-line-thick { stroke-width: 3.5px; }
+.toc-loop-line-dotted { stroke-dasharray: 3 4; }
+.toc-loop-arrow { fill: var(--ink); }
+.toc-loop-label rect { fill: var(--paper); }
+@media (forced-colors: active) {
+  .toc-loop text, .toc-loop-arrow { fill: CanvasText; }
+  .toc-loop-node rect, .toc-loop-label rect { fill: Canvas; }
+  .toc-loop-node rect, .toc-loop-bar, .toc-loop-link { stroke: CanvasText; }
+  .toc-diagram g.toc-loop-node:focus-visible { outline-color: Highlight; }
+}
 .toc-render-workspace { position: fixed; inset: 0 auto auto 0; visibility: hidden; pointer-events: none; }
 .toc-reading + .toc-reading { margin-top: 16px; }
 .toc-reading > summary { font-weight: 600; }

@@ -1,0 +1,86 @@
+{
+  "$type": "org.itfti.theoryOfChange",
+  "project": {
+    "uri": "at://did:web:maple-desk.example/org.itfti.project/3mwcj3b6uak2f",
+    "cid": "bafkreifoetmfh2grx6ewkt4yojsikrgywjy3ruhph3hxf5w3bozatxwg3q"
+  },
+  "view": "stated",
+  "focus": "flywheel",
+  "title": "How Maple Desk keeps going",
+  "period": "January to June 2026",
+  "nodes": [
+    {
+      "id": "workshops",
+      "kind": "activity",
+      "label": "Weekly drop-in workshops",
+      "note": "Anyone can come; no booking."
+    },
+    {
+      "id": "regulars",
+      "kind": "outcome",
+      "label": "Some residents come back every week"
+    },
+    {
+      "id": "volunteers",
+      "kind": "outcome",
+      "label": "Regulars start helping newcomers with their forms"
+    },
+    {
+      "id": "more-sessions",
+      "kind": "output",
+      "label": "Enough helpers to open a second weekly session"
+    },
+    {
+      "id": "word-of-mouth",
+      "kind": "outcome",
+      "label": "More residents hear about the desk from neighbours"
+    },
+    {
+      "id": "room",
+      "kind": "condition",
+      "label": "The library keeps lending the room for free"
+    }
+  ],
+  "links": [
+    {
+      "from": "workshops",
+      "to": "regulars",
+      "support": "supported",
+      "mechanism": "people who got help once come back with the next form",
+      "evidence": [
+        { "title": "Attendance log (January to June)", "url": "https://example.org/maple-desk/attendance" }
+      ]
+    },
+    {
+      "from": "regulars",
+      "to": "volunteers",
+      "support": "partly-supported",
+      "mechanism": "regulars know the forms by now and offer to help"
+    },
+    {
+      "from": "volunteers",
+      "to": "more-sessions",
+      "support": "not-assessed"
+    },
+    {
+      "from": "more-sessions",
+      "to": "word-of-mouth",
+      "support": "insufficient"
+    },
+    {
+      "from": "word-of-mouth",
+      "to": "workshops",
+      "support": "not-assessed",
+      "mechanism": "new residents turn up at the next workshop"
+    },
+    {
+      "from": "room",
+      "to": "more-sessions",
+      "support": "not-assessed",
+      "relation": "condition"
+    }
+  ],
+  "uncertainty": "We do not know how many regulars would keep helping if the room moved.",
+  "createdAt": "2026-12-10T10:00:00Z",
+  "updatedAt": "2026-12-10T11:00:00Z"
+}

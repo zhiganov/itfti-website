@@ -2,6 +2,7 @@ import { expect, test as base } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import alderDraft from '../fixtures/alder-tool-library-draft.json' with { type: 'json' };
 import mapleDraft from '../fixtures/maple-desk-draft.json' with { type: 'json' };
+import mapleFlywheel from '../fixtures/maple-desk-flywheel.json' with { type: 'json' };
 import { earlierKeys, inferredTheoryKey, movedKey, owner, projectCollection, projectKey, recentKey, theoryCollection } from '../fixtures/project-requests.js';
 import {
   contributor, editorProjectUrl, mockProjectEditorRequests, oldProjectScope, projectOnlyScope,
@@ -1118,4 +1119,53 @@ test('ticking "I don’t run this project" says the page won’t show a support 
   await expect(page.getByText('The page says you made it, and your theory shows as a reconstruction. Funding needs evidence links.', { exact: true })).toBeVisible();
   await unclaimedBox(page).uncheck();
   await expect(note).toBeHidden();
+});
+
+test('flywheel versions are listed apart from the theory of change', async ({ page, mockAccount }) => {
+  await mockAccount({ existing: true, withTheories: true, withFlywheel: true });
+  await page.goto(editorProjectUrl);
+  await openTab(page, 'Theory of change');
+  const theories = page.locator('section.editor-section').filter({ has: page.getByRole('heading', { name: 'Theory of change versions', exact: true }) });
+  const flywheels = page.locator('section.editor-section').filter({ has: page.getByRole('heading', { name: 'Flywheel versions', exact: true }) });
+  await expect(flywheels.getByRole('link')).toHaveText([mapleFlywheel.title]);
+  await expect(theories.getByRole('link', { name: mapleFlywheel.title })).toHaveCount(0);
+  await expect(theories.getByRole('link', { name: 'How Maple Desk helps residents' })).toBeVisible();
+  // The headings come in that order.
+  const headings = await page.locator('section.editor-section h2').allTextContents();
+  expect(headings.indexOf('Theory of change versions')).toBeLessThan(headings.indexOf('Flywheel versions'));
+});
+
+test('a page without a flywheel lists no flywheel versions', async ({ page, mockAccount }) => {
+  await mockAccount({ existing: true, withTheories: true });
+  await page.goto(editorProjectUrl);
+  await openTab(page, 'Theory of change');
+  await expect(page.getByRole('heading', { name: 'Theory of change versions', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Flywheel versions', exact: true })).toHaveCount(0);
+});
+
+test('a flywheel draft previews with a Flywheel badge and publishes a flywheel', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  const project = account.getRecord(projectCollection, projectKey);
+  const { $type, project: _project, createdAt, updatedAt, ...theoryOfChange } = mapleFlywheel;
+  await page.goto(editorProjectUrl);
+  await pasteDraft(page, { format: mapleDraft.format, projectUri: project.uri, theoryOfChange });
+  await reviewTheory(page, mapleFlywheel.title);
+  await expect(page.locator('.project-preview-intro .badge')).toHaveText(['Preview', 'Flywheel']);
+  const preview = page.locator('.project-preview');
+  await expect(preview.getByRole('heading', { level: 2, name: 'Flywheel: how each turn reinforces the next', exact: true })).toBeVisible();
+  await expect(preview.getByRole('region', { name: 'Flywheel diagram' }).locator('svg.toc-loop')).toBeVisible();
+  await approveAndPublish(page, 'Publish theory of change');
+  await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
+  expectWrites(account, ['createRecord', theoryCollection]);
+  expect(account.writes[0].body.record.focus).toBe('flywheel');
+  await expect(page.getByRole('heading', { name: 'Flywheel versions', exact: true })).toBeVisible();
+});
+
+test('a theory of change draft previews without a Flywheel badge', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  const project = account.getRecord(projectCollection, projectKey);
+  await page.goto(editorProjectUrl);
+  await pasteDraft(page, { format: mapleDraft.format, projectUri: project.uri, theoryOfChange: mapleDraft.theoryOfChange });
+  await reviewTheory(page, mapleDraft.theoryOfChange.title);
+  await expect(page.locator('.project-preview-intro .badge')).toHaveText(['Preview']);
 });
