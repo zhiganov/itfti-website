@@ -173,3 +173,38 @@ test('a draft theory may carry its focus (ttW#210)', () => {
   const draft = { format, theoryOfChange: { ...theoryOfChange, focus: 'flywheel' } };
   assert.deepEqual(parse(draft), draft);
 });
+
+// A guild's theory of change (#178): a draft that names the guild record holds
+// only the theory.
+const guildUri = 'at://did:web:lantern-guild.example/org.itfti.group/self';
+
+test('a guild draft holds a stated theory of change and its guildUri', () => {
+  for (const draft of [
+    { format, guildUri, theoryOfChange },
+    { format, guildUri, theoryOfChange: { ...theoryOfChange, focus: 'flywheel' } },
+  ]) assert.deepEqual(parse(draft), draft);
+});
+
+test('a guild draft refuses project, funding and projectUri alongside guildUri', () => {
+  const funding = [{ funder: { name: 'Fictional Fund', website: 'https://example.org/fund' } }];
+  for (const [name, value] of [['project', project], ['funding', funding], ['projectUri', uri('did:web:lantern-guild.example')]]) {
+    assert.throws(() => parse({ format, guildUri, theoryOfChange, [name]: value }),
+      { message: new RegExp(`^guildUri is for a guild's theory of change, so leave out ${name}\\.$`, 'm') });
+  }
+  assert.throws(() => parse({ format, guildUri }), /guildUri is for a guild's theory of change, so include theoryOfChange\./);
+});
+
+test('a guild draft names one org.itfti.group record with the key self, and the guild’s own theory', () => {
+  for (const wrong of [
+    'at://did:web:lantern-guild.example/org.itfti.group/3mwcj3b6uak2f',
+    'at://did:web:lantern-guild.example/org.itfti.project/self',
+    'at://did:web:lantern-guild.example/org.itfti.supports/self',
+    'https://app.itfti.org/guild/lantern-guild.example',
+    7,
+  ]) {
+    assert.throws(() => parse({ format, guildUri: wrong, theoryOfChange }),
+      /guildUri must be an at:\/\/ URI for one org.itfti.group record with the key self\./);
+  }
+  assert.throws(() => parse({ format, guildUri, theoryOfChange: { ...theoryOfChange, view: 'inferred' } }),
+    /theoryOfChange: A guild page shows only the guild’s own theory of change\./);
+});

@@ -344,13 +344,30 @@ export function theorySection(record, holder, { version = false, projectName = '
   return view;
 }
 
-// Only for the signed-in account that holds the project.
-function startTheory(holder, key, handle) {
+// Only for the signed-in account that holds the project. A guild's holder
+// gets the same panel, linking to the guild's theory editor (#178).
+export function startTheory(holder, href, handle) {
   return ownerPanel(handle,
     el('p', {}, el('strong', {}, 'Only you see this.'), ' ', holder ? 'You haven’t reconstructed this project’s theory of change yet.'
       : 'No theory of change yet.'),
-    buttonLink(`/projects/edit/${encodeURIComponent(key)}?add=${holder ? 'reading' : 'theory'}`,
-      holder ? 'Add a reconstructed theory of change' : 'Add a theory of change', { kind: 'secondary' }));
+    buttonLink(href, holder ? 'Add a reconstructed theory of change' : 'Add a theory of change', { kind: 'secondary' }));
+}
+
+// The newest theory of change, then its earlier versions, then the newest
+// flywheel and its earlier versions (ttW#211). theories are newest first and
+// already belong to the page. A guild page draws the same (#178).
+export function theoryViews(theories, { holder = null, projectName = '', versionPath, start = null }) {
+  const [current, ...earlier] = theories.filter(({ record }) => theoryKind(record) === 'impact');
+  const [flywheel, ...earlierFlywheels] = theories.filter(({ record }) => theoryKind(record) === 'flywheel');
+  const versions = (title, entries) => entries.length > 0 && section(title, el('ul', { className: 'plain-links' },
+    entries.map(({ key: earlierKey, record }) => el('li', {},
+      link(versionPath(earlierKey), [recordDate(record.createdAt), ': ', record.title])))));
+  return {
+    views: [current ? theorySection(current.record, holder, { projectName }) : start, versions('Earlier versions', earlier),
+      flywheel && theorySection(flywheel.record, holder, { projectName }),
+      versions('Earlier versions of the flywheel', earlierFlywheels)].filter(Boolean),
+    shown: current?.record || flywheel?.record,
+  };
 }
 
 async function showTheory(slot, api, did, key, projectUri, project, holder, handle) {
@@ -358,18 +375,12 @@ async function showTheory(slot, api, did, key, projectUri, project, holder, hand
     const all = await api.listTheories(did);
     if (!slot.isConnected) return;
     const theories = projectTheories(all, projectUri, project);
-    // The theory of change first, then the flywheel, each with its own versions.
-    const [current, ...earlier] = theories.filter(({ record }) => theoryKind(record) === 'impact');
-    const [flywheel, ...earlierFlywheels] = theories.filter(({ record }) => theoryKind(record) === 'flywheel');
-    const versions = (title, entries) => entries.length > 0 && section(title, el('ul', { className: 'plain-links' },
-      entries.map(({ key: earlierKey, record }) => el('li', {},
-        link(projectPath(did, key, earlierKey), [recordDate(record.createdAt), ': ', record.title])))));
-    const view = current ? theorySection(current.record, holder, { projectName: project.name, pageUrl: projectPath(did, key) })
-      : signedInHint() === did ? startTheory(holder, key, handle) : null;
-    slot.replaceChildren(...[view, versions('Earlier versions', earlier),
-      flywheel && theorySection(flywheel.record, holder, { projectName: project.name, pageUrl: projectPath(did, key) }),
-      versions('Earlier versions of the flywheel', earlierFlywheels)].filter(Boolean));
-    return current?.record || flywheel?.record;
+    const { views, shown } = theoryViews(theories, {
+      holder, projectName: project.name, versionPath: (earlierKey) => projectPath(did, key, earlierKey),
+      start: signedInHint() === did ? startTheory(holder, `/projects/edit/${encodeURIComponent(key)}?add=${holder ? 'reading' : 'theory'}`, handle) : null,
+    });
+    slot.replaceChildren(...views);
+    return shown;
   } catch {
     if (slot.isConnected) {
       slot.replaceChildren(section(theoryTitle(holder), loadFailed('Couldn’t load.', async () => {

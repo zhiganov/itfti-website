@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createApi, hasGuildScope, ProjectPermissionError, ProjectWriteError } from '../src/api.js';
+import { createApi, hasGuildScope, hasGuildTheoryScope, ProjectPermissionError, ProjectWriteError } from '../src/api.js';
+import { InvalidProjectRecord } from '../src/projects.js';
+import mapleDesk from './fixtures/maple-desk.json' with { type: 'json' };
 import { SCOPE } from '../src/config.js';
 import {
   endSupportRecord, GROUP, InvalidGuildRecord, makeGroupRecord, makeSupportRecord, projectLinkTarget,
@@ -218,4 +220,35 @@ test('a pasted link is resolved and read, and the support stores a DID-based uri
   await assert.rejects(resolveSupportProject(api, 'not a link'), refused('projectLink', /incomplete/));
   await assert.rejects(resolveSupportProject(api, `https://app.itfti.org/project/gone.example/${key}`), refused('projectLink', /No account has that handle/));
   await assert.rejects(resolveSupportProject(api, `https://app.itfti.org/project/${HOLDER}/3mwcj3b6uak2g`), refused('projectLink', /No published project/));
+});
+
+// A guild's theory of change (#178): a theory record whose subject is the
+// account's own guild record, at its current version.
+test('a guild theory is written only for the current guild record, as the guild’s own, with the guild and theory approvals', async () => {
+  const { api, session, posts, records } = account();
+  records.set(uriFor(GROUP, 'self'), { cid: CID, value: group });
+  const theory = { ...mapleDesk.theory, project: { uri: uriFor(GROUP, 'self'), cid: CID } };
+  delete theory.updatedAt;
+  assert.deepEqual(await api.createGuildTheory(session, theory, KEY), { uri: uriFor('org.itfti.theoryOfChange', KEY), cid: NEW_CID });
+  assert.deepEqual(posts[0], ['createRecord', { repo: DID, collection: 'org.itfti.theoryOfChange', rkey: KEY, record: theory }]);
+  // A changed guild record, a reconstruction, another account's guild, or a
+  // project theory through the guild call never reach the server.
+  await assert.rejects(api.createGuildTheory(session, { ...theory, project: { ...theory.project, cid: NEW_CID } }, '3mwcj3b6uak3m'),
+    (error) => error instanceof ProjectWriteError && error.code === 'InvalidSwap' && error.mustReload);
+  await assert.rejects(api.createGuildTheory(session, { ...theory, view: 'inferred' }, '3mwcj3b6uak3m'), InvalidProjectRecord);
+  await assert.rejects(api.createGuildTheory(session, { ...theory, project: { uri: `at://${HOLDER}/${GROUP}/self`, cid: CID } }, '3mwcj3b6uak3m'), /guild address is invalid/);
+  await assert.rejects(api.createGuildTheory(session, mapleDesk.theory, '3mwcj3b6uak3m'), /guild address is invalid/);
+  await assert.rejects(api.createTheory(session, theory, '3mwcj3b6uak3m'), /must point to a project/);
+  assert.equal(posts.length, 1);
+  await api.deleteGuildTheory(session, KEY, NEW_CID);
+  assert.deepEqual(posts[1], ['deleteRecord', { repo: DID, collection: 'org.itfti.theoryOfChange', rkey: KEY, swapRecord: NEW_CID }]);
+
+  // Without the theory collection in the approval, it asks for a new one.
+  const noTheory = account({ scope: `atproto repo:${GROUP} repo:${SUPPORTS}` });
+  noTheory.records.set(uriFor(GROUP, 'self'), { cid: CID, value: group });
+  await assert.rejects(noTheory.api.createGuildTheory(noTheory.session, theory, KEY),
+    (error) => error instanceof ProjectPermissionError && error.message === 'This needs a new approval.');
+  assert.equal(noTheory.posts.length, 0);
+  assert.equal(await hasGuildTheoryScope(session), true);
+  assert.match(SCOPE, /repo:org\.itfti\.theoryOfChange/);
 });

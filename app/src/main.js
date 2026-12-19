@@ -24,6 +24,7 @@ import { organisationView, quickly, readOrganisation, showOrganisation } from '.
 import { createOrganisationEditor } from './organisation-editor.js';
 import { editProject, listEditableProjects, PROJECTS_PATH, projectEditorPath } from './project-editor.js';
 import { editGuild, editSupport, guildEditRoute } from './guild-editor.js';
+import { editGuildTheory } from './guild-theory-editor.js';
 import { validRkey } from './projects.js';
 import { collectReports, reportEditor } from './report-fields.js';
 import { AREA_PREFIX, areasField, publicArea } from './area-view.js';
@@ -737,7 +738,7 @@ async function projectEditor(main, path, route, version) {
   const ownsRoute = () => version === routeVersion && session === signedIn;
   const loginAgain = () => loginView(main, '', { returnTo: location.pathname, account: signedIn.sub });
   // The guild's editors ask for their own approval (#162).
-  const permitted = route.guild || route.support || await hasProjectScope(signedIn);
+  const permitted = route.guild || route.guildTheory || route.support || await hasProjectScope(signedIn);
   if (!ownsRoute()) return;
   if (!permitted) {
     main.replaceChildren(el('h1', {}, 'Your projects'),
@@ -770,6 +771,7 @@ async function projectEditor(main, path, route, version) {
   };
   if (route.list) await listEditableProjects(main, context);
   else if (route.guild) await editGuild(main, context);
+  else if (route.guildTheory) await editGuildTheory(main, context);
   else if (route.support) await editSupport(main, context, route.key);
   else await editProject(main, context, route.key);
 }
