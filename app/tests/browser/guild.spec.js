@@ -129,6 +129,8 @@ test('a guild page shows its newest theory of change and flywheel, each with its
   await expect(theory.getByText(/^Published 10 December 2026/)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Theory of change diagram' }).locator('svg')).toBeVisible();
   await expect(theory.getByText(/^All links as text \(\d+\)$/)).toBeVisible();
+  await expect(theory.locator('.toc-guide p').first()).toHaveText(/^It runs from what the guild does to the change it hopes for\. Tap a box to read it in full\./);
+  await expect(page.getByText(/what the project does/)).toHaveCount(0);
   const wheel = sectionNamed(page, flywheelHeading);
   await expect(wheel.getByRole('heading', { level: 3, name: 'How each Lantern Guild meeting feeds the next' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Flywheel diagram' })).toBeVisible();

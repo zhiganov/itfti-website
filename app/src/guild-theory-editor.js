@@ -7,7 +7,8 @@ import { parseProjectDraft } from './project-draft.js';
 import { GUILD_SUBJECT, projectPageHolder, recordRef, THEORY, theoriesForPage, validateProjectRecord } from './projects.js';
 import { theorySection } from './project-view.js';
 import { editorHeading, PROJECTS_PATH, publicationConfirmation } from './project-form.js';
-import { draftImport, importProblem, readDraftFile } from './project-editor.js';
+import { draftImport, importProblem, NEW_TAB, readDraftFile } from './project-editor.js';
+import { ITF_INSTALL_URL } from './config.js';
 import { approvalNeeded, GUILD_EDIT_PATH, loadError } from './guild-editor.js';
 import { guildName, guildPath, guildRecordUri, guildTheoryPath } from './guilds.js';
 
@@ -48,6 +49,18 @@ export function guildTheoryRecord(theory, { uri, cid }, now = new Date().toISOSt
   return validateProjectRecord(THEORY, { ...theory, $type: THEORY, project: { uri, cid }, createdAt: now });
 }
 
+// How to get an importable draft, as the project editor's add-theory guide says it.
+function guildTheoryGuide(name, uri) {
+  return el('section', { className: 'theory-guide', id: 'add-theory', 'aria-labelledby': 'add-theory-title' },
+    el('h2', { id: 'add-theory-title' }, 'Add a theory of change'),
+    el('p', {}, 'Write it with ItF, then import it here.'),
+    el('ol', {},
+      el('li', {}, link(`${ITF_INSTALL_URL}#install`, 'Install ItF', NEW_TAB), ' in Claude, Codex or another agent.'),
+      el('li', {}, 'Ask it:', el('p', { className: 'theory-guide-ask' },
+        `Prepare an app.itfti.org draft with our stated theory of change for our guild ${name}, guildUri ${uri}.`)),
+      el('li', {}, 'Import what it gives you. You review it first.')));
+}
+
 export async function editGuildTheory(main, context) {
   const { api, signedIn, ownsRoute, loginAgain, reload, setDirty, setWorking, signOut } = context;
   const did = signedIn.sub;
@@ -77,7 +90,10 @@ export async function editGuildTheory(main, context) {
 
   const accountLine = el('p', { className: 'account-handle hint' });
   const holder = projectPageHolder(api, did);
-  void holder.then(({ handle }) => { accountLine.textContent = `Signed in as ${handle}`; });
+  // The guild's name, or its @handle when it gives none, as its page is titled.
+  const guildHandle = (await holder).handle;
+  if (!ownsRoute()) return;
+  accountLine.textContent = `Signed in as ${guildHandle}`;
   let staged = readKept(did);
   let candidate = null; // { theory, name }: what is being previewed
   let removal = null; // the version asked about
@@ -293,7 +309,7 @@ export async function editGuildTheory(main, context) {
         el('p', {}, badge('Preview'), theoryKind(candidate.theory) === 'flywheel' && [' ', badge('Flywheel')])),
       el('article', { className: 'project-preview guild-preview' },
         el('h2', { className: 'preview-project-name' }, candidate.name),
-        theorySection(candidate.theory, null)),
+        theorySection(candidate.theory, null, { subject: 'guild' })),
       publicationConfirmation('Publish theory of change', publish, back),
     ];
   }
@@ -318,9 +334,10 @@ export async function editGuildTheory(main, context) {
     main.append(
       el('ul', { className: 'plain-links editor-links' }, el('li', {}, link(PROJECTS_PATH, 'Back to your projects')),
         el('li', {}, link(guildPath(did), 'View guild page'))),
+      ...(staged ? [] : [guildTheoryGuide(guildName(group.record) || guildHandle, guildRecordUri(did))]),
       draftImport({
         pasted, open: importOpen, onImport: importDraft, error: importError,
-        intro: 'Write it with ItF, then import it here.',
+        intro: '', textLabel: 'Guild draft JSON', fileLabel: 'Choose a guild draft',
         onToggle: (event) => { if (event.target.isConnected) importOpen = event.target.open; },
         onPasteChange: (value) => { pasted = value; },
       }),

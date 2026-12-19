@@ -105,7 +105,7 @@ const sourcesOf = (record) => [...new Map(record.links.flatMap(({ evidence = [] 
 // The diagram leads. Every link in words stays on the page, folded under it,
 // as the diagram's text alternative. A reconstruction says who wrote it first,
 // how it was made last, and what the project can do about it.
-function theoryContent(record, { holder = null, projectName = '' } = {}) {
+function theoryContent(record, { holder = null, projectName = '', subject = 'project' } = {}) {
   const links = tocLinks(record);
   const sameSupport = new Set(links.map(({ support }) => support)).size === 1;
   const sources = sourcesOf(record);
@@ -117,7 +117,7 @@ function theoryContent(record, { holder = null, projectName = '' } = {}) {
     el('p', { className: 'toc-support' }, supportLine(record),
       supportCounts(record).some(({ label }) => label !== 'not checked yet')
         && el('span', { className: 'hint' }, 'The author’s judgement, not measurements.')),
-    links.length > 0 && theoryDiagram(record),
+    links.length > 0 && theoryDiagram(record, { subject }),
     links.length > 0 && collapse(`All links as text (${links.length})`, { className: 'toc-words' },
       el('ol', { className: 'toc-claims', 'aria-label': theoryKind(record) === 'flywheel' ? 'Flywheel in words' : 'Theory of change in words' }, links.map((entry) => linkItem(entry, sameSupport)))),
     holder && el('section', { className: 'toc-about', 'aria-label': 'About this reconstruction' },
@@ -333,12 +333,13 @@ export const theoryTitle = (holder, kind = 'impact') => holder ? `${kindTitles[k
 
 // A project without a theory of change shows no theory section to visitors:
 // an absence is not news about the project. Its own address still says so.
-export function theorySection(record, holder, { version = false, projectName = '' } = {}) {
+// subject is 'project' or 'guild' (#178): whose work its diagram runs from.
+export function theorySection(record, holder, { version = false, projectName = '', subject = 'project' } = {}) {
   const kind = holder ? 'reconstructed theory of change' : 'stated theory of change';
   if (!record && !version) return null;
   const view = section(theoryTitle(holder, record ? theoryKind(record) : 'impact'), record ? [
     el('h3', {}, record.title),
-    theoryContent(record, { holder, projectName }),
+    theoryContent(record, { holder, projectName, subject }),
   ] : el('p', {}, `No ${kind} at this address.`));
   view.classList.add('toc-section');
   return view;
@@ -356,15 +357,15 @@ export function startTheory(holder, href, handle) {
 // The newest theory of change, then its earlier versions, then the newest
 // flywheel and its earlier versions (ttW#211). theories are newest first and
 // already belong to the page. A guild page draws the same (#178).
-export function theoryViews(theories, { holder = null, projectName = '', versionPath, start = null }) {
+export function theoryViews(theories, { holder = null, projectName = '', versionPath, start = null, subject = 'project' }) {
   const [current, ...earlier] = theories.filter(({ record }) => theoryKind(record) === 'impact');
   const [flywheel, ...earlierFlywheels] = theories.filter(({ record }) => theoryKind(record) === 'flywheel');
   const versions = (title, entries) => entries.length > 0 && section(title, el('ul', { className: 'plain-links' },
     entries.map(({ key: earlierKey, record }) => el('li', {},
       link(versionPath(earlierKey), [recordDate(record.createdAt), ': ', record.title])))));
   return {
-    views: [current ? theorySection(current.record, holder, { projectName }) : start, versions('Earlier versions', earlier),
-      flywheel && theorySection(flywheel.record, holder, { projectName }),
+    views: [current ? theorySection(current.record, holder, { projectName, subject }) : start, versions('Earlier versions', earlier),
+      flywheel && theorySection(flywheel.record, holder, { projectName, subject }),
       versions('Earlier versions of the flywheel', earlierFlywheels)].filter(Boolean),
     shown: current?.record || flywheel?.record,
   };

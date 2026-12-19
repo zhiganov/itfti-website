@@ -324,10 +324,10 @@ const guildTheory = { ...mapleDraft.theoryOfChange, title: 'How Lantern Guild ke
 const guildDraft = { format: mapleDraft.format, guildUri, theoryOfChange: guildTheory };
 const importForm = (page) => page.locator('.project-draft-import');
 
-async function importDraft(page, draft) {
+async function importDraft(page, draft, label = 'Guild draft JSON') {
   const form = importForm(page);
-  if (!await form.getByLabel('Project draft JSON', { exact: true }).isVisible()) await form.getByText('Import a draft from ItF', { exact: true }).click();
-  await form.getByLabel('Project draft JSON', { exact: true }).fill(JSON.stringify(draft));
+  if (!await form.getByLabel(label, { exact: true }).isVisible()) await form.getByText('Import a draft from ItF', { exact: true }).click();
+  await form.getByLabel(label, { exact: true }).fill(JSON.stringify(draft));
   await namedButton(form, 'Import draft').click();
 }
 
@@ -341,7 +341,15 @@ test('the guild holder imports a guild theory draft, previews it as the guild pa
   await expect(page.getByText('No stated theory of change has been published.', { exact: true })).toBeVisible();
   // The project page's theories aren't the guild's.
   await expect(page.locator('.project-versions')).toHaveCount(0);
-  await expect(importForm(page).getByText('Write it with ItF, then import it here.', { exact: true })).toBeVisible();
+  // The guide names the guild and its record, as the project editor's names the project.
+  const guide = page.locator('.theory-guide');
+  await expect(guide.getByRole('heading', { level: 2, name: 'Add a theory of change' })).toBeVisible();
+  await expect(guide.getByText('Write it with ItF, then import it here.', { exact: true })).toBeVisible();
+  await expect(guide.locator('.theory-guide-ask')).toHaveText(
+    `Prepare an app.itfti.org draft with our stated theory of change for our guild Lantern Guild, guildUri ${guildUri}.`);
+  await expect(importForm(page).getByText('Write it with ItF, then import it here.', { exact: true })).toHaveCount(0);
+  await expect(importForm(page).getByLabel('Choose a guild draft', { exact: true })).toBeAttached();
+  await expect(importForm(page).getByLabel('Project draft JSON', { exact: true })).toHaveCount(0);
 
   // Only a draft for this account's guild comes in.
   await importDraft(page, { format: mapleDraft.format, theoryOfChange: guildTheory });
@@ -366,6 +374,7 @@ test('the guild holder imports a guild theory draft, previews it as the guild pa
   await expect(preview.getByRole('heading', { level: 2, name: 'Theory of change' })).toBeVisible();
   await expect(preview.getByRole('heading', { level: 3, name: guildTheory.title })).toBeVisible();
   await expect(preview.getByRole('region', { name: 'Theory of change diagram' })).toBeVisible();
+  await expect(preview.locator('.toc-guide p').first()).toHaveText(/^It runs from what the guild does to the change it hopes for\. Tap a box to read it in full\./);
   await approveAndPublish(page, 'Publish theory of change', account);
   await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
   expect(account.writes).toHaveLength(1);
@@ -385,6 +394,7 @@ test('the guild holder imports a guild theory draft, previews it as the guild pa
   await page.goto(handleProjectUrl);
   const projectTheory = page.locator('section.work-section').filter({ has: page.getByRole('heading', { level: 2, name: 'Theory of change', exact: true }) });
   await expect(projectTheory.getByRole('heading', { level: 3, name: 'How Maple Desk helps residents' })).toBeVisible();
+  await expect(projectTheory.locator('.toc-guide p').first()).toHaveText(/^It runs from what the project does to the change it hopes for\./);
   await expect(page.locator('main')).not.toContainText(guildTheory.title);
 
   // The holder removes the version, asked in place, swapping on its CID.
@@ -432,7 +442,7 @@ test('the project editor sends a guild theory draft to Your guild', async ({ pag
   const account = await mockAccount({ existing: true });
   account.store(groupCollection, 'self', guildRecord);
   await page.goto(editorProjectUrl);
-  await importDraft(page, guildDraft);
+  await importDraft(page, guildDraft, 'Project draft JSON');
   await expect(importForm(page).getByRole('alert')).toHaveText('Couldn’t import. This draft is for a guild’s theory of change. Import it under “Your guild” on Your projects.');
   expect(account.writes).toEqual([]);
 });

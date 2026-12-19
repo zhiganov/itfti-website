@@ -158,7 +158,7 @@ function projectChanged(previous, candidate) {
   return !recordsEqual(before, after);
 }
 
-const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' };
+export const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' };
 
 // An imported draft's project details and theory of change are kept on this
 // device until each is published or discarded, as funding drafts are. A new
@@ -219,17 +219,20 @@ export function importProblem({ message, withoutTheory }) {
 }
 
 // A guild's theory editor uses the same import, with its own first line (#178).
-export function draftImport({ pasted, open, onToggle, onImport, onPasteChange, error, intro = 'Each part goes to its own tab. You review each before publishing.' }) {
-  const file = field('Choose a project draft', 'project-draft-file', '', {
+export function draftImport({
+  pasted, open, onToggle, onImport, onPasteChange, error, intro = 'Each part goes to its own tab. You review each before publishing.',
+  textLabel = 'Project draft JSON', fileLabel = 'Choose a project draft',
+}) {
+  const file = field(fileLabel, 'project-draft-file', '', {
     type: 'file', accept: '.json,application/json',
   });
   const form = el('form', { onSubmit: (event) => {
     event.preventDefault();
     onImport(new FormData(form).get('project-draft-json'), file.querySelector('input').files[0]);
   } },
-  el('p', {}, intro),
+  intro && el('p', {}, intro),
   el('p', {}, buttonLink(`${ITF_INSTALL_URL}#install`, ['Get ItF', srOnly(' (opens in a new tab)')], { kind: 'quiet', size: 'sm', ...NEW_TAB })),
-  field('Project draft JSON', 'project-draft-json', pasted, {
+  field(textLabel, 'project-draft-json', pasted, {
     multiline: true, rows: '4', spellcheck: 'false', onInput: (event) => onPasteChange(event.target.value),
   }),
   file,

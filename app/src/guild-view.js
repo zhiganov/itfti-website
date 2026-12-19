@@ -104,7 +104,7 @@ async function showGuildTheory(slot, api, did, group, handle) {
     const theories = guildTheories(await api.listTheories(did), did, group);
     if (!slot.isConnected) return;
     const { views } = theoryViews(theories, {
-      versionPath: (key) => guildTheoryPath(did, key),
+      versionPath: (key) => guildTheoryPath(did, key), subject: 'guild',
       start: signedInHint() === did ? startTheory(null, GUILD_THEORY_EDIT_PATH, handle) : null,
     });
     slot.replaceChildren(...views);
@@ -136,7 +136,7 @@ async function guildTheoryVersion(main, api, did, group, name, theoryKey) {
   }
   if (!main.isConnected) return;
   main.replaceChildren(el('h1', {}, name), link(guildPath(did), 'View guild page'),
-    theorySection(selected, null, { version: true }));
+    theorySection(selected, null, { version: true, subject: 'guild' }));
   await previewRecords(main, api);
 }
 
