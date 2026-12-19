@@ -6,7 +6,7 @@ const body = `# ItFtI
 
 > ItFtI makes purposeful work easier to support. Impact to Funding (ItF) is a plugin for AI assistants that helps builders explain how their work leads to change, and ask for support. Funding to Impact (FtI) helps them find funding that fits, and lets funders publish what they fund and who can apply.
 
-Records people publish with ItFtI live in their own ATProto accounts (Bluesky or any other ATProto provider), not in an ItFtI database. ItFtI doesn't certify impact or rank projects, and it doesn't contact anyone for you.
+Together, people's records form a public graph of theories of change, evidence and funding, in their own accounts. Records people publish with ItFtI live in their own ATProto accounts (Bluesky or any other ATProto provider), not in an ItFtI database. ItFtI doesn't certify impact or rank projects, and it doesn't contact anyone for you.
 
 ## Impact to Funding (for builders)
 
