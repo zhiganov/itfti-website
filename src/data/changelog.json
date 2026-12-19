@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-12-19",
+    "title": "Name contributors from your AI assistant",
+    "summary": "Through the ItFtI connector, your AI assistant can now add or remove the contributors on your project page, and choose which reconstructions by others it shows. You approve each change first.",
+    "link": { "href": "https://github.com/zhiganov/itfti-server/pull/90", "label": "itfti-server pull request #90" }
+  },
+  {
     "date": "2026-12-18",
     "title": "Renamed projects show their new name",
     "summary": "After a project is renamed, the supports listed under Your guild and the Other contributions on a profile show its new name, not the one saved when they were written.",
