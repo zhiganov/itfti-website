@@ -1,12 +1,6 @@
 [
   {
     "date": "2026-12-19",
-    "title": "What ItFtI adds up to, in one line",
-    "summary": "The homepage and the How it fits together page now say what everyone’s records add up to: a public record of theories of change, evidence and funding, kept in people’s own accounts.",
-    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/206", "label": "Pull request #206" }
-  },
-  {
-    "date": "2026-12-19",
     "title": "See who says they worked on your project",
     "summary": "When someone publishes their part in a project you hold and your page doesn’t name them, it shows on your Notifications page. Name them as a contributor in one step, or dismiss it. The editor suggests the same people under Contributors.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/205", "label": "Pull request #205" }
