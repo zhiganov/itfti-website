@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-19",
+    "title": "Clearer errors when you import a draft",
+    "summary": "An import that fails now says so next to the Import draft button, in plain words. If a draft holds a theory someone else reconstructed, you can import the rest of it without the theory.",
+    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/216", "label": "Pull request #216" }
+  },
+  {
+    "date": "2026-12-19",
     "title": "Flywheels on project pages",
     "summary": "A project can now publish a flywheel next to its theory of change: how each turn of its work reinforces the next. A simple loop is drawn as a circle, or as a tall loop on phones.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/214", "label": "Pull request #214" }

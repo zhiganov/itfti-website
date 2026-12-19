@@ -25,6 +25,8 @@ const draftFile = fileURLToPath(new URL('../fixtures/maple-desk-draft.json', imp
 const newEditorUrl = '/projects/edit/new';
 const tid = /^[234567abcdefghijklmnopqrstuvwxyz]{13}$/;
 const namedButton = (page, name) => page.getByRole('button', { name, exact: true });
+const importForm = (page) => page.locator('details.project-draft-import form');
+const INFERRED_IN_IMPORT = 'Your page shows your own theory of change. This draft has a theory someone else reconstructed.';
 const projectName = (page) => page.getByLabel('Project name', { exact: true });
 const summary = (page) => page.getByLabel('Summary', { exact: true });
 const publicLink = (page) => page.getByRole('link', { name: 'Open public project', exact: true });
@@ -449,14 +451,79 @@ test('inferred drafts for ordinary projects are refused without changing the edi
   await page.goto(newEditorUrl);
   await projectName(page).fill('Keep this project draft');
   await pasteDraft(page, { ...alderDraft, project: { ...alderDraft.project, unclaimed: false } });
-  await expect(page.getByRole('alert')).toHaveText(/Use a stated theory of change/);
+  await expect(importForm(page).getByRole('alert')).toHaveText(`Couldn’t import. ${INFERRED_IN_IMPORT}`);
   await pasteDraft(page, {
     format: alderDraft.format, projectUri: project.uri, theoryOfChange: alderDraft.theoryOfChange,
   });
-  await expect(page.getByRole('alert')).toHaveText(/Use a stated theory of change/);
+  await expect(importForm(page).getByRole('alert')).toHaveText(`Couldn’t import. ${INFERRED_IN_IMPORT}`);
   await expect(page).toHaveURL(newEditorUrl);
   await expect(projectName(page)).toHaveValue('Keep this project draft');
   expect(account.writes).toEqual([]);
+});
+
+test('an import error shows in the import form, labelled, and takes focus', async ({ page, mockAccount }) => {
+  const account = await mockAccount();
+  await page.goto(newEditorUrl);
+  await openImport(page);
+  await page.getByLabel('Project draft JSON', { exact: true }).fill('{ not a draft');
+  await page.getByLabel('Choose a project draft', { exact: true }).setInputFiles(draftFile);
+  await namedButton(page, 'Import draft').click();
+  const alert = importForm(page).getByRole('alert');
+  await expect(alert).toHaveText('Couldn’t import. Paste a draft or choose a file. Use one at a time.');
+  await expect(alert.locator('strong')).toHaveText('Couldn’t import.');
+  await expect(alert).toBeFocused();
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await expect(page.locator('.project-editor-status')).toBeEmpty();
+  // The error follows the Import draft button.
+  expect(await namedButton(page, 'Import draft').evaluate((button, error) =>
+    Boolean(button.compareDocumentPosition(error) & Node.DOCUMENT_POSITION_FOLLOWING), await alert.elementHandle())).toBe(true);
+  // The chosen file stays chosen.
+  expect(await page.getByLabel('Choose a project draft', { exact: true }).evaluate((input) => input.files.length)).toBe(1);
+  expect(await alert.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe('4px');
+  expect(account.writes).toEqual([]);
+});
+
+test('a chosen file that can no longer be read says to choose it again', async ({ page, mockAccount }) => {
+  const account = await mockAccount();
+  await page.goto(newEditorUrl);
+  await openImport(page);
+  await page.getByLabel('Choose a project draft', { exact: true }).setInputFiles(draftFile);
+  await page.evaluate(() => {
+    File.prototype.text = () => Promise.reject(new DOMException('A requested file or directory could not be found at the time an operation was processed.', 'NotFoundError'));
+  });
+  await namedButton(page, 'Import draft').click();
+  const alert = importForm(page).getByRole('alert');
+  await expect(alert).toHaveText('Couldn’t import. This file changed after you chose it. Choose it again, then import.');
+  await expect(alert).toBeFocused();
+  await expect(projectName(page)).toHaveValue('');
+  expect(account.writes).toEqual([]);
+});
+
+test('a reconstruction on a page the account runs can be imported without the theory', async ({ page, mockAccount }) => {
+  const account = await mockAccount();
+  await page.goto(newEditorUrl);
+  await pasteDraft(page, { ...alderDraft, project: { ...alderDraft.project, unclaimed: false } });
+  const alert = importForm(page).getByRole('alert');
+  await expect(alert).toHaveText(`Couldn’t import. ${INFERRED_IN_IMPORT}`);
+  await expect(alert).toBeFocused();
+  await expect(projectName(page)).toHaveValue('');
+  await namedButton(importForm(page), 'Import without the theory').click();
+  await expect(projectName(page)).toHaveValue(alderDraft.project.name);
+  await expect(summary(page)).toHaveValue(alderDraft.project.summary);
+  await expect(unclaimedBox(page)).not.toBeChecked();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('.project-import-result')).toBeFocused();
+  await expect(tab(page, 'Theory of change')).toHaveAccessibleName('Theory of change');
+  await expect(page.locator('#theory-waiting')).toHaveCount(0);
+  expect(account.writes).toEqual([]);
+});
+
+test('only a reconstruction on a page the account runs offers to import without the theory', async ({ page, mockAccount }) => {
+  await mockAccount();
+  await page.goto(newEditorUrl);
+  await pasteDraft(page, { ...mapleDraft, project: { ...mapleDraft.project, unclaimed: true } });
+  await expect(importForm(page).getByRole('alert')).toContainText('Couldn’t import.');
+  await expect(namedButton(page, 'Import without the theory')).toHaveCount(0);
 });
 
 test('a theory-only import opens an existing unclaimed project and its versions can be removed', async ({ page, mockAccount }) => {
@@ -1105,7 +1172,7 @@ test('a stated theory is refused for a page whose account doesn’t run the proj
     format: alderDraft.format, projectUri: project.uri, theoryOfChange: { ...alderDraft.theoryOfChange, view: 'stated' },
   }));
   await namedButton(page, 'Import draft').click();
-  await expect(page.getByRole('alert')).toHaveText('This page says you don’t run the project, so its theory of change must be your reconstruction. This draft says it’s the project’s own.');
+  await expect(importForm(page).getByRole('alert')).toHaveText('Couldn’t import. This page says you don’t run the project, so its theory of change must be your reconstruction. This draft says it’s the project’s own.');
   expect(account.writes).toEqual([]);
 });
 

@@ -81,7 +81,7 @@ input::placeholder, textarea::placeholder { color: var(--ink); opacity: 1; font-
 .field:has(#summary) { margin-bottom: 8px; }
 #summary-count { margin-bottom: 24px; font-variant-numeric: tabular-nums; }
 .notice { padding-block: 16px; border-block: 2px solid var(--ink); margin-block: 16px 24px; overflow-wrap: anywhere; }
-.notice[role=alert] { font-weight: 600; }
+.notice[role=alert] { font-weight: 600; border-block-width: 4px; }
 .sign-in { max-width: 620px; margin-top: 32px; }
 .explainer { margin-top: 36px; padding-top: 20px; border-top: 2px solid var(--ink); }
 .explainer h2 { margin-bottom: 16px; }
@@ -295,6 +295,8 @@ main > .record, .record-source > *, .profile-page > div > .work-section { max-wi
 .project-import .draft-import { margin-block: 0; }
 .project-import-result { margin-top: 20px; padding: 16px 20px; border: 2px dashed var(--ink); }
 .project-import-result:focus { outline-offset: 4px; }
+.project-import-error .notice { margin-block: 16px 12px; }
+.project-import-error { margin-bottom: 8px; }
 .project-import-result h3 { margin-bottom: 10px; }
 .import-parts { margin: 0; padding: 0; list-style: none; }
 .import-parts li + li { margin-top: 8px; }
