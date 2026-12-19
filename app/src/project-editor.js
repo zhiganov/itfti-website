@@ -1,7 +1,8 @@
 import { newProjectKey } from './api.js';
 import { badge, button as uiButton, buttonGroup, buttonLink, collapse, el, field, link, notice } from './dom.js';
 import { ITF_INSTALL_URL } from './config.js';
-import { accountField } from './account-search.js';
+import { accountAvatar, accountField } from './account-search.js';
+import { accountName, handleOf } from './account-names.js';
 import { handoversFor, offerRow, waitingRow } from './handovers.js';
 import { DRAFT_MAX_BYTES } from './draft.js';
 import { recordsEqual, validDid } from './profile.js';
@@ -468,7 +469,8 @@ export async function editProject(main, context, key) {
     if (ownsRoute()) loaded = { ...loaded, ...saved, record };
   }
 
-  async function findAccount(value) {
+  // `actor` is the suggestion chosen, if any: the question shows its photo and name.
+  async function findAccount(value, actor = null) {
     collect();
     offerInput = value.trim();
     accountError = '';
@@ -492,7 +494,10 @@ export async function editProject(main, context, key) {
       }
       const holder = await projectPageHolder(api, target);
       if (!ownsRoute()) return;
-      offerCandidate = { did: target, name: holder.name, handle: holder.handle, url: holder.url };
+      const chosen = actor?.did === target ? actor : null;
+      offerCandidate = chosen
+        ? { did: target, name: accountName(chosen), handle: handleOf(chosen) || holder.handle, url: holder.url, actor: chosen }
+        : { did: target, name: holder.name, handle: holder.handle, url: holder.url };
       setStatus();
     }, { local: true, redraw: false, focus: '#handover-confirm' });
     if (accountError && ownsRoute()) handoverField?.showError(accountError);
@@ -1196,7 +1201,10 @@ export async function editProject(main, context, key) {
         el('li', {}, 'They start their own page from it and choose what to keep.'),
         el('li', {}, 'You mark this page moved. Anyone who opens it then finds a link to theirs.'))),
       offerCandidate ? [
-        el('p', { id: 'handover-confirm', tabindex: '-1' }, 'Offer this page to ', el('strong', {}, offerCandidate.name),
+        el('p', { id: 'handover-confirm', tabindex: '-1' }, 'Offer this page to ',
+          offerCandidate.actor
+            ? el('span', { className: 'handover-person' }, accountAvatar(offerCandidate.actor), el('strong', { dir: 'auto' }, offerCandidate.name))
+            : el('strong', {}, offerCandidate.name),
           offerCandidate.handle !== offerCandidate.name ? ` (${offerCandidate.handle})` : '', '?'),
         el('p', {}, buttonLink(offerCandidate.url, ['View profile', srOnly(' (opens in a new tab)')], { kind: 'quiet', size: 'sm', ...NEW_TAB })),
         el('p', { className: 'hint' }, 'Offers are public. You can withdraw until it moves.'),

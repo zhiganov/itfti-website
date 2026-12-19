@@ -79,7 +79,9 @@ test('the holder offers a page to another account, then withdraws the offer', as
   await expect(handover(page).getByRole('option')).toContainText('@reader.example');
   await accountInput.press('ArrowDown');
   await accountInput.press('Enter');
-  await expect(page.locator('#handover-confirm')).toHaveText('Offer this page to @reader.example?');
+  // The question repeats the suggestion: its photo (here the initial) and name.
+  await expect(page.locator('#handover-confirm')).toHaveText('Offer this page to R@reader.example?');
+  await expect(page.locator('#handover-confirm .account-avatar-initial')).toHaveText('R');
   await expect(page.locator('#handover-confirm')).toBeFocused();
   await expect(handover(page).getByRole('link', { name: 'View profile (opens in a new tab)' })).toHaveAttribute('href', 'https://bsky.app/profile/reader.example');
   // Controls the lookup disabled are usable again, including the reused Funding ones.
@@ -87,7 +89,7 @@ test('the holder offers a page to another account, then withdraws the offer', as
   await expect(page.getByRole('button', { name: 'Add funding', exact: true })).toBeEnabled();
   // Switching tabs keeps the confirmation waiting.
   await openTab(page, 'Handover and removal');
-  await expect(page.locator('#handover-confirm')).toHaveText('Offer this page to @reader.example?');
+  await expect(page.locator('#handover-confirm')).toHaveText('Offer this page to R@reader.example?');
   expect(account.writes).toEqual([]);
   await namedButton(handover(page), 'Offer this page').click();
 

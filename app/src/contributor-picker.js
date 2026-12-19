@@ -32,12 +32,13 @@ export function contributorPicker(value, { api, suggested = null }) {
     : { id: nextId++, input, state: 'checking' }));
   const hidden = el('input', { type: 'hidden', name: 'contributors' });
   const list = el('ul', { className: 'contributor-list', 'aria-label': 'Contributors' });
-  const status = el('p', { className: 'hint', 'aria-live': 'polite' });
+  // Messages share the search's live region, so the two never speak over each other.
+  const announce = (message) => search.announce(message);
 
   function sync(message, { silent = false } = {}) {
     // A person not yet checked is kept by what was typed, so review still checks them.
     hidden.value = entries.map((entry) => entry.did || entry.input).join('\n');
-    if (message !== undefined) status.textContent = message;
+    if (message !== undefined) announce(message);
     // The hidden field fires no input of its own; tell the form it changed.
     if (!silent) hidden.dispatchEvent(new Event('input', { bubbles: true }));
     draw();
@@ -146,7 +147,7 @@ export function contributorPicker(value, { api, suggested = null }) {
     }
     if (entries.some((entry) => entry.input === input || entry.did === input || entry.identity?.handle === input)) {
       search.clear();
-      status.textContent = `${validDid(input) ? 'That account' : `@${input}`} is already listed.`;
+      announce(`${validDid(input) ? 'That account' : `@${input}`} is already listed.`);
       return;
     }
     if (entries.length >= MAX) {
@@ -160,7 +161,7 @@ export function contributorPicker(value, { api, suggested = null }) {
     entries = [...entries, entry];
     sync(`Adding ${nameOf(entry)}…`);
     check(entry).then(() => {
-      if (entries.includes(entry) && entry.state === 'ok') status.textContent = `Added ${nameOf(entry)}${handleOf(entry.identity) && entry.identity.displayName?.trim() ? ` (${handleOf(entry.identity)})` : ''}.`;
+      if (entries.includes(entry) && entry.state === 'ok') announce(`Added ${nameOf(entry)}${handleOf(entry.identity) && entry.identity.displayName?.trim() ? ` (${handleOf(entry.identity)})` : ''}.`);
     });
   }
 
@@ -168,6 +169,8 @@ export function contributorPicker(value, { api, suggested = null }) {
     label: 'Add a contributor', name: 'contributor-search',
     help: 'Only people who agreed. Type a name or handle.',
     search: api.searchAccounts, onChoose: (handle, actor) => add(handle, actor),
+    // Add sits beside the field, as on the homepage lookup.
+    action: button('Add', { kind: 'secondary', size: 'sm', onClick: () => add(search.input.value) }),
   });
   // Enter adds what was typed instead of submitting the whole form.
   search.input.addEventListener('keydown', (event) => {
@@ -194,9 +197,7 @@ export function contributorPicker(value, { api, suggested = null }) {
   }, () => { /* No suggestions: the field works as before. */ });
   const picker = el('fieldset', { className: 'contributor-picker', id: 'contributors', tabindex: '-1' },
     el('legend', {}, 'Contributors'),
-    hidden, list, search.element,
-    button('Add', { kind: 'secondary', size: 'sm', onClick: () => add(search.input.value) }),
-    status, suggestions);
+    hidden, list, search.element, suggestions);
   // Adds a person by DID, as choosing them from the search does.
   picker.addContributor = (did, actor) => add(did, actor);
   return picker;
