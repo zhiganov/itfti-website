@@ -489,7 +489,9 @@ export function contributionItem(entry, part) {
   const { did, key, record } = entry;
   const holder = handleOf(entry) || entry.displayName?.trim() || NO_HANDLE;
   return projectListItem(projectPath(did, key), record,
-    record.unclaimed && el('p', { className: 'contribution-source' }, `Named by ${holder}, which made this page. The project hasn’t claimed it.`),
+    // The holder links to their profile, as on area pages, so readers can check who made the claim.
+    record.unclaimed && el('p', { className: 'contribution-source' }, 'Named by ',
+      validDid(did) ? link(profilePath(did), holder) : holder, ', which made this page. The project hasn’t claimed it.'),
     part ? confirmedLine(part.record) : !record.unclaimed && el('p', { className: 'hint' }, 'Named by the project; not confirmed.'));
 }
 
@@ -536,6 +538,27 @@ function namedPrompt(named, did, parts, handle) {
   return panel;
 }
 
+// Long lists show a batch at a time, as area pages do: "More" adds the next
+// batch and moves focus to its first row.
+const LIST_BATCH = 12;
+
+function batchedList(items, rowFor) {
+  const list = el('ul', { className: 'plain-links project-list' });
+  let shown = 0;
+  const more = button('More', { kind: 'secondary', onClick: () => showNext(true) });
+  // daisyUI's .btn display beats the hidden attribute, so its row is hidden instead.
+  const moreRow = el('div', { className: 'list-more', hidden: true }, more);
+  function showNext(focus) {
+    const rows = items.slice(shown, shown + LIST_BATCH).map(rowFor);
+    shown += rows.length;
+    list.append(...rows);
+    moreRow.hidden = shown >= items.length;
+    if (focus) rows[0]?.querySelector('a')?.focus();
+  }
+  showNext(false);
+  return [list, moreRow];
+}
+
 async function showContributions(slot, api, did, { hasProfile = true, handle = '' } = {}) {
   slot.replaceChildren();
   try {
@@ -576,7 +599,7 @@ async function showContributions(slot, api, did, { hasProfile = true, handle = '
     if (named.length) slot.append(section('Named as a contributor',
       el('p', {}, 'These projects name this person as a contributor. Where they’ve confirmed it, their part is shown.'),
       !hasProfile && el('p', {}, 'This account hasn’t published an ItFtI profile. The list comes from other people’s project pages.'),
-      el('ul', { className: 'plain-links project-list' }, named.map((entry) => contributionItem(entry, parts.get(entry.uri)))),
+      batchedList(named, (entry) => contributionItem(entry, parts.get(entry.uri))),
       own && namedPrompt(named, did, parts, handle)));
     if (others.length) slot.append(section('Other contributions',
       el('ul', { className: 'plain-links project-list' }, others.map(({ part, checked, record }) => otherPartItem(part, own, { checked, record })))));
@@ -596,13 +619,16 @@ async function showContributions(slot, api, did, { hasProfile = true, handle = '
 }
 
 export async function showProfileProjects(main, api, did, { hasProfile = true, record = null, handle = '' } = {}) {
-  const slot = el('div');
-  const contributions = el('div');
+  // Both sections wait, hidden, behind one "Loading…" and appear together once
+  // both reads finish, so the page moves once rather than twice (#122).
+  const slot = el('div', { hidden: true });
+  const contributions = el('div', { hidden: true });
+  const loading = el('p', { className: 'hint profile-lists-loading', role: 'status' }, 'Loading…');
   // Provenance closes the page, as on project pages.
   const source = main.querySelector(':scope > .record-source');
-  if (source) source.before(slot, contributions);
-  else main.append(slot, contributions);
-  void showContributions(contributions, api, did, { hasProfile, handle });
+  if (source) source.before(loading, slot, contributions);
+  else main.append(loading, slot, contributions);
+  const contributionsRead = showContributions(contributions, api, did, { hasProfile, handle });
   // On their own profile, the owner sees what it doesn't have yet. The record's
   // gaps show even if their projects can't be read.
   const own = record && signedInHint() === did;
@@ -632,7 +658,10 @@ export async function showProfileProjects(main, api, did, { hasProfile = true, r
         })].filter(Boolean));
     }
   };
-  await draw();
+  await Promise.all([draw(), contributionsRead]);
+  loading.remove();
+  slot.hidden = false;
+  contributions.hidden = false;
 }
 
 export async function publicProject(main, api, path, options = {}) {
