@@ -32,6 +32,7 @@ import { publicFunder } from './funder-view.js';
 import { publicGuild } from './guild-view.js';
 import { GUILD_PREFIX } from './guilds.js';
 import { FUNDER_PREFIX } from './projects.js';
+import { publicFundingLedger } from './funding-ledger-view.js';
 import { USE_AI_ID, USE_AI_PATH, useAiLink, useAiSection } from './use-ai.js';
 
 // The Christmas layer (src/festive.css), on from 1 December to 6 January: delete the next line to switch it off.
@@ -196,7 +197,7 @@ function shell() {
     currentMain = el('main', { id: 'main', tabindex: '-1' }),
     el('footer', { className: 'site-footer' },
       el('p', {}, 'Your account. Your record.'),
-      el('div', { className: 'footer-links' }, link('/privacy', 'Privacy & publication'),
+      el('div', { className: 'footer-links' }, link('/funding', 'Who funds what'), link('/privacy', 'Privacy & publication'),
         link('mailto:hello@citizeninfra.org', 'Report a problem'),
         link('https://github.com/zhiganov/itfti-website/blob/main/app/CODE_OF_CONDUCT.md', 'Code of Conduct'),
         link('/licenses/itfti-profile-app.txt', 'App licence', { target: '_blank', rel: 'noopener noreferrer' }),
@@ -920,6 +921,7 @@ function render() {
     showAddress: (canonical) => showAddress(canonical, version),
   });
   else if (path === '/area' || path.startsWith(AREA_PREFIX)) publicArea(main, api, path);
+  else if (path === '/funding') publicFundingLedger(main, api);
   else if (path === '/funder' || path.startsWith(FUNDER_PREFIX)) publicFunder(main, api, path);
   else if (path.startsWith('/profile/')) void publicProfile(main, path, version);
   else if (path.startsWith(GUILD_PREFIX)) void publicGuild(main, api, path, { showAddress: (canonical) => showAddress(canonical, version) });
