@@ -199,6 +199,7 @@ summary { cursor: pointer; text-decoration: underline; text-underline-offset: .2
 .area-page, .funder-page { overflow-wrap: anywhere; }
 .area-page > section, .funder-page > section { max-width: 68ch; }
 .area-results { margin-bottom: 24px; }
+.list-more { margin-top: 24px; }
 .area-results li > a:first-child { font-weight: 600; }
 .funder-next p + p { margin-top: 8px; }
 .reports { list-style: none; padding: 0; margin: 0; }

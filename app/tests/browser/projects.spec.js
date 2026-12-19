@@ -266,6 +266,63 @@ test('an unclaimed page says in full who named the person', async ({ page }) => 
   await page.goto(`/profile/${encodeURIComponent(contributor)}`);
   await expect(page.locator('.contribution-source'))
     .toHaveText('Named by @maple-desk.example, which made this page. The project hasn’t claimed it.');
+  // The holder links to their profile, so readers can check who made the claim.
+  const holder = page.locator('.contribution-source').getByRole('link', { name: '@maple-desk.example', exact: true });
+  // By DID unless the handle is already known, as area pages link accounts.
+  await expect(holder).toHaveAttribute('href', /^\/profile\/(maple-desk\.example|did%3Aweb%3Amaple-desk\.example)$/);
+  await holder.click();
+  await expect(page).toHaveURL(/\/profile\/(maple-desk\.example|did%3Aweb%3Amaple-desk\.example)$/);
+  const projects = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Projects', exact: true }) });
+  await expect(projects.getByRole('link', { name: 'Maple Desk', exact: true })).toBeVisible();
+});
+
+test('a profile’s Projects and Named as a contributor appear together, behind one Loading…', async ({ page }) => {
+  await mockProjectRequests(page, { theories: false });
+  // A page by another account that names the project's owner, held back until released.
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route('https://mcp.itfti.org/api/projects?*', async (route) => {
+    await held;
+    await route.fulfill({ json: { cursor: null, projects: [{
+      uri: `at://${contributor}/${projectCollection}/3mwcj3b6uaaaa`, did: contributor, key: '3mwcj3b6uaaaa', handle: 'mira.example', displayName: '',
+      record: { ...mapleDesk.project, name: 'Mira’s Garden', contributors: [owner], movedTo: undefined, movedFrom: undefined },
+    }] } });
+  });
+  const ownProjects = page.waitForResponse((response) => response.url().includes('.listRecords') && response.url().includes(projectCollection)
+    && response.url().includes(encodeURIComponent(owner)));
+  await page.goto(`/profile/${encodeURIComponent(owner)}`);
+  await ownProjects;
+  const projectsHeading = page.getByRole('heading', { name: 'Projects', exact: true });
+  const namedHeading = page.getByRole('heading', { name: 'Named as a contributor', exact: true });
+  const loading = page.getByRole('status').filter({ hasText: 'Loading…' });
+  await expect(loading).toBeVisible();
+  // Its own projects are read, but they wait for the other list.
+  await page.waitForTimeout(200);
+  await expect(projectsHeading).toBeHidden();
+  await expect(namedHeading).toBeHidden();
+  release();
+  await expect(namedHeading).toBeVisible();
+  await expect(projectsHeading).toBeVisible();
+  await expect(loading).toHaveCount(0);
+});
+
+test('a long Named as a contributor list shows 12 at a time, and More moves focus to the first new row', async ({ page }) => {
+  await mockProjectRequests(page, { theories: false });
+  const keys = Array.from({ length: 15 }, (_, i) => `3mwcj3b6uab${String.fromCharCode(97 + Math.floor(i / 10))}${String.fromCharCode(97 + (i % 10))}`);
+  await page.route('https://mcp.itfti.org/api/projects?*', (route) => route.fulfill({ json: { cursor: null, projects: keys.map((key, i) => ({
+    uri: `at://${owner}/${projectCollection}/${key}`, did: owner, key, handle: 'maple-desk.example', displayName: '',
+    record: { ...mapleDesk.project, name: `Project ${i + 1}`, contributors: [contributor], movedTo: undefined, movedFrom: undefined },
+  })) } }));
+  await page.goto(`/profile/${encodeURIComponent(contributor)}`);
+  const named = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Named as a contributor', exact: true }) });
+  const rows = named.locator('.project-list > li');
+  await expect(rows).toHaveCount(12);
+  const more = named.getByRole('button', { name: 'More', exact: true });
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await expect(rows).toHaveCount(15);
+  await expect(named.getByRole('link', { name: 'Project 13', exact: true })).toBeFocused();
+  await expect(more).toBeHidden();
 });
 
 test('a project run by its holder names the publisher and shows the record source', async ({ page }) => {
