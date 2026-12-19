@@ -168,3 +168,8 @@ test('readings are exact versions of theory records', () => {
     /reconstruction 1 in readings must point to one org.itfti.theoryOfChange record/);
 });
 
+
+test('a draft theory may carry its focus (ttW#210)', () => {
+  const draft = { format, theoryOfChange: { ...theoryOfChange, focus: 'flywheel' } };
+  assert.deepEqual(parse(draft), draft);
+});
