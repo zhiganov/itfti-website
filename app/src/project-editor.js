@@ -4,7 +4,7 @@ import { ITF_INSTALL_URL } from './config.js';
 import { accountField } from './account-search.js';
 import { handoversFor, offerRow, waitingRow } from './handovers.js';
 import { DRAFT_MAX_BYTES } from './draft.js';
-import { recordsEqual } from './profile.js';
+import { recordsEqual, validDid } from './profile.js';
 import { parseProjectDraft } from './project-draft.js';
 import {
   allowsNewTheory, allowsTheoryView, fundingForProject, INFERRED_ON_CLAIMED, STATED_ON_UNCLAIMED, theoriesForPage, handoverAgrees, PROJECT, THEORY, projectPageHolder, projectPath, recordRef, sortFunding,
@@ -311,7 +311,16 @@ export async function editProject(main, context, key) {
   // A new project starts from the import; an existing one keeps it closed.
   let importOpen = !key || !!addMode;
   // A public page's owner links straight to a tab: #funding, #details, #handover.
-  const HASH_TABS = { '#handover': 'handover', '#funding': 'funding', '#details': 'details', '#reports': 'details', '#support': 'details' };
+  const HASH_TABS = { '#handover': 'handover', '#funding': 'funding', '#details': 'details', '#reports': 'details', '#support': 'details', '#contributors': 'details' };
+  // Notifications opens a page with one person to name (#202): added as if
+  // chosen from the search, and published only once reviewed.
+  const contributorParam = new URLSearchParams(window.location.search).get('contributor');
+  let contributorToAdd = key && validDid(contributorParam || '') ? contributorParam : null;
+  // People who say they worked on this page, for the Contributors field. If
+  // the index can't be read, the field shows no list.
+  const pageUri = key ? `at://${did}/${PROJECT}/${key}` : '';
+  const suggestedContributors = key ? api.contributionsFor(did)
+    .then((found) => found.filter((entry) => entry.projectUri === pageUri)).catch(() => []) : null;
   let tab = addMode ? 'theory' : (key && HASH_TABS[window.location.hash]) || 'details';
   let theoryCandidate = null;
   let draftKept = true;
@@ -1387,7 +1396,7 @@ export async function editProject(main, context, key) {
       return;
     }
     form = projectForm(fields, {
-      api,
+      api, suggestedContributors,
       suggestions, onSubmit: review, changeRows, reportError,
       onInput: (event) => {
         setDirty(true);
@@ -1486,8 +1495,16 @@ export async function editProject(main, context, key) {
     if (!ownsRoute()) return;
   }
   draw();
+  if (contributorToAdd && !loaded?.record.movedTo && form?.isConnected) {
+    // Named as the index names them until their account's own details load.
+    const person = (await suggestedContributors).find((entry) => entry.did === contributorToAdd);
+    if (!ownsRoute()) return;
+    main.querySelector('.contributor-picker')?.addContributor(contributorToAdd, person);
+    contributorToAdd = null;
+  }
   // Your projects links straight to a page's handover step, in its tab.
-  if (window.location.hash === '#handover') main.querySelector('#handover h2')?.focus();
+  if (key && window.location.hash === '#contributors') main.querySelector('#contributors')?.focus();
+  else if (window.location.hash === '#handover') main.querySelector('#handover h2')?.focus();
   else if (key && window.location.hash === '#funding') main.querySelector('#funding')?.focus();
   else if (key && window.location.hash === '#details') main.querySelector('#name')?.focus();
   else if (key && window.location.hash === '#reports') main.querySelector('#reports')?.focus();

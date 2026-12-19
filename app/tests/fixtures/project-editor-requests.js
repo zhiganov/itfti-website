@@ -33,11 +33,14 @@ export async function mockProjectEditorRequests(page, {
   withTheories = false,
   failFirstTheory = false,
   signedInAs = owner,
+  // 'fail' makes the contributions index unreachable.
+  contributionsIndex = null,
 } = {}) {
   const records = new Map();
   const writes = [];
   const errors = [];
   const unexpected = [];
+  const contributionReads = [];
   let sequence = 0;
   let theoryWillFail = failFirstTheory;
   const getRecord = (collection, rkey, repo = owner) => records.get(uriFor(repo, collection, rkey));
@@ -111,6 +114,23 @@ export async function mockProjectEditorRequests(page, {
           return { uri: address, did: repo, key: rkey, handle, displayName: repo === owner ? 'Fictional Neighbours Network' : '', record: value, cid };
         });
       return reply({ projects, cursor: null });
+    }
+    // People who say they worked on a holder's pages, as the index serves them (#202).
+    if (method === 'GET' && url.origin === 'https://mcp.itfti.org' && url.pathname === '/api/contributions') {
+      contributionReads.push(query.get('holder'));
+      if (contributionsIndex === 'fail') return reply({ error: 'Unavailable' }, 503);
+      const holder = query.get('holder');
+      const contributions = [...records.values()]
+        .filter(({ uri: address, value }) => address.split('/')[3] === contributionCollection && address.split('/')[2] !== holder
+          && value.project?.uri?.startsWith(`at://${holder}/${projectCollection}/`)
+          && !records.get(value.project.uri)?.value.contributors?.includes(address.split('/')[2]))
+        .map(({ uri: address, cid, value }) => {
+          const repo = address.split('/')[2];
+          const handle = [...identities].find(([, identity]) => identity === repo)?.[0] ?? '';
+          return { did: repo, handle, displayName: repo === reader ? 'Fictional Reader' : '', uri: address, cid, record: value };
+        })
+        .reverse();
+      return reply({ contributions });
     }
     if (method === 'GET' && did && url.pathname === '/.well-known/did.json') {
       return reply({
@@ -196,5 +216,5 @@ export async function mockProjectEditorRequests(page, {
       }
     `,
   }));
-  return { writes, errors, unexpected, getRecord, listRecords, store };
+  return { writes, errors, unexpected, contributionReads, getRecord, listRecords, store };
 }

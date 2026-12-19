@@ -84,6 +84,8 @@ export async function mockAreaRequests(page, {
         json: result ?? { error: 'Unavailable' },
       });
     }
+    // The project editor asks who says they worked on the page (#202); here nobody does.
+    if (request.method() === 'GET' && url.origin === 'https://mcp.itfti.org' && url.pathname === '/api/contributions') return route.fulfill({ json: { contributions: [] } });
     // Project pages ask the index which guilds support them (#162); here none do.
     if (request.method() === 'GET' && url.origin === 'https://mcp.itfti.org' && url.pathname === '/api/supports') return route.fulfill({ json: { supports: [] } });
     // Project pages ask Hypercerts' public API what others say (#140); here it's unreachable.

@@ -1,10 +1,10 @@
-import { el, link, notice, badge, button, buttonLink, collapse } from './dom.js';
+import { el, link, notice, badge, button, buttonGroup, buttonLink, collapse } from './dom.js';
 import { accountName, handleOf } from './account-names.js';
-import { contributorHidden, suppressedDids } from './moderation.js';
-import { projectPath, THEORY } from './projects.js';
+import { projectPath } from './projects.js';
 import { profilePath } from './profile.js';
-import { handoversFor, offerRow, pendingRow, waitingRow } from './handovers.js';
-import { confirmPath, partsByProject } from './contributions.js';
+import { offerRow, pendingRow, waitingRow } from './handovers.js';
+import { confirmPath } from './contributions.js';
+import { notificationEvents } from './notification-events.js';
 
 // What involves the signed-in account, read from the public index, grouped by
 // what it asks of them. Which events they've seen is kept on this device only,
@@ -17,11 +17,6 @@ const dates = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'U
 let cachedCount = null;
 // Bumped whenever the count goes stale, so a read already under way can't put an old count back.
 let generation = 0;
-
-const updated = (record) => {
-  const value = Date.parse(record?.updatedAt || record?.createdAt || '');
-  return Number.isNaN(value) ? 0 : value;
-};
 
 function seenKeys(did) {
   try {
@@ -44,51 +39,78 @@ function madeBy(entry) {
   return name && handle ? `${name} (${handle})` : accountName(entry);
 }
 
-// Every event, in three groups. Waiting for someone else never counts as new.
-export async function notificationsFor(api, did) {
-  const own = await api.listProjects(did);
-  const [handovers, named, listing, theories, parts] = await Promise.all([
-    handoversFor(api, did, own), api.projectsWhere({ contributor: did }), api.projectsWhere({ readingsBy: did }), api.listTheories(did),
-    api.listContributions(did).catch(() => []),
-  ]);
-  const confirmed = partsByProject(parts);
-  const titles = new Map(theories.map(({ key, record }) => [`at://${did}/${THEORY}/${key}`, record.title]));
-  const events = [];
-  for (const entry of handovers.offers) {
-    events.push({ group: entry.mine ? 'others' : 'step', key: `offer:${entry.uri}${entry.mine ? ':started' : ''}`, at: updated(entry.record), ...offerRow(entry) });
-  }
-  for (const entry of handovers.waiting) {
-    events.push({ group: 'step', key: `waiting:${entry.page.uri}`, at: updated(entry.page.record), ...waitingRow(entry) });
-  }
-  for (const entry of handovers.pending) {
-    events.push({ group: 'others', key: `pending:${entry.key}:${entry.record.offeredTo}`, at: updated(entry.record), ...(await pendingRow(api, entry)) });
-  }
-  for (const entry of named) {
-    if (entry.did === did || entry.record.movedTo || !entry.record.name || suppressedDids.has(entry.did)
-      || contributorHidden(entry.uri, did)) continue;
-    events.push({
-      group: 'named', key: `named:${entry.uri}`, at: updated(entry.record),
-      text: [link(projectPath(entry.did, entry.key), entry.record.name), ' names you as a contributor.',
-        entry.record.unclaimed && [' ', badge(`Made by ${madeBy(entry)}`)]],
-      // Confirm your part, unless you already have.
-      step: confirmed.has(entry.uri) ? null
-        : buttonLink(confirmPath(entry.uri), `Confirm your part in ${entry.record.name}`, { kind: 'secondary', size: 'sm' }),
-    });
-  }
-  // Other projects that list a reconstruction this account wrote.
-  for (const entry of listing) {
-    if (entry.did === did || entry.record.movedTo || !entry.record.name || suppressedDids.has(entry.did)) continue;
-    for (const ref of entry.record.readings.filter(({ uri }) => uri.startsWith(`at://${did}/${THEORY}/`))) {
-      const title = titles.get(ref.uri);
-      events.push({
-        group: 'listed', key: `listed:${entry.uri}:${ref.uri}`, at: updated(entry.record),
+// Where a dismissed suggestion is kept: on this device only, by event key.
+const DISMISSED_KEY = (did) => `itfti.notificationsDismissed.${did}`;
+
+function dismissedKeys(did) {
+  try {
+    const keys = JSON.parse(localStorage.getItem(DISMISSED_KEY(did)) || '[]');
+    return new Set(Array.isArray(keys) ? keys.filter((key) => typeof key === 'string') : []);
+  } catch { return new Set(); }
+}
+
+function dismiss(did, key) {
+  const keys = [...new Set([key, ...dismissedKeys(did)])].slice(0, SEEN_LIMIT);
+  try { localStorage.setItem(DISMISSED_KEY(did), JSON.stringify(keys)); } catch { /* It shows again next time. */ }
+}
+
+const editorPath = (key) => `/projects/edit/${encodeURIComponent(key)}`;
+
+// The sentence and step for one event.
+function eventRow(event, did) {
+  switch (event.type) {
+    case 'offer': return offerRow(event.offer);
+    case 'waiting': return waitingRow(event.handover);
+    case 'pending': return pendingRow(event.page, event.offeredToHandle || 'the other account');
+    case 'named': {
+      const entry = event.project;
+      return {
+        text: [link(projectPath(entry.did, entry.key), entry.record.name), ' names you as a contributor.',
+          entry.record.unclaimed && [' ', badge(`Made by ${madeBy(entry)}`)]],
+        // Confirm your part, unless you already have.
+        step: event.confirmed ? null
+          : buttonLink(confirmPath(entry.uri), `Confirm your part in ${entry.record.name}`, { kind: 'secondary', size: 'sm' }),
+      };
+    }
+    case 'listed': {
+      const { project: entry, reconstruction: { title } } = event;
+      return {
         text: [link(projectPath(entry.did, entry.key), entry.record.name),
           title ? ` lists your reconstruction “${title}”.` : ' lists one of your reconstructions.'],
         step: null,
-      });
+      };
     }
+    case 'claim': {
+      const { person, project } = event;
+      const name = accountName(person);
+      const projectName = project.record.name;
+      return {
+        text: [`${name} says they worked on `, link(projectPath(project.did, project.key), projectName), `: ${event.contribution.record.role}.`],
+        step: buttonGroup(
+          buttonLink(`${editorPath(project.key)}?contributor=${encodeURIComponent(person.did)}#contributors`, 'Name them as a contributor',
+            { kind: 'secondary', size: 'sm', 'aria-label': `Name them as a contributor: ${name} on ${projectName}` }),
+          button('Dismiss', {
+            kind: 'quiet', size: 'sm', 'aria-label': `Dismiss ${name} on ${projectName}`,
+            // Hidden on this device only; the row says so where it was.
+            onClick: (click) => {
+              dismiss(did, event.key);
+              const row = click.currentTarget.closest('li');
+              const said = el('p', { className: 'hint', role: 'status', tabindex: '-1' }, 'Dismissed. You can still name them from the editor.');
+              row.replaceChildren(said);
+              said.focus();
+            },
+          })),
+      };
+    }
+    default: return { text: '', step: null };
   }
-  return events.sort((a, b) => b.at - a.at);
+}
+
+// Every event, with its sentence and step, for this device: suggestions it
+// dismissed are left out.
+export async function notificationsFor(api, did) {
+  const events = await notificationEvents(api, did, { dismissed: dismissedKeys(did) });
+  return events.map((event) => ({ ...event, ...eventRow(event, did) }));
 }
 
 // How many events are new since this device last showed them, for the
@@ -97,7 +119,7 @@ export async function notificationsFor(api, did) {
 export async function newNotificationCount(api, did) {
   if (cachedCount?.did === did && Date.now() - cachedCount.at < COUNT_TTL_MS) return cachedCount.count;
   const started = generation;
-  const events = await notificationsFor(api, did);
+  const events = await notificationEvents(api, did, { dismissed: dismissedKeys(did) });
   if (started !== generation) return cachedCount?.did === did ? cachedCount.count : 0;
   const seen = seenKeys(did);
   const count = events.filter(({ group, key }) => group !== 'others' && !seen.has(key)).length;
@@ -153,6 +175,7 @@ export async function showNotifications(main, { api, did, ownsRoute, onSeen, sig
     events.length === 0 && el('p', {}, 'Nothing needs you right now.'),
     group('step-title', 'Waiting for you', null, of('step'), fresh),
     group('others-title', 'Waiting for someone else', 'Nothing to do yet.', of('others'), fresh),
+    group('claims-title', 'People who say they worked on your projects', 'Each person published this from their own account. Your page doesn’t name them yet.', of('claims'), fresh),
     group('listed-title', 'Projects that list your reconstruction', null, of('listed'), fresh),
     group('named-title', 'Projects that name you', null, of('named'), fresh, buttonLink(profilePath(did), 'Your profile', { kind: 'quiet' })),
     el('div', { className: 'notifications-note' },

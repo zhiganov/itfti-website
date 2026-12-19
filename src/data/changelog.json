@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-19",
+    "title": "See who says they worked on your project",
+    "summary": "When someone publishes their part in a project you hold and your page doesn’t name them, it shows on your Notifications page. Name them as a contributor in one step, or dismiss it. The editor suggests the same people under Contributors.",
+    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/205", "label": "Pull request #205" }
+  },
+  {
+    "date": "2026-12-19",
     "title": "Name contributors from your AI assistant",
     "summary": "Through the ItFtI connector, your AI assistant can now add or remove the contributors on your project page, and choose which reconstructions by others it shows. You approve each change first.",
     "link": { "href": "https://github.com/zhiganov/itfti-server/pull/90", "label": "itfti-server pull request #90" }
