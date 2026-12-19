@@ -164,7 +164,7 @@ function lastUpdate(project) {
 }
 
 const outcomeLabels = { rejected: 'Not funded', pending: 'Waiting for a decision', withdrawn: 'Withdrawn' };
-const amountText = ({ value, currency }) => {
+export const amountText = ({ value, currency }) => {
   try {
     return new Intl.NumberFormat('en', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value);
   } catch {

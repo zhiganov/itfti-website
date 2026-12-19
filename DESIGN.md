@@ -532,11 +532,20 @@ On an unclaimed page the badge is replaced by a sentence at body size: "Stated b
 #### Funder page
 `/funder/<host>` gathers what projects say about one funder. It is never the funder's own page:
 - The h1 is the funder's name as projects give it. Names from projects that run their own page count first, then the most common, so one record can't rename a funder.
-- The lede comes straight after, as a notice: "From what projects say. Not written by the funder." Then a small secondary "Website" button to the funder's site.
+- The lede comes straight after, as a notice: "From what projects say. Not written by the funder." Then two small secondary buttons: "Website" to the funder's site, and "All funding" to Who funds what.
 - "Projects it funded, as they say" lists awarded entries only. Each row follows the project list item: the name link and status, the first summary line, then "Funding: programme · year · kind", who states it, and the Evidence link.
 - A claimed row says "Stated by @handle." in hint size. An unclaimed row shows only with evidence and says "Stated by Name (@handle)" at body size, with a "Not confirmed by the project" badge.
 - No amounts, no totals, no ranking. More rows load with a "More" button.
 - It closes with "Something missing or wrong?", a collapsing section with three small secondary buttons: "Publish a funder file", "Report a mistake" and "Add funding to your project".
+
+#### Who funds what
+`/funding` lists awarded funding across ItFtI, as projects say (#220). It reads the server's index (`/api/funding`); nothing on it is written by funders.
+- The h1 "Who funds what", then the lede as a notice: "Awarded funding, as projects say. Not written by funders." Then two small secondary buttons, "Download CSV" and "Download JSON", for the whole list, each row with its record address.
+- Three filters in a row: "Funder", "Year", "Kind", each starting at "All". Funders are A to Z by name; nothing shows counts. A change reloads the list and keeps the filters in the address (`/funding?funder=…`).
+- Each row: "Funder → Project" (both links; the arrow is hidden from screen readers, which hear "funded"), then a hint line of programme · year · kind · amount, then "Stated by @handle" and the Evidence link after a middle dot. An unclaimed project's row shows only with evidence, says "Stated by Name (@handle)" at body size and carries the "Not confirmed by the project" badge.
+- Amounts show as the project stated them. No totals, no ranking, no sorting by money (decided 2026-12-19). It closes with a hint: "Only funding published on ItFtI. Amounts as stated, never added up."
+- "No funding matches." when a filter finds nothing; "Couldn't load." with a "Try again" button when the index fails. More rows load with a "More" button.
+- The site footer links to it as "Who funds what".
 
 #### Project list item
 Used on profile and area pages. The project name as a link, then its status in hint size after a middle dot. Below, the first non-empty line of the summary, capped at 68ch. On area pages a hint line names the holder: "By Name (@handle)", with a "Not by the project" badge for an unclaimed page. More rows load with a secondary "More" button under the list; focus moves to the first new row.

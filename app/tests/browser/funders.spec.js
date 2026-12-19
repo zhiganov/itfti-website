@@ -97,3 +97,88 @@ test('a funder page fits a phone without sideways scrolling', async ({ page }) =
   const sizes = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth }));
   expect(sizes.scrollWidth).toBeLessThanOrEqual(sizes.width);
 });
+
+// Who funds what (#220): awarded funding across ItFtI.
+const ledgerEntry = (n, over = {}) => ({
+  uri: `at://${holder}/org.itfti.funding/3mwcj3b6uak5${n}`, did: holder, handle: 'maple-desk.example',
+  funder: { host: 'riverside-trust.example', name: 'Riverside Trust', website: 'https://riverside-trust.example' },
+  project: { uri: `at://${holder}/org.itfti.project/3mwcj3b6uak2f`, key: '3mwcj3b6uak2f', name: 'Maple Desk', unclaimed: false },
+  programme: 'Open Tools Fund', year: 2025, kind: 'grant', amount: { value: 5000, currency: 'GBP' }, evidence: 'https://riverside-trust.example/g', ...over,
+});
+const ledgerFilters = {
+  funders: [{ host: 'hillside.example', name: 'Hillside Fund' }, { host: 'riverside-trust.example', name: 'Riverside Trust' }],
+  years: [2025, 2024], kinds: ['grant', 'in-kind'],
+};
+
+async function mockLedger(page, answer) {
+  const requests = [];
+  await page.route(`${index}/api/funding?*`, async (route) => {
+    const url = new URL(route.request().url());
+    requests.push(Object.fromEntries(url.searchParams));
+    const result = answer(url);
+    return route.fulfill({ status: result ? 200 : 503, headers: { 'access-control-allow-origin': '*' }, json: result ?? { error: 'Unavailable' } });
+  });
+  return requests;
+}
+
+test('who funds what lists awarded funding with amounts as stated, downloads and filters', async ({ page }) => {
+  const requests = await mockLedger(page, (url) => {
+    if (url.searchParams.get('funder') === 'hillside.example') return { entries: [], total: 0, cursor: null, filters: ledgerFilters };
+    if (url.searchParams.get('cursor')) return { entries: [ledgerEntry(3, { programme: null, year: 2024, kind: 'recoverable-grant', amount: null, evidence: null })], total: 3, cursor: null, filters: ledgerFilters };
+    return { entries: [
+      ledgerEntry(1),
+      ledgerEntry(2, { did: 'did:web:holder.example', handle: 'holder.example', displayName: 'Fictional Holder',
+        funder: { host: 'hillside.example', name: 'Hillside Fund' },
+        project: { uri: 'at://did:web:holder.example/org.itfti.project/3mwcj3b6uak2h', key: '3mwcj3b6uak2h', name: 'Seed Swap', unclaimed: true },
+        programme: null, year: 2024, kind: 'in-kind', amount: null, evidence: 'https://hillside.example/news' }),
+      ledgerEntry(4, { project: { ...ledgerEntry(0).project, key: '3mwcj3b6uak2k', name: 'Unclaimed without evidence', unclaimed: true }, evidence: null }),
+    ], total: 3, cursor: 'next', filters: ledgerFilters };
+  });
+  await page.goto('/funding');
+  await expect(page).toHaveTitle('Who funds what · ItFtI');
+  await expect(page.getByRole('heading', { level: 1, name: 'Who funds what' })).toBeVisible();
+  await expect(page.locator('.lede')).toHaveText('Awarded funding, as projects say. Not written by funders.');
+  await expect(page.getByRole('link', { name: 'Download CSV' })).toHaveAttribute('href', `${index}/api/funding/download.csv`);
+  await expect(page.getByRole('link', { name: 'Download JSON' })).toHaveAttribute('href', `${index}/api/funding/download.json`);
+  const rows = page.locator('.ledger-list > li');
+  await expect(rows).toHaveCount(2, { timeout: 10000 });
+  await expect(rows.nth(0).locator('.ledger-line')).toHaveText(/^Riverside Trust → +funded Maple Desk$/);
+  await expect(rows.nth(0)).toContainText('Open Tools Fund · 2025 · grant · £5,000');
+  await expect(rows.nth(0)).toContainText('Stated by @maple-desk.example');
+  await expect(rows.nth(0).getByRole('link', { name: 'Riverside Trust' })).toHaveAttribute('href', '/funder/riverside-trust.example');
+  await expect(rows.nth(1)).toContainText('Not confirmed by the project');
+  await expect(rows.nth(1)).toContainText('2024 · in kind');
+  await expect(rows.nth(1)).toContainText('Stated by Fictional Holder (@holder.example)');
+  await expect(page.getByText('Unclaimed without evidence')).toHaveCount(0);
+  await page.getByRole('button', { name: 'More' }).click();
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(2)).toContainText('2024 · recoverable grant');
+  await expect(page.locator('.ledger-note')).toHaveText('Only funding published on ItFtI. Amounts as stated, never added up.');
+  await expect(page.locator('body')).not.toContainText('Total');
+
+  await page.getByLabel('Funder').selectOption('hillside.example');
+  await expect(page.getByText('No funding matches.')).toBeVisible();
+  await expect(page).toHaveURL(/\/funding\?funder=hillside\.example$/);
+  expect(requests.at(-1)).toMatchObject({ funder: 'hillside.example' });
+  expect(requests.at(-1).cursor).toBeUndefined();
+  await expect(page.getByLabel('Kind').locator('option')).toHaveText(['All', 'Grant', 'In kind']);
+});
+
+test('who funds what says when it can’t load, and starts from filters in the address', async ({ page }) => {
+  let fail = true;
+  const requests = await mockLedger(page, () => (fail ? null : { entries: [ledgerEntry(1)], total: 1, cursor: null, filters: ledgerFilters }));
+  await page.goto('/funding?year=2025&kind=grant');
+  await expect(page.getByText('Couldn’t load.')).toBeVisible();
+  expect(requests[0]).toMatchObject({ year: '2025', kind: 'grant' });
+  fail = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('.ledger-list > li')).toHaveCount(1);
+  await expect(page.getByLabel('Year')).toHaveValue('2025');
+});
+
+test('a funder page links to all funding, and the footer to who funds what', async ({ page }) => {
+  await mockFunders(page, () => ({ funder: { host: 'riverside-trust.example', name: 'Riverside Trust' }, entries: [entry(1)], cursor: null }));
+  await page.goto('/funder/riverside-trust.example');
+  await expect(page.getByRole('link', { name: 'All funding' })).toHaveAttribute('href', '/funding');
+  await expect(page.locator('footer').getByRole('link', { name: 'Who funds what' })).toHaveAttribute('href', '/funding');
+});

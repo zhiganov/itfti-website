@@ -96,7 +96,7 @@ export function publicFunder(main, api, path) {
   });
   main.append(heading,
     el('p', { className: 'lede notice' }, 'From what projects say. Not written by the funder.'),
-    el('p', {}, website),
+    buttonGroup(website, buttonLink('/funding', 'All funding', { kind: 'secondary', size: 'sm' })),
     projects.section,
     el('section', { className: 'work-section funder-next' },
       collapse('Something missing or wrong?',
