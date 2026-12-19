@@ -6,8 +6,8 @@ import { EVIDENCE_HINT, NOT_FOUND, previewRecords, recordLine, toEvidence } from
 
 const outcomes = ['', 'awarded', 'pending', 'rejected', 'withdrawn'];
 const outcomeNames = { '': 'Choose an outcome', awarded: 'Awarded', pending: 'Waiting for a decision', rejected: 'Not funded', withdrawn: 'Withdrawn' };
-const kinds = ['', 'grant', 'in-kind', 'prize', 'contract'];
-const kindNames = { '': 'Not stated', grant: 'Grant', 'in-kind': 'In kind', prize: 'Prize', contract: 'Contract' };
+const kinds = ['', 'grant', 'in-kind', 'prize', 'contract', 'equity', 'recoverable-grant', 'donation', 'incubation'];
+const kindNames = { '': 'Not stated', grant: 'Grant', 'in-kind': 'In kind', prize: 'Prize', contract: 'Contract', equity: 'Equity', 'recoverable-grant': 'Recoverable grant', donation: 'Donation', incubation: 'Incubation' };
 const button = (label, onClick, { secondary = false, text = false, approval = false, className } = {}) => uiButton(label, {
   kind: text ? 'quiet' : secondary ? 'secondary' : 'primary', size: 'sm', onClick, className,
   ...(approval && { 'data-approval': '' }),

@@ -477,6 +477,16 @@ nav a[aria-current="page"] { text-decoration-thickness: 4px; }
 .hypercerts-list .record-preview-detail { max-width: 68ch; }
 .hypercerts-list .hypercerts-source { margin: 4px 0 0; }
 
+/* Who funds what (#220): filters in a row, rows like the funder page's. */
+.funding-ledger-page .button-group { margin-top: 4px; }
+.ledger-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; margin-top: 28px; max-width: 900px; }
+.ledger-filters .field { margin: 0; }
+@media (max-width: 640px) { .ledger-filters { grid-template-columns: 1fr; gap: 16px; } }
+.ledger-list > li + li { margin-top: 14px; }
+.ledger-list li p { margin: 0; }
+.ledger-list li p + p { margin-top: 2px; }
+.ledger-note { margin-top: 20px; }
+
 /* Shared work on a group's project page (#117): lines as in What others
    say; the member's own items carry small text controls right under them. */
 .shared-work-list > li + li { margin-top: 14px; }
