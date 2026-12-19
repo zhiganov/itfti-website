@@ -54,7 +54,7 @@ test('a holder sees who says they worked on their page, and naming them opens th
   await expect(group.getByRole('link', { name, exact: true })).toHaveAttribute('href', new RegExp(`^/project/[^/]+/${projectKey}$`));
   await expect(group.locator('time')).toHaveText('12 December 2026');
   await expect(page.getByText('Nothing needs you right now.')).toHaveCount(0);
-  const nameThem = group.getByRole('link', { name: `Name Fictional Reader as a contributor to ${name}`, exact: true });
+  const nameThem = group.getByRole('link', { name: `Name them as a contributor: Fictional Reader on ${name}`, exact: true });
   await expect(nameThem).toHaveText('Name them as a contributor');
   await nameThem.click();
 

@@ -88,7 +88,7 @@ function eventRow(event, did) {
         text: [`${name} says they worked on `, link(projectPath(project.did, project.key), projectName), `: ${event.contribution.record.role}.`],
         step: buttonGroup(
           buttonLink(`${editorPath(project.key)}?contributor=${encodeURIComponent(person.did)}#contributors`, 'Name them as a contributor',
-            { kind: 'secondary', size: 'sm', 'aria-label': `Name ${name} as a contributor to ${projectName}` }),
+            { kind: 'secondary', size: 'sm', 'aria-label': `Name them as a contributor: ${name} on ${projectName}` }),
           button('Dismiss', {
             kind: 'quiet', size: 'sm', 'aria-label': `Dismiss ${name} on ${projectName}`,
             // Hidden on this device only; the row says so where it was.
