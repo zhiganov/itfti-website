@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  AUTHORITY, COLLECTION, PUBLISH, compatibility, didFromTxt, loadSchemas, plan, run, schemaRecord,
+  AUTHORITY, COLLECTION, PUBLISH, compatibility, didFromTxt, loadSchemas, plan, refId, run, schemaRecord,
 } from '../scripts/publish-lexicons.mjs';
 
 const DID = 'did:plc:abcdefghijklmnopqrstuvwx';
@@ -65,6 +65,41 @@ test('a space may not drop a collection or change its key', () => {
   assert.deepEqual(compatibility(space('literal:self', ['a', 'b']), space('literal:self', ['a', 'b', 'c'])), []);
   assert.deepEqual(compatibility(space('literal:self', ['a', 'b']), space('any', ['a'])), [
     'org.itfti.work changed its space key.', 'org.itfti.work no longer holds b.',
+  ]);
+});
+
+test('loading leaves refs as the files write them', () => {
+  const docs = loadSchemas();
+  const refs = JSON.stringify(docs).match(/"refs?":\s*("[^"]*"|\[[^\]]*\])/g) ?? [];
+  assert.ok(refs.length > 0);
+  assert.ok(refs.every((ref) => !ref.includes('lex:')), refs.find((ref) => ref.includes('lex:')));
+});
+
+test('a ref is the same ref written short, in full or with lex:', () => {
+  assert.equal(refId('#link', 'org.itfti.project'), 'org.itfti.project#link');
+  assert.equal(refId('lex:org.itfti.project#link', 'org.itfti.project'), 'org.itfti.project#link');
+  assert.equal(refId('lex:com.atproto.repo.strongRef', 'org.itfti.project'), 'com.atproto.repo.strongRef');
+  assert.equal(refId('com.atproto.repo.strongRef#main', 'org.itfti.project'), 'com.atproto.repo.strongRef');
+});
+
+test('replacing early lex: refs with the file\'s own is compatible', () => {
+  const shape = (ref, refs) => ({
+    lexicon: 1, id: 'org.itfti.example',
+    defs: {
+      main: { type: 'record', key: 'tid', record: { type: 'object', properties: {
+        links: { type: 'array', items: { type: 'ref', ref } },
+        either: { type: 'union', refs },
+      } } },
+      link: { type: 'object', properties: {} },
+    },
+  });
+  const before = shape('lex:org.itfti.example#link', ['lex:org.itfti.example#link', 'lex:com.atproto.repo.strongRef']);
+  const after = shape('#link', ['#link', 'com.atproto.repo.strongRef']);
+  assert.deepEqual(compatibility(before, after), []);
+  assert.equal(plan([after], new Map([['org.itfti.example', schemaRecord(before)]]))[0].status, 'changed');
+  assert.deepEqual(compatibility(before, shape('#other', ['#link'])), [
+    'org.itfti.example.record.links.items now refers to #other, not lex:org.itfti.example#link.',
+    'org.itfti.example.record.either no longer allows lex:com.atproto.repo.strongRef.',
   ]);
 });
 
