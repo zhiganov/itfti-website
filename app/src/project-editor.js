@@ -207,7 +207,16 @@ function theoryGuide(mode, project) {
       el('li', {}, 'Import what it gives you. You review it first.')));
 }
 
-function draftImport({ pasted, open, onToggle, onImport, onPasteChange }) {
+// A failed import says so inside the import form, right after its button, so
+// it shows where the person is looking (#79).
+function importProblem({ message, withoutTheory }) {
+  return el('div', { className: 'project-import-error' },
+    el('p', { className: 'notice', role: 'alert', tabindex: '-1', id: 'project-import-error' },
+      el('strong', {}, 'Couldn’t import.'), ' ', message),
+    withoutTheory && uiButton('Import without the theory', { kind: 'secondary', size: 'sm', onClick: withoutTheory }));
+}
+
+function draftImport({ pasted, open, onToggle, onImport, onPasteChange, error }) {
   const file = field('Choose a project draft', 'project-draft-file', '', {
     type: 'file', accept: '.json,application/json',
   });
@@ -221,7 +230,8 @@ function draftImport({ pasted, open, onToggle, onImport, onPasteChange }) {
     multiline: true, rows: '4', spellcheck: 'false', onInput: (event) => onPasteChange(event.target.value),
   }),
   file,
-  uiButton('Import draft', { type: 'submit' }));
+  uiButton('Import draft', { type: 'submit' }),
+  el('div', { className: 'project-import-problem' }, error && importProblem(error)));
   return collapse(el('h2', {}, 'Import a draft from ItF'), { className: 'draft-import project-draft-import', open, onToggle }, form);
 }
 
@@ -235,8 +245,26 @@ function theoryRecord(draft, { uri, cid }) {
 // runs, a reconstruction on one it doesn't.
 function checkTheoryForProject(theory, project) {
   if (theory && !allowsNewTheory(theory.view, project)) {
-    throw new Error(theory.view === 'inferred' ? INFERRED_ON_CLAIMED
+    const error = new Error(theory.view === 'inferred' ? INFERRED_ON_CLAIMED
       : theory.view === 'stated' ? STATED_ON_UNCLAIMED : 'This draft uses an unsupported theory of change view.');
+    if (theory.view === 'inferred') error.code = INFERRED_THEORY;
+    throw error;
+  }
+}
+
+const INFERRED_THEORY = 'InferredOnClaimed';
+// Said in the import form, where the rest of the draft can still come in.
+const IMPORT_INFERRED = 'Your page shows your own theory of change. This draft has a theory someone else reconstructed.';
+const FILE_CHANGED = 'This file changed after you chose it. Choose it again, then import.';
+
+// Browsers refuse to read a chosen file that changed or moved on disk since,
+// with a DOMException in their own words.
+async function readDraftFile(file) {
+  try {
+    return await file.text();
+  } catch (error) {
+    if (error instanceof DOMException) throw new Error(FILE_CHANGED);
+    throw error;
   }
 }
 
@@ -330,6 +358,7 @@ export async function editProject(main, context, key) {
   // What the last import or discard did, said where it happened: in the import
   // result, or at the top of the tab acted in.
   let importNote = '';
+  let importError = null;
   let tabNotice = null;
   let guideFocused = false;
   let form;
@@ -575,6 +604,7 @@ export async function editProject(main, context, key) {
     statusBadges = [];
     if (text) {
       importNote = '';
+      importError = null;
       tabNotice = null;
     }
   }
@@ -592,7 +622,9 @@ export async function editProject(main, context, key) {
     setStatus(error.message || 'The change could not be completed.', true);
   }
 
-  async function run(progress, work, { redraw = true, focus = '', local = false } = {}) {
+  // onError, when given, takes the problems the caller shows next to its
+  // action (returning true); those leave the page as it is, without a redraw.
+  async function run(progress, work, { redraw = true, focus = '', local = false, onError = null } = {}) {
     if (working || !ownsRoute()) return;
     working = true;
     if (local) handoverError = '';
@@ -601,10 +633,15 @@ export async function editProject(main, context, key) {
     showStatus();
     const disabled = [...main.querySelectorAll('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled)')];
     for (const control of disabled) control.disabled = true;
+    let handled = false;
     try {
       await work();
     } catch (error) {
-      if (ownsRoute()) {
+      if (ownsRoute() && onError && !error.mustReload && error.code !== 'ProjectPermissionRequired') {
+        setStatus();
+        handled = onError(error);
+      }
+      if (ownsRoute() && !handled) {
         fail(error);
         // Show handover problems in the handover section, next to the action.
         if (local && !mustReload && !needsApproval) {
@@ -615,7 +652,10 @@ export async function editProject(main, context, key) {
     } finally {
       working = false;
       setWorking(false);
-      if (ownsRoute()) {
+      if (ownsRoute() && handled) {
+        for (const control of disabled) control.disabled = false;
+        showStatus();
+      } else if (ownsRoute()) {
         if (redraw || mustReload || !statusError) {
           draw();
           // draw() rebuilds most controls but reuses the funding editor's, which
@@ -631,14 +671,21 @@ export async function editProject(main, context, key) {
     }
   }
 
-  async function importDraft(text, file) {
+  // retry imports a draft already read, leaving out its theory: the rest of
+  // a draft whose reconstruction can't go on this page.
+  async function importDraft(text, file, retry = null) {
     if (pendingTheory || removed) return;
     collect();
-    pasted = text;
+    if (!retry) pasted = text;
+    let source = retry?.source;
     await run('Checking the draft…', async () => {
-      if (file && text.trim()) throw new Error('Paste a draft or choose a file. Use one at a time.');
-      if (file?.size > DRAFT_MAX_BYTES) throw new Error(`The draft exceeds ${DRAFT_MAX_BYTES.toLocaleString('en')} bytes.`);
-      const draft = parseProjectDraft(file ? await file.text() : text);
+      if (!retry) {
+        if (file && text.trim()) throw new Error('Paste a draft or choose a file. Use one at a time.');
+        if (file?.size > DRAFT_MAX_BYTES) throw new Error(`The draft exceeds ${DRAFT_MAX_BYTES.toLocaleString('en')} bytes.`);
+        source = file ? await readDraftFile(file) : text;
+      }
+      const draft = parseProjectDraft(source);
+      if (retry) delete draft.theoryOfChange;
       if (draft.project?.movedFrom) {
         if (key) throw new Error('A draft that starts from an offered page makes a new project. Open “New project” to import it.');
         if (offered && offered.uri !== draft.project.movedFrom) throw new Error('This draft starts from a different page than the one open here.');
@@ -700,7 +747,21 @@ export async function editProject(main, context, key) {
       setStatus();
       importNote = draftKept ? 'Draft imported. Each part is kept on this device until you publish or discard it.'
         : 'Draft imported into this tab. Review it before publishing.';
-    }, { redraw: false, focus: '.project-import-result' });
+    }, {
+      redraw: false, focus: '.project-import-result',
+      onError: (error) => {
+        importError = error.code === INFERRED_THEORY
+          ? { message: IMPORT_INFERRED, withoutTheory: () => importDraft('', null, { source }) }
+          : { message: error.message || 'The change could not be completed.' };
+        return true;
+      },
+    });
+    // Shown in place, without a redraw, so a chosen file stays chosen.
+    if (importError && ownsRoute()) {
+      const slot = main.querySelector('.project-import-problem');
+      slot?.replaceChildren(importProblem(importError));
+      slot?.querySelector('#project-import-error')?.focus();
+    }
   }
 
   async function review(event) {
@@ -1434,7 +1495,7 @@ export async function editProject(main, context, key) {
         offered && !loaded && offeredPanel(), loaded?.origin && originNote(),
         addMode && loaded && !stagedTheory && theoryGuide(addMode, loaded),
         el('div', { className: 'project-import' }, draftImport({
-          pasted, open: importOpen, onImport: importDraft,
+          pasted, open: importOpen, onImport: importDraft, error: importError,
           onToggle: (event) => { if (event.target.isConnected) importOpen = event.target.open; },
           onPasteChange: (value) => { pasted = value; setDirty(true); },
         }), importResult()),

@@ -357,7 +357,9 @@ Copy is short (owner-approved 2026-12-13, "fewer words, more buttons"). An actio
 - It sits at least 12px from a control.
 
 #### Notices
-A notice is text between two 2px rules, with 16px above and below the words. An error notice is an alert in 600 weight. Loading says "Loading…".
+A notice is text between two 2px rules, with 16px above and below the words. An error notice is an alert in 600 weight between 4px rules, so it reads as an error without a colour (The One Ink Rule). Loading says "Loading…".
+
+A failed draft import shows in the import form, right after **Import draft**, not at the page top, and takes focus. It starts with a bold "Couldn’t import." and then the reason. When the rest of the draft can still come in, such as a reconstruction on a page the account runs, a small secondary button follows the notice ("Import without the theory"). Progress and success still show as before.
 
 #### Collapsing sections
 One style everywhere: the daisyUI collapse with a chevron, built on `details` and `summary`, so it works without script. The title is as wide as its label, with no side padding; the chevron sits right after the label. The label is underlined 2px like a link. The hit area is at least 44px high. The content has no side padding. A section that already holds a value opens by itself.
