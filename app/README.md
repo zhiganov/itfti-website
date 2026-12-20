@@ -329,3 +329,32 @@ only `main` may use. To publish by hand instead, run
 `npm run lexicons -- --publish --handle itfti.org` with that password in
 `ITFTI_LEXICON_APP_PASSWORD`, from your own terminal.
 
+## Seeding funding from public sources
+
+"Who funds what" (`/funding`) lists funding stated in ItFtI records. Most
+projects haven't published theirs yet, so itfti.org also states funding
+that public sources report. `data/funding-seed.json` holds the rows. The
+first source is *Before the Shape Sets* (Reason Street, 2026-12-04),
+Appendix A.
+
+Each project gets an unclaimed page in the itfti.org account, and each award
+a funding entry with an evidence link, preferably the original announcement.
+Pages and rows say "Not confirmed by the project". A project can claim its
+page, then publish its own records.
+
+The rules follow the source: only amounts the source states for that funder
+and that project, never a round's total or an estimate, in the original
+currency. Rows that don't fit go in the file's `excluded` list with a reason,
+so a reviewer sees every source row accounted for.
+
+- `npm run seed:funding` checks every row and says what would change. It
+  writes nothing.
+- The [Funding seed workflow](../.github/workflows/funding-seed.yml) runs
+  the check on pull requests that touch the file, and publishes on merge to
+  main with the itfti.org app password.
+
+Record keys come from each row's project, funder, programme and year, so
+editing a row updates its record, and changing any of those four makes a new
+one. The script never deletes. It lists records in the account that the file
+no longer has, for removing by hand.
+

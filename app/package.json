@@ -14,7 +14,8 @@
     "test": "node --test tests/*.test.js",
     "test:browser": "playwright test",
     "published": "node scripts/published-profiles.mjs",
-    "lexicons": "node scripts/publish-lexicons.mjs"
+    "lexicons": "node scripts/publish-lexicons.mjs",
+    "seed:funding": "node scripts/seed-funding.mjs"
   },
   "dependencies": {
     "@atproto/common-web": "0.5.17",
