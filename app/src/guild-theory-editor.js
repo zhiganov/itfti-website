@@ -1,4 +1,5 @@
-import { hasGuildTheoryScope, newProjectKey } from './api.js';
+import { normaliseHandle } from './addresses.js';
+import { HandleNotFoundError, hasGuildTheoryScope, newProjectKey } from './api.js';
 import { badge, button, buttonLink, el, link, notice } from './dom.js';
 import { DRAFT_MAX_BYTES } from './draft.js';
 import { theoryKind } from './flywheel.js';
@@ -170,7 +171,13 @@ export async function editGuildTheory(main, context) {
       if (!draft.guildUri) throw new Error('This draft is for a project page. Import a draft with guildUri for your guild.');
       const ref = recordRef(draft.guildUri, GUILD_SUBJECT);
       let owner;
-      try { owner = await api.resolveDid(ref.actor); } catch { /* Report the ownership requirement below. */ }
+      try { owner = await api.resolveDid(ref.actor); } catch (error) {
+        // A handle that couldn't be looked up is not a wrong guild. One that
+        // no account has is reported as the ownership requirement below.
+        if (!(error instanceof HandleNotFoundError) && normaliseHandle(ref.actor)) {
+          throw new Error('Couldn’t check the guild address in this draft. Try again.');
+        }
+      }
       if (owner !== did) throw new Error('The draft must point to the guild in your signed-in account.');
       if (!ownsRoute()) return;
       staged = draft.theoryOfChange;

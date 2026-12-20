@@ -4,7 +4,8 @@ import { parseProfilePath, profilePath } from '../../src/profile.js';
 import { rememberHandle } from '../../src/addresses.js';
 import { accountName, handleOf, NO_HANDLE } from '../../src/account-names.js';
 import {
-  firstLine, guildName, guildPath, parseGuildPath, supportEnded, supportedPage, supporterName,
+  firstLine, guildName, guildPath, guildRecordUri, guildTheoryPath, parseGuildPath, parseGuildTheoryPath, supportEnded, supportedPage,
+  supporterName,
 } from '../../src/guilds.js';
 import {
   allowsTheoryView, parseProjectPath, PROJECT, projectPageHolder, projectPath, THEORY, validateProjectRecord,
@@ -47,15 +48,25 @@ async function profileMetadata(path, api, hidden) {
 }
 
 async function guildMetadata(path, api, hidden, forImage) {
-  const address = parseGuildPath(path);
+  // One version of the guild's theory, at /guild/<actor>/toc/<key> (#178).
+  const version = parseGuildTheoryPath(path);
+  const address = version || parseGuildPath(path);
   if (!address) return null;
   const did = address.did || await api.resolveDid(address.handle);
   if (hidden.has(did)) return null;
   const identityRead = api.readIdentity(did).then(noteHandle, () => null);
-  const [{ record, cid }, supports] = await Promise.all([
-    api.readGroup(did), forImage ? api.listSupports(did) : [],
+  const [{ record, cid }, supports, theoryEntry] = await Promise.all([
+    api.readGroup(did), forImage ? api.listSupports(did) : [], version ? api.readTheory(did, version.theoryKey) : null,
   ]);
   if (!record) return null;
+  let theory;
+  if (version) {
+    // As the page checks it: one of this guild's own stated theories, or the
+    // generic metadata.
+    if (!theoryEntry) return null;
+    theory = validateProjectRecord(THEORY, theoryEntry.record);
+    if (theory.project.uri !== guildRecordUri(did) || !allowsTheoryView(theory.view, record)) return null;
+  }
   const identity = await identityRead;
   // Named as the page names it: the guild's name, else the account's handle.
   const name = clip(guildName(record) || handleOf(identity) || NO_HANDLE, 120);
@@ -69,12 +80,25 @@ async function guildMetadata(path, api, hidden, forImage) {
     }
     byline += ` · Supports ${pages.size} ${pages.size === 1 ? 'project' : 'projects'}`;
   }
+  // A version page shares the guild's own card image.
+  const card = { kind: 'guild', title: name, summary: record.summary, byline };
+  if (theory) {
+    // Described by its main uncertainty, else the guild's summary.
+    const summary = theory.uncertainty ? `Uncertainty: ${theory.uncertainty}` : firstLine(record.summary);
+    return {
+      title: `${clip(theory.title, 120)} · ${name} · ItFtI`,
+      description: summary,
+      path: guildTheoryPath(did, version.theoryKey),
+      version: [cid, theoryEntry.cid],
+      card,
+    };
+  }
   return {
     title: `${name} · Guild · ItFtI`,
     description: firstLine(record.summary),
     path: guildPath(did),
     version: [cid],
-    card: { kind: 'guild', title: name, summary: record.summary, byline },
+    card,
   };
 }
 
