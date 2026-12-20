@@ -237,9 +237,11 @@ filled slab and links to the app picker. **Funders: publish with FtI** is a text
 link beside it on desktop and below it on phones. The free and open source note
 follows both actions. Funding to Impact gets its own course at the end, with its
 publishing and format links and a Who funds what button (app.itfti.org/funding).
-Its copy says a funder states its mandate in its own words, describes Who funds
-what in one line, and marks funders confirming what they funded as planned, in
-fine print (approved 2026-12-20).
+It speaks to funders (tag "For funders. Format draft 0.1."): the big line is the
+FtI page's own, "Say what you fund, so the right people apply."; then the file,
+in the funder's own words, read by builders' agents through the MCP; then Who
+funds what; and, in fine print, "Planned: confirm on ATProto what you funded."
+(approved 2026-12-20).
 
 ### Links
 Red, 2px underline, 0.2em offset. Hover is deep red. Focus is a 3px red outline with a 4px offset.
