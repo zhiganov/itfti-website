@@ -59,6 +59,12 @@
   [headers.values]
     Content-Security-Policy = "default-src 'self'; script-src 'self' https://netlify-rum.netlify.app; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 
+# A guild page draws its theory of change too (#178).
+[[headers]]
+  for = "/guild/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' https://netlify-rum.netlify.app; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+
 [[headers]]
   for = "/projects/*"
   [headers.values]

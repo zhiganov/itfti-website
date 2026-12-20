@@ -173,9 +173,14 @@ export function renderShareMetadata(html, origin, metadata) {
     <!-- share-image:end -->`);
 }
 
-function pageHeaders(project) {
+// Pages that draw a theory of change: Mermaid needs inline styles for its
+// diagram. Guild pages show one since #178. Keep in step with relaxedStyles in
+// src/main.js and the header rules in netlify.toml.
+export const drawsDiagrams = (path) => path.startsWith('/project/') || path.startsWith('/guild/');
+
+function pageHeaders(diagrams) {
   // Netlify's static header rules do not apply to the function response.
-  const styles = project ? "'self' 'unsafe-inline'" : "'self'";
+  const styles = diagrams ? "'self' 'unsafe-inline'" : "'self'";
   return {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'no-store',
@@ -229,7 +234,7 @@ export function createShareHandler({ loadApp, loadFallbackImage, renderCard, cre
       }
       return new Response(png ?? await loadFallbackImage(), { headers });
     }
-    const headers = pageHeaders(path.startsWith('/project/'));
+    const headers = pageHeaders(drawsDiagrams(path));
     if (method === 'HEAD') return new Response(null, { headers });
 
     const { html, origin } = await loadApp();
