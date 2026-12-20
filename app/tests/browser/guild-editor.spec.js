@@ -429,8 +429,13 @@ const keptDraft = (page) => page.evaluate((name) => localStorage.getItem(name), 
 
 async function importDraft(page, draft, label = 'Guild draft JSON') {
   const form = importForm(page);
-  if (!await form.getByLabel(label, { exact: true }).isVisible()) await form.getByText('Import a draft from ItF', { exact: true }).click();
-  await form.getByLabel(label, { exact: true }).fill(JSON.stringify(draft));
+  const field = form.getByLabel(label, { exact: true });
+  // The section opens itself while no draft waits. Wait for the page to be
+  // drawn before deciding: clicking a section that is already open closes it.
+  const toggle = form.getByText('Import a draft from ItF', { exact: true });
+  await expect(toggle).toBeVisible();
+  if (!await field.isVisible()) await toggle.click();
+  await field.fill(JSON.stringify(draft));
   await namedButton(form, 'Import draft').click();
 }
 
