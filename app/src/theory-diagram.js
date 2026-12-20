@@ -1,6 +1,6 @@
 import { button, el } from './dom.js';
 import { shortNodeLabel, tocToMermaid } from './toc-mermaid.mjs';
-import { boxEdge, columnLayout, COLUMN_BELOW, flywheelLoop, linkWords, loopLayout, theoryKind, turnArc } from './flywheel.js';
+import { boxEdge, columnLayout, COLUMN_BELOW, flywheelLoop, linkWords, loopLayout, theoryKind, turnArc, wordsOnLoop } from './flywheel.js';
 
 let renderer;
 let nextId = 0;
@@ -79,6 +79,7 @@ function legend(record, { flywheel = false } = {}) {
 const nodeLabel = (source) => `${kindNames[source.kind] || 'Activity'}: ${[source.label, source.note].filter(Boolean).join(' ')}`;
 
 const SVG = 'http://www.w3.org/2000/svg';
+const COLUMN_STEP = 8;
 const THEORY_DESCRIPTION = 'A theory of change. Open “All links as text”, after the diagram, to read each link.';
 const FLYWHEEL_DESCRIPTION = 'A flywheel. Open “All links as text”, after the diagram, to read each link.';
 
@@ -102,7 +103,7 @@ function loopBox(shape, source, lineHeight) {
   const left = shape.x - shape.width / 2;
   const top = shape.y - shape.height / 2;
   const firstLine = shape.y - ((shape.lines.length - 1) * lineHeight) / 2;
-  return svg('g', { class: `node toc-loop-node ${kind}` },
+  return svg('g', { class: `node toc-loop-node ${kind}`, 'data-toc-node': shape.node },
     svg('rect', { x: left, y: top, width: shape.width, height: shape.height }),
     kind === 'impact' && [
       svg('line', { class: 'toc-loop-bar', x1: left + 8, x2: left + 8, y1: top, y2: top + shape.height }),
@@ -112,35 +113,20 @@ function loopBox(shape, source, lineHeight) {
       shape.lines.map((line, at) => svg('tspan', { x: shape.x, dy: at ? lineHeight : 0 }, line))));
 }
 
-// Words on a link sit on paper, with a little room around them.
-// A turn's words sit just inside the circle, beside their arc, where the
-// middle of the wheel leaves room; a condition's sit on its line. They stay
-// inside the drawing, moved along sideways if need be.
-function loopLabel(words, at, compact, bounds, { inside = null, end = false, upright = true } = {}) {
-  if (!words) return null;
-  const width = [...words].length * (compact ? 6.4 : 6.9) + 12;
-  const height = compact ? 18 : 20;
-  let { x, y } = at;
-  // Read along a line going up: turned a quarter, kept within the drawing's height.
-  if (!upright) {
-    y = Math.min(Math.max(y, bounds.y + width / 2), bounds.y + bounds.height - width / 2);
-    return svg('g', { class: 'toc-loop-label', 'aria-hidden': 'true', transform: `rotate(-90 ${x} ${y})` },
-      svg('rect', { x: x - width / 2, y: y - height / 2, width, height }),
-      svg('text', { x, y, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, words));
-  }
-  // To the left of a point, ending just before it.
-  if (end) x -= width / 2;
-  if (inside) {
-    const ux = Math.cos(inside.angle);
-    const uy = Math.sin(inside.angle);
-    const back = inside.radius - 8 - Math.abs(ux) * width / 2 - Math.abs(uy) * height / 2;
-    x = ux * back;
-    y = uy * back;
-  }
-  x = Math.min(Math.max(x, bounds.x + width / 2), bounds.x + bounds.width - width / 2);
-  return svg('g', { class: 'toc-loop-label', 'aria-hidden': 'true' },
+// Words on a link sit on paper, where the layout put them (flywheel.js):
+// upright on one or more lines, or turned a quarter to read along a line
+// going up.
+function loopWords(placed) {
+  if (!placed) return null;
+  const { x, y, lines } = placed;
+  // Turned words were laid out as they end up: taller than wide.
+  const width = placed.turned ? placed.height : placed.width;
+  const height = placed.turned ? placed.width : placed.height;
+  const firstLine = y - ((lines.length - 1) * placed.lineHeight) / 2;
+  return svg('g', { class: 'toc-loop-label', 'aria-hidden': 'true', transform: placed.turned && `rotate(-90 ${x} ${y})` },
     svg('rect', { x: x - width / 2, y: y - height / 2, width, height }),
-    svg('text', { x, y, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, words));
+    svg('text', { x, y: firstLine, 'text-anchor': 'middle', 'dominant-baseline': 'central' },
+      lines.length === 1 ? lines[0] : lines.map((line, at) => svg('tspan', { x, dy: at ? placed.lineHeight : 0 }, line))));
 }
 
 // Tall: an arrow straight down from each step to the next, its words to
@@ -152,13 +138,12 @@ function columnTurns(loop, layout, line) {
     if (at === steps.length - 1) {
       const first = steps[0];
       const d = `M ${stepLeft - 2} ${from.y} L ${laneX} ${from.y} L ${laneX} ${first.y} L ${stepLeft - 2} ${first.y}`;
-      return [line(link, d), loopLabel(linkWords(link), { x: laneX, y: (from.y + first.y) / 2 }, true, layout.viewBox, { upright: false })];
+      return [line(link, d), loopWords(layout.turnWords[at])];
     }
     const to = steps[at + 1];
     const top = from.y + from.height / 2 + 2;
     const bottom = to.y - to.height / 2 - 2;
-    return [line(link, `M ${centre} ${top} L ${centre} ${bottom}`),
-      loopLabel(linkWords(link), { x: centre - 8, y: top + 19 }, true, layout.viewBox, { end: true })];
+    return [line(link, `M ${centre} ${top} L ${centre} ${bottom}`), loopWords(layout.turnWords[at])];
   });
 }
 
@@ -177,26 +162,27 @@ export function loopDiagram(record, loop, { compact = false, column = 0, interac
     const arc = turnArc(layout, at);
     return [
       svg('path', { class: `toc-loop-link ${supportLine(link.support)}`, d: `M ${arc.from.x} ${arc.from.y} A ${layout.radius} ${layout.radius} 0 ${arc.large ? 1 : 0} 1 ${arc.to.x} ${arc.to.y}`, 'marker-end': `url(#${marker})` }),
-      loopLabel(linkWords(link), arc.middle, compact, layout.viewBox, { inside: { angle: arc.angle, radius: layout.radius } }),
+      loopWords(wordsOnLoop(linkWords(link), arc.middle, { compact, bounds: layout.viewBox, inside: { angle: arc.angle, radius: layout.radius } })),
     ];
   });
   const leaning = layout.conditions.flatMap((condition) => condition.links.map(({ step, link }, index) => {
     const target = layout.steps[step];
-    // Tall: straight up into the step it sits under; a second condition
-    // under the same step goes round the first, on its left.
+    // Tall: straight up into the step it sits under, its words on the
+    // line; a second or third condition under the same step goes round
+    // those above it, on their left, its words just above its own box.
     if (column && index === 0) {
       const top = condition.y - condition.height / 2;
       const bottom = target.y + target.height / 2 + 2;
-      const lineX = condition.stacked ? condition.x - condition.width / 2 - 6 - 4 * condition.stacked : condition.x;
+      const { lineX } = condition;
       const d = condition.stacked ? `M ${condition.x - condition.width / 2 - 2} ${condition.y} L ${lineX} ${condition.y} L ${lineX} ${bottom}`
         : `M ${lineX} ${top - 2} L ${lineX} ${bottom}`;
-      return [line(link, d), loopLabel(linkWords(link), { x: lineX, y: (bottom + (condition.stacked ? condition.y : top)) / 2 }, compact, layout.viewBox)];
+      return [line(link, d), loopWords(condition.words)];
     }
     const from = boxEdge(condition, target, 2);
     const to = boxEdge(target, condition);
     return [
       svg('path', { class: `toc-loop-link ${supportLine(link.support)}`, d: `M ${from.x} ${from.y} L ${to.x} ${to.y}`, 'marker-end': `url(#${marker})` }),
-      loopLabel(linkWords(link), { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, compact, layout.viewBox),
+      loopWords(wordsOnLoop(linkWords(link), { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, { compact, bounds: layout.viewBox })),
     ];
   }));
   const boxes = [...layout.steps, ...layout.conditions].map((shape) => {
@@ -259,6 +245,28 @@ export function theoryDiagram(record, { subject = 'project' } = {}) {
     showEnd.hidden = !overflows;
   };
 
+  // Which record node a drawn box stands for, in either kind of diagram.
+  const nodeIndex = (node) => node?.dataset.tocNode ?? /flowchart-n(\d+)-/.exec(node?.id ?? '')?.[1];
+  const boxFor = (index) => (index === undefined ? undefined
+    : [...scroller.querySelectorAll('g.node')].find((node) => nodeIndex(node) === index));
+
+  // A label never runs over its box: a line that still measures wider than
+  // the room (an unusual script, a fallback font) is drawn narrower to fit.
+  function fitLabels() {
+    for (const node of scroller.querySelectorAll('svg.toc-loop g.toc-loop-node')) {
+      const room = node.querySelector('rect').width.baseVal.value - 12;
+      for (const line of node.querySelectorAll('tspan')) {
+        line.removeAttribute('textLength');
+        line.removeAttribute('lengthAdjust');
+        if (line.getComputedTextLength() <= room) continue;
+        line.setAttribute('textLength', room);
+        line.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+      }
+    }
+  }
+  // The web font can arrive after the first drawing.
+  void document.fonts?.ready.then(() => figure.isConnected && fitLabels());
+
   function select(node, source, { scroll = true } = {}) {
     for (const other of scroller.querySelectorAll('g.node.toc-node-selected')) other.classList.remove('toc-node-selected');
     node.classList.add('toc-node-selected');
@@ -319,9 +327,16 @@ export function theoryDiagram(record, { subject = 'project' } = {}) {
         && loopDiagram(record, loop, { compact: nextDirection === 'TD', column: columnWidth(nextDirection), interactive }))
         : await mermaidDiagram(nextDirection);
       if (!diagram) return;
+      // A redraw replaces every box: remember which one was selected and
+      // which had focus, and give both back to the new drawing.
+      const selected = nodeIndex(scroller.querySelector('g.node.toc-node-selected'));
+      const focused = scroller.contains(document.activeElement) ? nodeIndex(document.activeElement.closest('g.node')) : undefined;
       scroller.replaceChildren(diagram);
       scroller.dataset.direction = columnWidth(nextDirection) ? 'column' : nextDirection;
       scroller.hidden = false;
+      boxFor(selected)?.classList.add('toc-node-selected');
+      boxFor(focused)?.focus({ preventScroll: true });
+      if (loop) fitLabels();
       status.textContent = '';
       // It opens at the start, where the story begins. "Where it ends" names
       // the impact above, and "Show the end" scrolls to it.
@@ -357,7 +372,8 @@ export function theoryDiagram(record, { subject = 'project' } = {}) {
     if (!entry.contentRect.width) return;
     updateCaption();
     // A loop too wide for its space is drawn tall, to the space's width.
-    const nextDirection = loop && entry.contentRect.width < COLUMN_BELOW ? `column ${Math.floor(entry.contentRect.width)}`
+    // Its width goes in steps of 8px, so a small change of width doesn't redraw it.
+    const nextDirection = loop && entry.contentRect.width < COLUMN_BELOW ? `column ${Math.floor(entry.contentRect.width / COLUMN_STEP) * COLUMN_STEP}`
       : matchMedia('(width > 720px)').matches ? 'LR' : 'TD';
     if (direction === nextDirection) return;
     direction = nextDirection;
