@@ -267,6 +267,108 @@ test('removing the guild asks first; Your projects then offers a new one and kee
   expect(account.getRecord(supportsCollection, supportKey)).toBeTruthy();
 });
 
+// Removing a guild removes its theories of change with it (itfti-server#103).
+const guildTheoryKeys = ['3mwcj3b6uak4a', '3mwcj3b6uak4b'];
+const guildTheoryRecord = (account, cid, fields = {}) => ({
+  ...mapleDraft.theoryOfChange, $type: theoryCollection, view: 'stated',
+  project: { uri: `at://${owner}/${groupCollection}/self`, cid }, createdAt: '2026-12-01T10:00:00.000Z', ...fields,
+});
+
+test('removing a guild lists its theories of change first and deletes them before the guild', async ({ page, mockAccount }) => {
+  // The project page's own theories stay.
+  const account = await mockAccount({ existing: true, withTheories: true });
+  const { cid } = account.store(groupCollection, 'self', guildRecord);
+  const earlier = account.store(theoryCollection, guildTheoryKeys[0], guildTheoryRecord(account, cid, { title: 'How Lantern Guild began' }));
+  const newer = account.store(theoryCollection, guildTheoryKeys[1],
+    guildTheoryRecord(account, cid, { title: 'How Lantern Guild keeps going', createdAt: '2026-12-10T10:00:00.000Z' }));
+  const projectTheories = account.listRecords(theoryCollection).length - 2;
+  await page.goto('/projects/guild');
+  await namedButton(page, 'Remove guild').click();
+  const question = page.locator('.guild-remove');
+  await expect(question.locator('p').first()).toHaveText('This also removes its 2 theories of change and flywheels:');
+  await expect(question.locator('li')).toHaveText(['How Lantern Guild keeps going', 'How Lantern Guild began']);
+  await expect(question.getByText('Delete your guild page from your account? Its supports stay until you remove them.', { exact: true })).toBeVisible();
+  await expect(namedButton(question, 'Remove guild')).toBeFocused();
+  expect(account.writes).toEqual([]);
+  await namedButton(question, 'Remove guild').click();
+  await expect(page).toHaveURL('/projects/edit');
+  await expect(guildSection(page).getByText('Removed from your account.', { exact: true })).toBeVisible();
+  expect(account.writes).toEqual([
+    { action: 'deleteRecord', body: { repo: owner, collection: theoryCollection, rkey: guildTheoryKeys[1], swapRecord: newer.cid } },
+    { action: 'deleteRecord', body: { repo: owner, collection: theoryCollection, rkey: guildTheoryKeys[0], swapRecord: earlier.cid } },
+    { action: 'deleteRecord', body: { repo: owner, collection: groupCollection, rkey: 'self', swapRecord: cid } },
+  ]);
+  expect(account.listRecords(theoryCollection)).toHaveLength(projectTheories);
+});
+
+test('removing a guild with one theory names it in a sentence, as a flywheel when it is one', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  const { cid } = account.store(groupCollection, 'self', guildRecord);
+  account.store(theoryCollection, guildTheoryKeys[0], guildTheoryRecord(account, cid, { title: 'How Lantern Guild began' }));
+  await page.goto('/projects/guild');
+  await namedButton(page, 'Remove guild').click();
+  const question = page.locator('.guild-remove');
+  await expect(question.locator('p').first()).toHaveText('This also removes its theory of change: How Lantern Guild began');
+  await expect(question.locator('li')).toHaveCount(0);
+  await namedButton(question, 'Keep it').click();
+  // Asked again, the list is read again.
+  account.store(theoryCollection, guildTheoryKeys[0], guildTheoryRecord(account, cid, { title: 'How Lantern Guild turns', focus: 'flywheel' }));
+  await namedButton(page, 'Remove guild').click();
+  await expect(question.locator('p').first()).toHaveText('This also removes its flywheel: How Lantern Guild turns');
+  expect(account.writes).toEqual([]);
+});
+
+test('a theory that can’t be deleted leaves the guild and the rest in place', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  const { cid } = account.store(groupCollection, 'self', guildRecord);
+  account.store(theoryCollection, guildTheoryKeys[0], guildTheoryRecord(account, cid, { title: 'How Lantern Guild began' }));
+  account.store(theoryCollection, guildTheoryKeys[1],
+    guildTheoryRecord(account, cid, { title: 'How Lantern Guild keeps going', createdAt: '2026-12-10T10:00:00.000Z' }));
+  await page.goto('/projects/guild');
+  await namedButton(page, 'Remove guild').click();
+  const question = page.locator('.guild-remove');
+  await expect(question.locator('li')).toHaveCount(2);
+  // The first one changed elsewhere after the question was asked.
+  account.store(theoryCollection, guildTheoryKeys[1], guildTheoryRecord(account, cid, { title: 'Edited elsewhere' }));
+  await namedButton(question, 'Remove guild').click();
+  await expect(page.getByText('This record changed elsewhere. Reload it before making another change.', { exact: true })).toBeVisible();
+  await expect(page).toHaveURL('/projects/guild');
+  // The delete reads the theory first and sees the change, so nothing is written.
+  expect(account.writes).toEqual([]);
+  expect(account.getRecord(groupCollection, 'self')).toBeTruthy();
+  expect(account.getRecord(theoryCollection, guildTheoryKeys[0])).toBeTruthy();
+  expect(account.getRecord(theoryCollection, guildTheoryKeys[1])).toBeTruthy();
+});
+
+test('a guild whose theories can’t be listed isn’t removed', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  const { cid } = account.store(groupCollection, 'self', guildRecord);
+  account.store(theoryCollection, guildTheoryKeys[0], guildTheoryRecord(account, cid, { title: 'How Lantern Guild began' }));
+  await page.goto('/projects/guild');
+  await expect(h1(page, 'Edit guild')).toBeVisible();
+  let failing = true;
+  await page.route(/\/xrpc\/com\.atproto\.repo\.listRecords\?/, (route) => (failing ? route.abort() : route.fallback()));
+  await namedButton(page, 'Remove guild').click();
+  const question = page.locator('.guild-remove');
+  await expect(question).toContainText('Couldn’t load.');
+  await expect(namedButton(question, 'Remove guild')).toHaveCount(0);
+  failing = false;
+  await namedButton(question, 'Try again').click();
+  await expect(question.locator('p').first()).toHaveText('This also removes its theory of change: How Lantern Guild began');
+  expect(account.writes).toEqual([]);
+});
+
+test('a sign-in without the theory approval is asked for it before a guild with theories is removed', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, scope: `atproto repo:org.itfti.profile repo:${projectCollection} repo:${groupCollection} repo:${supportsCollection}` });
+  const { cid } = account.store(groupCollection, 'self', guildRecord);
+  account.store(theoryCollection, guildTheoryKeys[0], guildTheoryRecord(account, cid, { title: 'How Lantern Guild began' }));
+  await page.goto('/projects/guild');
+  await namedButton(page, 'Remove guild').click();
+  await expect(page.getByText('This needs a new approval.', { exact: true })).toBeVisible();
+  await expect(namedButton(page, 'Allow access')).toBeVisible();
+  expect(account.writes).toEqual([]);
+});
+
 test('an earlier sign-in is asked for a new approval before the guild or a support can be edited', async ({ page, mockAccount }) => {
   const account = await mockAccount({ scope: noGuildScope, existing: true });
   account.store(groupCollection, 'self', guildRecord);
@@ -427,6 +529,29 @@ test('the guild holder imports a guild theory draft, previews it as the guild pa
   await expect(page.locator('.theory-waiting')).toHaveCount(0);
   expect(await keptDraft(page)).toBeNull();
   expect(account.writes).toHaveLength(2);
+});
+
+test('a guild draft whose handle can’t be looked up says so, not that it is another account’s', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  account.store(groupCollection, 'self', guildRecord);
+  await page.goto('/projects/guild/theory');
+  await expect(importForm(page).getByLabel('Guild draft JSON', { exact: true })).toBeVisible();
+  const byHandle = (handle) => ({ ...guildDraft, guildUri: `at://${handle}/${groupCollection}/self` });
+  // The network is down for the handle lookup.
+  let down = true;
+  await page.route(/\/xrpc\/com\.atproto\.identity\.resolveHandle\?/, (route) => (down ? route.abort() : route.fallback()));
+  await importDraft(page, byHandle('maple-desk.example'));
+  await expect(importForm(page).getByRole('alert')).toHaveText('Couldn’t import. Couldn’t check the guild address in this draft. Try again.');
+  await expect(page.locator('.theory-waiting')).toHaveCount(0);
+  down = false;
+  // A handle no account has, or another account's, is still the wrong guild.
+  await importDraft(page, byHandle('nobody.example'));
+  await expect(importForm(page).getByRole('alert')).toHaveText('Couldn’t import. The draft must point to the guild in your signed-in account.');
+  await importDraft(page, byHandle('reader.example'));
+  await expect(importForm(page).getByRole('alert')).toHaveText('Couldn’t import. The draft must point to the guild in your signed-in account.');
+  await importDraft(page, byHandle('maple-desk.example'));
+  await expect(page.locator('.theory-waiting')).toContainText(guildTheory.title);
+  expect(account.writes).toEqual([]);
 });
 
 test('a guild theory whose guild changed since it was loaded asks for a reload and writes nothing', async ({ page, mockAccount }) => {

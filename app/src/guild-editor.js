@@ -1,20 +1,21 @@
 import { isValidTid } from '@atproto/syntax';
-import { hasGuildScope, newProjectKey } from './api.js';
+import { hasGuildScope, hasGuildTheoryScope, newProjectKey } from './api.js';
 import { areasField } from './area-view.js';
 import { APP_ORIGIN, DEFAULT_ORIGIN } from './config.js';
 import {
   badge, button, buttonGroup, buttonLink, clearFieldError, el, field, link, notice, showFieldError, supportLinkField,
 } from './dom.js';
 import { toEvidence } from './evidence.js';
+import { theoryKind } from './flywheel.js';
 import { recordsEqual } from './profile.js';
-import { PROJECT, projectPageHolder, projectPath } from './projects.js';
+import { PROJECT, projectPageHolder, projectPath, theoriesForPage } from './projects.js';
 import { loadFailed } from './project-view.js';
 import {
   changeFieldRows, collectProjectFields, editorHeading, fieldsFromProject, linksSection, PROJECTS_PATH,
   publicationConfirmation, reportsSection,
 } from './project-form.js';
 import {
-  endSupportRecord, GUILD_THEORY_EDIT_PATH, guildName, guildPath, makeGroupRecord, makeSupportRecord, monthOf, resolveSupportProject,
+  endSupportRecord, GUILD_THEORY_EDIT_PATH, guildName, guildPath, guildRecordUri, makeGroupRecord, makeSupportRecord, monthOf, resolveSupportProject,
   sortSupports, SupportFieldError, supportedPage, supportEnded, supportProjectRef,
 } from './guilds.js';
 import { guildByline, guildDetails, readSupportedPage, supportItem, supportList } from './guild-view.js';
@@ -222,6 +223,9 @@ export async function editGuild(main, context) {
   let form = null;
   let candidate = null; // { record, holder }
   let removing = false;
+  // The guild's theory versions, removed with it: null while they load,
+  // false when they couldn't be listed.
+  let removalTheories = null;
   let working = false;
   let published = false;
   let mustReload = false;
@@ -318,9 +322,20 @@ export async function editGuild(main, context) {
   }
 
   // Your projects says what happened, and offers a new guild.
+  // The guild's theories go first, so a failure leaves none of them without
+  // their guild: deleting a theory reads the theory, never the guild record.
   async function remove() {
+    if (!removalTheories) return;
     let removed = false;
+    const theories = removalTheories;
     await run('Removing it from your account…', async () => {
+      try {
+        for (const { key, cid } of theories) await api.deleteGuildTheory(signedIn, key, cid);
+      } catch (error) {
+        // The guild stays. Asking again lists what is still there.
+        removing = false;
+        throw error;
+      }
       await api.deleteGroup(signedIn, loaded.cid);
       if (!ownsRoute()) return;
       setDirty(false);
@@ -331,11 +346,33 @@ export async function editGuild(main, context) {
     navigate(PROJECTS_PATH);
   }
 
-  function askRemove(value) {
+  // The question waits for the guild's theories of change: every version of
+  // both kinds, since removing the guild removes them all.
+  async function askRemove(value) {
     collect();
     removing = value;
+    removalTheories = null;
     draw();
-    main.querySelector(value ? '.guild-remove .btn' : '.guild-remove-start')?.focus();
+    if (!value) {
+      main.querySelector('.guild-remove-start')?.focus();
+      return;
+    }
+    let theories = false;
+    try {
+      theories = theoriesForPage(await api.listTheories(did), guildRecordUri(did))
+        .sort((left, right) => Date.parse(right.record.createdAt) - Date.parse(left.record.createdAt) || right.key.localeCompare(left.key));
+    } catch { /* Shown as "Couldn’t load." with Try again. */ }
+    // Removing theories needs the theory approval as well as the guild's.
+    const permitted = !theories || !theories.length || await hasGuildTheoryScope(signedIn);
+    if (!ownsRoute() || !removing || working) return;
+    if (!permitted) {
+      approvalNeeded(main, 'Edit guild', context);
+      return;
+    }
+    collect();
+    removalTheories = theories;
+    draw();
+    main.querySelector('.guild-remove .btn')?.focus();
   }
 
   function preview() {
@@ -366,8 +403,26 @@ export async function editGuild(main, context) {
         button('Review before publishing', { type: 'submit' })));
   }
 
+  // What goes with the guild: one theory in a sentence, several as a list.
+  function removalTheoryLines() {
+    if (removalTheories.length === 1) {
+      const [{ record }] = removalTheories;
+      return [el('p', {}, `This also removes its ${theoryKind(record) === 'flywheel' ? 'flywheel' : 'theory of change'}: ${record.title}`)];
+    }
+    return removalTheories.length ? [
+      el('p', {}, `This also removes its ${removalTheories.length} theories of change and flywheels:`),
+      el('ul', { className: 'guild-remove-theories' }, removalTheories.map(({ record }) => el('li', {}, record.title))),
+    ] : [];
+  }
+
   function removal() {
+    if (removing && !removalTheories) {
+      return el('section', { className: 'unpublish-section guild-remove' }, removalTheories === null
+        ? el('p', { className: 'hint' }, 'Loading…')
+        : loadFailed('Couldn’t load.', () => askRemove(true)));
+    }
     return el('section', { className: 'unpublish-section guild-remove' }, removing ? [
+      ...removalTheoryLines(),
       el('p', {}, 'Delete your guild page from your account? Its supports stay until you remove them.'),
       actions(button('Remove guild', { kind: 'danger', onClick: remove }), button('Keep it', { kind: 'secondary', onClick: () => askRemove(false) })),
     ] : quietButton('Remove guild', () => askRemove(true), { className: 'guild-remove-start' }));

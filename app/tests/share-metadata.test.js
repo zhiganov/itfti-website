@@ -207,6 +207,74 @@ async function readPng(get, url) {
   return png;
 }
 
+test('a guild theory version names the theory and the guild, with its uncertainty and the handle address', async () => {
+  forgetHandle(did);
+  const group = { $type: 'org.itfti.group', kind: 'guild', name: 'Lantern <Guild>', summary: 'Keeps open methods going.\nMore detail.', createdAt: '2026-12-01T10:00:00Z' };
+  const guildTheory = { ...maple.theory, title: 'How "Lantern" works', project: { ...maple.theory.project, uri: `at://${did}/org.itfti.group/self` } };
+  const read = [];
+  const overrides = {
+    readGroup: async () => ({ record: group, cid: 'guild-cid' }),
+    readTheory: async (repo, rkey) => { read.push([repo, rkey]); return { record: guildTheory, cid: 'theory-cid' }; },
+  };
+  const get = handler({ overrides });
+  const guildPage = await pageHtml(get, '/guild/maple-desk.example');
+  for (const path of [`/guild/${encodedDid}/toc/${theoryKey}`, `/guild/Maple-Desk.Example/toc/${theoryKey}`]) {
+    const response = await get(new Request(`${origin}${path}`));
+    const result = await response.text();
+    assert.ok(result.includes('<title>How &quot;Lantern&quot; works · Lantern &lt;Guild&gt; · ItFtI</title>'), path);
+    assert.ok(result.includes('property="og:title" content="How &quot;Lantern&quot; works · Lantern &lt;Guild&gt; · ItFtI"'));
+    assert.ok(result.includes('property="og:description" content="Uncertainty: We do not know whether workshop participants later apply on their own."'));
+    assert.ok(result.includes(`<link rel="canonical" href="${origin}/guild/maple-desk.example/toc/${theoryKey}">`));
+    assert.ok(result.includes(`<meta property="og:url" content="${origin}/guild/maple-desk.example/toc/${theoryKey}">`));
+    // The guild's own card, at the version's address.
+    assert.ok(imageUrl(result).startsWith(`${origin}/share-card/guild/maple-desk.example/toc/${theoryKey}.png?v=`));
+    assert.equal(result.match(/property="og:image:alt" content="([^"]+)"/)[1], guildPage.match(/property="og:image:alt" content="([^"]+)"/)[1]);
+    assert.match(response.headers.get('content-security-policy'), /style-src 'self' 'unsafe-inline';/);
+  }
+  assert.deepEqual(read, [[did, theoryKey], [did, theoryKey]]);
+
+  // The card image is the guild's.
+  const cards = [];
+  const images = handler({ overrides, renderCard: async (card) => { cards.push(card); return fallback; } });
+  await readPng(images, imageUrl(await pageHtml(images, `/guild/maple-desk.example/toc/${theoryKey}`)));
+  await readPng(images, imageUrl(await pageHtml(images, '/guild/maple-desk.example')));
+  assert.equal(cards.length, 2);
+  assert.equal(cards[0].kind, 'guild');
+  assert.deepEqual(cards[0], cards[1]);
+
+  // Without an uncertainty: the guild summary's first line.
+  const { uncertainty, ...plain } = guildTheory;
+  const summarised = handler({ overrides: { ...overrides, readTheory: async () => ({ record: plain, cid: 'theory-cid' }) } });
+  assert.ok((await pageHtml(summarised, `/guild/maple-desk.example/toc/${theoryKey}`))
+    .includes('property="og:description" content="Keeps open methods going."'));
+});
+
+test('a guild theory address that isn’t one of the guild’s own stated theories keeps the generic share card', async () => {
+  const group = { $type: 'org.itfti.group', kind: 'guild', name: 'Lantern Guild', summary: 'Keeps open methods going.', createdAt: '2026-12-01T10:00:00Z' };
+  const guildTheory = { ...maple.theory, project: { ...maple.theory.project, uri: `at://${did}/org.itfti.group/self` } };
+  const readGroup = async () => ({ record: group });
+  let reads = 0;
+  const cases = [
+    // A project's theory, another account's guild, a reconstruction, an invalid record, none.
+    ['project theory', { readGroup, readTheory: async () => ({ record: maple.theory }) }],
+    ['another guild', { readGroup, readTheory: async () => ({ record: { ...guildTheory, project: { ...guildTheory.project, uri: 'at://did:web:other.example/org.itfti.group/self' } } }) }],
+    ['inferred', { readGroup, readTheory: async () => ({ record: { ...guildTheory, view: 'inferred' } }) }],
+    ['invalid', { readGroup, readTheory: async () => ({ record: { ...guildTheory, nodes: 'none' } }) }],
+    ['missing', { readGroup, readTheory: async () => null }],
+    ['unreadable', { readGroup, readTheory: async () => { throw new Error('Temporarily unavailable'); } }],
+    ['no guild', { readGroup: async () => ({ record: null }), readTheory: async () => ({ record: guildTheory }) }],
+  ];
+  for (const [name, overrides] of cases) {
+    assert.equal(await pageHtml(handler({ overrides }), `/guild/maple-desk.example/toc/${theoryKey}`), html, name);
+  }
+  const hidden = handler({ hidden: new Set([did]), overrides: { readGroup, readTheory: async () => { reads++; return { record: guildTheory }; } } });
+  assert.equal(await pageHtml(hidden, `/guild/maple-desk.example/toc/${theoryKey}`), html);
+  assert.equal(reads, 0);
+  for (const path of [`/guild/maple-desk.example/toc/${theoryKey}/more`, '/guild/maple-desk.example/toc/..', `/guild/maple-desk.example/other/${theoryKey}`]) {
+    assert.equal(await pageHtml(handler({ overrides: { readGroup, readTheory: async () => ({ record: guildTheory }) } }), path), html, path);
+  }
+});
+
 const allRoutes = [
   [profileUrl, 'profile', /Impact profile · @maple-desk\.example/],
   [projectUrl, 'project', /Project by @maple-desk\.example · Supported by Lantern Guild/],
