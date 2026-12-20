@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-12-20",
+    "title": "Funding from public sources",
+    "summary": "Who funds what now also lists funding reported in public sources, starting with the report Before the Shape Sets: 47 awards to 21 projects. ItFtI states each one with its evidence, marked as not confirmed by the project. A project can claim its page.",
+    "link": { "href": "https://app.itfti.org/funding", "label": "See who funds what" }
+  },
+  {
     "date": "2026-12-19",
     "title": "Who funds what",
     "summary": "A new page lists the funding projects say they were awarded, across ItFtI: funder, project, year, kind and amount as stated. Filter by funder, year or kind, or download it all as CSV or JSON. Amounts are never added up.",
