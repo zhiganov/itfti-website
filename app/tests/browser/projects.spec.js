@@ -740,7 +740,7 @@ test.describe('shared work on a group’s project page', () => {
     await mockSession(page, { scope: SCOPE });
     await mockProjectRequests(page, { group: { member: true, items, requests } });
     await page.goto(projectUrl);
-    await expect(section(page).locator('.hint')).toHaveText('Members only\u00a0· each item stays in its author’s account');
+    await expect(section(page).locator('.hint')).toHaveText('Members only\u00a0· each item stays in its author’s account · not encrypted, so don’t share secrets');
     const lines = section(page).locator('.shared-work-line');
     await expect(lines).toHaveText([
       'Contribution by @mira.example · 13 Dec 2026: one editing pass on the meeting guide (Docs, done)',

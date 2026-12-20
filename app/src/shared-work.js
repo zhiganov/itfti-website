@@ -54,10 +54,12 @@ export function sharedLine(line, name, controls = null) {
 }
 
 // The members-only note: its first sentence stands out, so private items
-// never pass for public ones on a shared screen.
+// never pass for public ones on a shared screen. Spaces give access control,
+// not confidentiality (#229): members, their account servers and apps they
+// allow can read items, so the note says not to share secrets.
 function privacyNote() {
   return el('p', { className: 'hint shared-work-private' },
-    el('strong', {}, 'Members only'), '\u00a0· each item stays in its author’s account');
+    el('strong', {}, 'Members only'), '\u00a0· each item stays in its author’s account · not encrypted, so don’t share secrets');
 }
 
 function heading() {
