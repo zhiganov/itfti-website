@@ -19,3 +19,13 @@ A new app capability ships with its connector tool, or with an itfti-server issu
 ## Live checks
 
 A new connector tool or app write is checked once against production with a test account before its issue closes. Never use the owner's real accounts for write tests. If a live check isn't possible, note it on [itfti-server#17](https://github.com/zhiganov/itfti-server/issues/17).
+
+## Working with the owner
+
+Impact to Funding's [AGENTS.md](https://github.com/zhiganov/impact-to-funding/blob/main/AGENTS.md) has the full list under "Working with the owner". These five come from mistakes made in this repository (2026-12-15 to 2026-12-19):
+
+- **Words first.** Propose the exact visitor-facing wording and get Artem's approval before building. Test each line: could a reader check this claim? "Show what changed" and "shared support" failed that test after they shipped.
+- **Design work uses the impeccable skill.** If your session doesn't have it, say so before building, and hand the work to a session that does. Don't build first and mention it later.
+- **A diagram shows relationships:** which parts talk to which, and what moves between them. Steps in boxes with arrows are a list.
+- **Shared parts change everywhere.** When you change a header, footer, name or repeated phrase, check every page that uses it.
+- **Verify on the live site after merge,** and say what you checked.
