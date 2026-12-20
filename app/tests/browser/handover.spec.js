@@ -3,7 +3,8 @@ import mapleDesk from '../fixtures/maple-desk.json' with { type: 'json' };
 import {
   fundingCollection, inferredTheoryKey, owner, projectCollection, projectKey, recentKey, theoryCollection,
 } from '../fixtures/project-requests.js';
-import { contributor, editorProjectUrl, mockProjectEditorRequests, reader } from '../fixtures/project-editor-requests.js';
+import mapleFlywheel from '../fixtures/maple-desk-flywheel.json' with { type: 'json' };
+import { contributor, editorProjectUrl, flywheelKey, mockProjectEditorRequests, reader } from '../fixtures/project-editor-requests.js';
 
 // Handing a page over: the holder offers it, the offered account starts its
 // own page from it, then the holder marks the old page moved. All accounts and
@@ -236,6 +237,161 @@ test('leaving the theory out writes only the project, with the old page’s read
   expect(account.writes[0].body.record.readings).toEqual(mapleDesk.project.readings);
 });
 
+// Fix E (itfti-server#103): a flywheel comes across by its own choice.
+const flywheelGroup = (page) => page.getByRole('group', { name: `Flywheel: ${mapleFlywheel.title}` });
+const theoryGroup = (page) => page.getByRole('group', { name: `Theory of change: ${mapleDesk.theory.title}` });
+
+async function reviewWaitingFlywheel(page) {
+  await openTab(page, 'Theory of change');
+  const waiting = page.locator('#flywheel-waiting');
+  await expect(waiting).toContainText(`Waiting: ${mapleFlywheel.title}, from your draft`);
+  await namedButton(waiting, 'Review and publish').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Preview your theory of change' })).toBeVisible();
+}
+
+test('a page with a theory of change and a flywheel offers each, and adopting both publishes the project, then both', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, withTheories: true, withFlywheel: true, signedInAs: reader });
+  offerTo(account, reader);
+  await page.goto(startUrl);
+
+  const panel = page.locator('#offered');
+  await expect(panel.locator('fieldset')).toHaveCount(2);
+  await expect(theoryGroup(page).getByRole('radio', { name: /Publish it as your project’s theory of change/ })).toBeChecked();
+  await expect(theoryGroup(page)).toContainText('You can add a theory of change later.');
+  const wheel = flywheelGroup(page);
+  await expect(wheel.getByRole('radio', { name: 'Publish it as your project’s flywheel Shows as the project’s own.', exact: true })).toBeChecked();
+  await expect(wheel.getByRole('radio', { name: 'Leave it out You can add a flywheel later.', exact: true })).not.toBeChecked();
+  await expect(wheel.getByRole('radio', { name: /Keep it as/ })).toHaveCount(0);
+  await expect(wheel.getByRole('link', { name: 'Read it (opens in a new tab)' })).toHaveAttribute('href', `/project/maple-desk.example/${projectKey}/toc/${flywheelKey}`);
+  await expect(theoryGroup(page).getByRole('link', { name: 'Read it (opens in a new tab)' })).toHaveAttribute('href', `/project/maple-desk.example/${projectKey}/toc/${recentKey}`);
+
+  await expect(tab(page, 'Theory of change')).toHaveAccessibleName('Theory of change · 2 drafts');
+  await namedButton(page, 'Review before publishing').click();
+  await approveAndPublish(page, 'Publish project');
+  await expect(page.locator('.origin-note')).toBeVisible();
+  expect(account.writes).toHaveLength(1);
+  await expect(tab(page, 'Theory of change')).toHaveAccessibleName('Theory of change · 2 drafts');
+
+  // Each has its own review and approval.
+  await reviewWaitingTheory(page, mapleDesk.theory.title);
+  await approveAndPublish(page, 'Publish theory of change');
+  await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
+  expect(account.writes).toHaveLength(2);
+  await expect(tab(page, 'Theory of change')).toHaveAccessibleName('Theory of change · 1 draft');
+  await expect(page.locator('#theory-waiting')).toHaveCount(0);
+
+  await reviewWaitingFlywheel(page);
+  await expect(page.getByText('Flywheel', { exact: true }).first()).toBeVisible();
+  await approveAndPublish(page, 'Publish theory of change');
+  await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
+  await expect(tab(page, 'Theory of change')).toHaveAccessibleName('Theory of change');
+  expect(account.writes.map(({ body }) => body.collection)).toEqual([projectCollection, theoryCollection, theoryCollection]);
+  const [projectWrite, theoryWrite, flywheelWrite] = account.writes;
+  const projectUri = `at://${reader}/${projectCollection}/${projectWrite.body.rkey}`;
+  expect(theoryWrite.body.record).toMatchObject({ view: 'stated', title: mapleDesk.theory.title });
+  expect(theoryWrite.body.record.focus ?? 'impact').not.toBe('flywheel');
+  expect(flywheelWrite.body.record).toMatchObject({ view: 'stated', focus: 'flywheel', title: mapleFlywheel.title });
+  expect(theoryWrite.body.record.project.uri).toBe(projectUri);
+  expect(flywheelWrite.body.record.project.uri).toBe(projectUri);
+  expect(flywheelWrite.body.rkey).not.toBe(theoryWrite.body.rkey);
+});
+
+test('a flywheel that fails to publish is retried on its own, and the theory of change is not written twice', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, withTheories: true, withFlywheel: true, signedInAs: reader });
+  offerTo(account, reader);
+  await page.goto(startUrl);
+  await namedButton(page, 'Review before publishing').click();
+  await approveAndPublish(page, 'Publish project');
+  await expect(page.locator('.origin-note')).toBeVisible();
+  await reviewWaitingTheory(page, mapleDesk.theory.title);
+  await approveAndPublish(page, 'Publish theory of change');
+  await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
+
+  await reviewWaitingFlywheel(page);
+  // The flywheel's write is lost once.
+  let dropped = 0;
+  await page.route('**/xrpc/com.atproto.repo.createRecord', async (route) => {
+    if (dropped++) return route.fallback();
+    return route.abort();
+  });
+  await approveAndPublish(page, 'Publish theory of change');
+  await expect(page.getByRole('heading', { level: 1, name: 'Finish publishing' })).toBeVisible();
+  await expect(page.getByText(`Theory to publish: ${mapleFlywheel.title}`)).toBeVisible();
+  expect(account.writes).toHaveLength(2);
+  await namedButton(page, 'Retry theory only').click();
+  await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
+  expect(account.writes.map(({ body }) => body.record.focus === 'flywheel')).toEqual([false, false, true]);
+  await expect(tab(page, 'Theory of change')).toHaveAccessibleName('Theory of change');
+});
+
+test('leaving the flywheel out publishes the project and one theory', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, withTheories: true, withFlywheel: true, signedInAs: reader });
+  offerTo(account, reader);
+  await page.goto(startUrl);
+  await flywheelGroup(page).getByRole('radio', { name: /Leave it out/ }).check();
+  await expect(theoryGroup(page).getByRole('radio', { name: /Publish it as your project’s theory of change/ })).toBeChecked();
+  await expect(tab(page, 'Theory of change')).toHaveAccessibleName('Theory of change · 1 draft');
+  await namedButton(page, 'Review before publishing').click();
+  await approveAndPublish(page, 'Publish project');
+  await expect(page.locator('.origin-note')).toBeVisible();
+  await openTab(page, 'Theory of change');
+  await expect(page.locator('#flywheel-waiting')).toHaveCount(0);
+  await reviewWaitingTheory(page, mapleDesk.theory.title);
+  await approveAndPublish(page, 'Publish theory of change');
+  await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
+  await expect(tab(page, 'Theory of change')).toHaveAccessibleName('Theory of change');
+  expect(account.writes.map(({ body }) => body.collection)).toEqual([projectCollection, theoryCollection]);
+  expect(account.writes[1].body.record.focus).not.toBe('flywheel');
+  expect(account.writes[0].body.record.readings).toEqual(mapleDesk.project.readings);
+});
+
+test('a page offered with only a flywheel shows only the flywheel choices', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, withFlywheel: true, signedInAs: reader });
+  offerTo(account, reader);
+  await page.goto(startUrl);
+  const panel = page.locator('#offered');
+  await expect(panel.locator('fieldset')).toHaveCount(1);
+  await expect(flywheelGroup(page)).toBeVisible();
+  await expect(panel).not.toContainText('Theory of change:');
+  await expect(panel).not.toContainText('theory of change later');
+  await expect(flywheelGroup(page).getByRole('radio', { name: /Publish it as your project’s flywheel/ })).toBeChecked();
+  // An account that doesn't run the project either can only reconstruct it.
+  await page.getByRole('checkbox', { name: "I don't run this project" }).check();
+  await expect(flywheelGroup(page).getByRole('radio', { name: 'Publish it as your reconstruction Shows as your reconstruction.', exact: true })).toBeChecked();
+  await expect(flywheelGroup(page).getByRole('radio', { name: /flywheel$/ })).toHaveCount(0);
+  await page.getByRole('checkbox', { name: "I don't run this project" }).uncheck();
+  await namedButton(page, 'Review before publishing').click();
+  await approveAndPublish(page, 'Publish project');
+  await expect(page.locator('.origin-note')).toBeVisible();
+  await reviewWaitingFlywheel(page);
+  await approveAndPublish(page, 'Publish theory of change');
+  await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
+  expect(account.writes.map(({ body }) => body.collection)).toEqual([projectCollection, theoryCollection]);
+  expect(account.writes[1].body.record).toMatchObject({ view: 'stated', focus: 'flywheel', title: mapleFlywheel.title });
+});
+
+test('a reconstructed flywheel can stay the holder’s reading, beside their reconstructed theory', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, withTheories: true, signedInAs: reader });
+  const old = account.getRecord(projectCollection, projectKey);
+  account.store(theoryCollection, flywheelKey, { ...mapleFlywheel, view: 'inferred', project: { ...mapleFlywheel.project, cid: old.cid } });
+  offerTo(account, reader, { unclaimed: true });
+  await page.goto(startUrl);
+  const wheel = flywheelGroup(page);
+  await expect(wheel).toContainText(`${holderName} wrote it from outside the project, as their view of how it works.`);
+  await expect(wheel.getByRole('radio', { name: `Keep it as ${holderName}’s reconstruction Stays in ${holderName}’s account.`, exact: true })).toBeChecked();
+  await expect(page.locator('#offered').getByRole('radio', { name: /Keep it as/ })).toHaveCount(2);
+  await expect(tab(page, 'Theory of change')).toHaveAccessibleName('Theory of change');
+  await namedButton(page, 'Review before publishing').click();
+  await approveAndPublish(page, 'Publish project');
+  await expect(page.locator('.origin-note')).toBeVisible();
+  // Both stay in the holder's account; the new page lists them as readings.
+  expect(account.writes).toHaveLength(1);
+  expect(account.writes[0].body.record.readings).toEqual([...mapleDesk.project.readings,
+    { uri: `at://${owner}/${theoryCollection}/${inferredTheoryKey}`, cid: account.getRecord(theoryCollection, inferredTheoryKey).cid },
+    { uri: `at://${owner}/${theoryCollection}/${flywheelKey}`, cid: account.getRecord(theoryCollection, flywheelKey).cid },
+  ]);
+});
+
 test('a page not offered to the account can’t be started from, and a withdrawn offer stops the publish', async ({ page, mockAccount }) => {
   const account = await mockAccount({ existing: true, signedInAs: reader });
   await page.goto(startUrl);
@@ -302,6 +458,33 @@ test('the holder marks the page moved, and the new page then says where it start
   await expect(page.locator('.record-source > h2 + p + .record-origin')).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Reconstructed by others' })).toBeVisible();
   await expect(page.getByText('Reconstructed by @maple-desk.example', { exact: true })).toBeVisible();
+});
+
+test('what stays behind counts a flywheel the new page adopted, and skips one it keeps as a reading', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true, withTheories: true, withFlywheel: true });
+  offerTo(account, reader);
+  const reading = account.getRecord(theoryCollection, inferredTheoryKey);
+  const wheel = account.getRecord(theoryCollection, flywheelKey);
+  const theirs = { $type: projectCollection, name: 'Maple Desk (own account)', movedFrom: oldUri, createdAt: '2026-12-05T10:00:00Z' };
+  // Their page keeps both as the holder's reconstructions.
+  account.store(projectCollection, newKey, { ...theirs, readings: [{ uri: reading.uri, cid: reading.cid }, { uri: wheel.uri, cid: wheel.cid }] }, reader);
+  await page.goto(editorProjectUrl);
+  await openTab(page, 'Handover and removal');
+  await namedButton(handover(page), 'Mark this page moved…').click();
+  await expect(handover(page).getByRole('checkbox', { name: 'Also remove from my account: 2 theory versions' })).toBeVisible();
+  await namedButton(handover(page), 'Not yet').click();
+
+  // Their page adopted the flywheel as its own, so the holder's copy stays behind.
+  account.store(projectCollection, newKey, { ...theirs, readings: [{ uri: reading.uri, cid: reading.cid }] }, reader);
+  await namedButton(handover(page), 'Mark this page moved…').click();
+  await expect(handover(page).getByRole('checkbox', { name: 'Also remove from my account: 3 theory versions' })).toBeVisible();
+  await namedButton(handover(page), 'Mark this page moved').click();
+  const left = page.locator('#left-behind');
+  await expect(left.getByRole('listitem')).toHaveCount(3);
+  await left.getByRole('button', { name: `Remove Theory of change: ${mapleFlywheel.title}` }).click();
+  await expect(page.getByText('Removed from your account.', { exact: true })).toBeVisible();
+  await expect(left.getByRole('listitem')).toHaveCount(2);
+  expect(account.writes[1]).toMatchObject({ action: 'deleteRecord', body: { collection: theoryCollection, rkey: flywheelKey } });
 });
 
 test('the holder isn’t offered a page that doesn’t start from theirs', async ({ page, mockAccount }) => {
