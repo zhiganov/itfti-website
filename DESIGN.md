@@ -543,8 +543,8 @@ On an unclaimed page the badge is replaced by a sentence at body size: "Stated b
 - It closes with "Something missing or wrong?", a collapsing section with three small secondary buttons: "Publish a funder file", "Report a mistake" and "Add funding to your project".
 
 #### Who funds what
-`/funding` lists awarded funding across ItFtI, as projects say (#220). It reads the server's index (`/api/funding`); nothing on it is written by funders.
-- The h1 "Who funds what", then the lede as a notice: "Awarded funding, as projects say. Not written by funders." Then two small secondary buttons, "Download CSV" and "Download JSON", for the whole list, each row with its record address.
+`/funding` lists awarded funding across ItFtI, as projects or public sources say (#220; public sources are seeded as itfti.org, see app/README.md). It reads the server's index (`/api/funding`); nothing on it is written by funders.
+- The h1 "Who funds what", then the lede as a notice: "Awarded funding, as projects or public sources say. Not written by funders." (approved 2026-12-20) Then two small secondary buttons, "Download CSV" and "Download JSON", for the whole list, each row with its record address.
 - Three filters in a row: "Funder", "Year", "Kind", each starting at "All". Funders are A to Z by name; nothing shows counts. A change reloads the list and keeps the filters in the address (`/funding?funder=…`).
 - Each row: "Funder → Project" (both links; the arrow is hidden from screen readers, which hear "funded"), then a hint line of programme · year · kind · amount, then "Stated by @handle" and the Evidence link after a middle dot. An unclaimed project's row shows only with evidence, says "Stated by Name (@handle)" at body size and carries the "Not confirmed by the project" badge.
 - Amounts show as the project stated them. No totals, no ranking, no sorting by money (decided 2026-12-19). It closes with a hint: "Only funding published on ItFtI. Amounts as stated, never added up."

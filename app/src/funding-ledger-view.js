@@ -8,7 +8,7 @@ import { amountText } from './project-view.js';
 import { evidenceLink, previewRecords } from './evidence.js';
 import { FUNDING_DOWNLOADS } from './api.js';
 
-// Who funds what (#220): awarded funding across ItFtI, as projects say. Amounts
+// Who funds what (#220): awarded funding across ItFtI, as projects or public sources say. Amounts
 // show as stated and are never added up; nothing is ranked.
 
 const text = (value, max = 1200) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
@@ -135,7 +135,7 @@ export function publicFundingLedger(main, api, { search = typeof location === 'u
   }
 
   main.append(el('h1', {}, 'Who funds what'),
-    el('p', { className: 'lede notice' }, 'Awarded funding, as projects say. Not written by funders.'),
+    el('p', { className: 'lede notice' }, 'Awarded funding, as projects or public sources say. Not written by funders.'),
     buttonGroup(
       buttonLink(FUNDING_DOWNLOADS.csv, 'Download CSV', { kind: 'secondary', size: 'sm', download: '' }),
       buttonLink(FUNDING_DOWNLOADS.json, 'Download JSON', { kind: 'secondary', size: 'sm', download: '' })),
