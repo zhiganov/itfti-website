@@ -26,8 +26,25 @@ test('the account search keys: Home, End, Escape, ArrowDown and Alt+ArrowDown, t
   const options = page.getByRole('listbox', { name: 'Matching Bluesky accounts' }).getByRole('option');
   await add.fill('example');
   await expect(options).toHaveCount(3);
+  // With nothing highlighted, and with Shift held, Home and End edit the typed text.
+  await add.press('Home');
+  await expect(page.locator('#contributors [aria-selected="true"]')).toHaveCount(0);
+  expect(await add.evaluate((input) => [input.selectionStart, input.selectionEnd])).toEqual([0, 0]);
+  await add.press('Shift+End');
+  await expect(page.locator('#contributors [aria-selected="true"]')).toHaveCount(0);
+  expect(await add.evaluate((input) => [input.selectionStart, input.selectionEnd])).toEqual([0, 7]);
+  await add.press('End');
+  await expect(add).not.toHaveAttribute('aria-activedescendant');
+  expect(await add.evaluate((input) => [input.selectionStart, input.selectionEnd])).toEqual([7, 7]);
+  // Once an option is highlighted, they move through the options.
+  await add.press('ArrowDown');
+  await expect(options.nth(0)).toHaveAttribute('aria-selected', 'true');
   await add.press('End');
   await expect(options.nth(2)).toHaveAttribute('aria-selected', 'true');
+  expect(await add.evaluate((input) => [input.selectionStart, input.selectionEnd])).toEqual([7, 7]);
+  await add.press('Shift+Home');
+  await expect(options.nth(2)).toHaveAttribute('aria-selected', 'true');
+  expect(await add.evaluate((input) => [input.selectionStart, input.selectionEnd])).toEqual([0, 7]);
   await expect(add).toHaveAttribute('aria-activedescendant', await options.nth(2).getAttribute('id'));
   await add.press('Home');
   await expect(options.nth(0)).toHaveAttribute('aria-selected', 'true');

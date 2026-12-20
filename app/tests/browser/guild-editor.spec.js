@@ -323,6 +323,7 @@ const guildUri = `at://${owner}/${groupCollection}/self`;
 const guildTheory = { ...mapleDraft.theoryOfChange, title: 'How Lantern Guild keeps open methods going' };
 const guildDraft = { format: mapleDraft.format, guildUri, theoryOfChange: guildTheory };
 const importForm = (page) => page.locator('.project-draft-import');
+const keptDraft = (page) => page.evaluate((name) => localStorage.getItem(name), `itfti.guildTheoryDraft.${owner}`);
 
 async function importDraft(page, draft, label = 'Guild draft JSON') {
   const form = importForm(page);
@@ -364,6 +365,7 @@ test('the guild holder imports a guild theory draft, previews it as the guild pa
   const waiting = page.locator('.theory-waiting');
   await expect(waiting).toContainText(`Waiting: ${guildTheory.title}, from your draft`);
   // Kept on this device until it is published or discarded.
+  expect(JSON.parse(await keptDraft(page))).toEqual(guildTheory);
   await page.reload();
   await expect(page.locator('.theory-waiting')).toContainText(guildTheory.title);
   await namedButton(page.locator('.theory-waiting'), 'Review and publish').click();
@@ -382,7 +384,12 @@ test('the guild holder imports a guild theory draft, previews it as the guild pa
   expect(action).toBe('createRecord');
   expect(body.collection).toBe(theoryCollection);
   expect(body.rkey).toMatch(tid);
-  expect(body.record).toMatchObject({ $type: theoryCollection, view: 'stated', title: guildTheory.title, project: { uri: guildUri, cid: groupCid } });
+  // The record is the draft's theory, pointed at the current guild record, and nothing else.
+  expect(body.record).toEqual({
+    ...guildTheory, $type: theoryCollection, project: { uri: guildUri, cid: groupCid }, createdAt: expect.any(String),
+  });
+  expect(Number.isNaN(Date.parse(body.record.createdAt))).toBe(false);
+  expect(await keptDraft(page)).toBeNull();
   await expect(page.locator('.project-versions').getByRole('link', { name: guildTheory.title }))
     .toHaveAttribute('href', `/guild/maple-desk.example/toc/${body.rkey}`);
   await expect(page.locator('.theory-waiting')).toHaveCount(0);
@@ -410,6 +417,16 @@ test('the guild holder imports a guild theory draft, previews it as the guild pa
   expect(account.writes.slice(1).map(({ action: kind, body: sent }) => [kind, sent.collection, sent.rkey])).toEqual([['deleteRecord', theoryCollection, body.rkey]]);
   expect(account.writes[1].body.swapRecord).toEqual(expect.any(String));
   await expect(page.getByText('No stated theory of change has been published.', { exact: true })).toBeVisible();
+
+  // A discarded draft is gone from this device too, and nothing is written for it.
+  await importDraft(page, guildDraft);
+  await expect(page.locator('.theory-waiting')).toContainText(guildTheory.title);
+  expect(JSON.parse(await keptDraft(page))).toEqual(guildTheory);
+  await namedButton(page.locator('.theory-waiting'), 'Discard').click();
+  await expect(page.getByText('Theory of change draft discarded.', { exact: true })).toBeVisible();
+  await expect(page.locator('.theory-waiting')).toHaveCount(0);
+  expect(await keptDraft(page)).toBeNull();
+  expect(account.writes).toHaveLength(2);
 });
 
 test('a guild theory whose guild changed since it was loaded asks for a reload and writes nothing', async ({ page, mockAccount }) => {

@@ -586,6 +586,16 @@ export function createApi(fetcher = boundedFetch, { reuseDidDocuments = false } 
         throw new InvalidProjectRecord('Funding must point to a project in your account.');
       }
     }
+    if (deleting && guild) {
+      // Only a theory of this account's guild goes through the guild's
+      // approval: the record at this key must be the loaded one and point
+      // at the guild record, not at a project.
+      const held = await readProjectRecord(repo, collection, rkey);
+      const subject = guildSubject(held?.record?.project?.uri);
+      if (held?.cid !== fields.swapRecord || subject?.actor !== repo || subject.key !== GROUP_KEY) {
+        throw new ProjectWriteError('This record changed elsewhere. Reload it before making another change.', { code: 'InvalidSwap', mustReload: true });
+      }
+    }
     const permitted = guild ? hasGuildTheoryScope(session) : collection === FUNDING ? hasFundingScope(session)
       : collection === CONTRIBUTION ? hasContributionScope(session) : hasProjectScope(session);
     const permissionError = () => (guild ? guildPermission() : collection === FUNDING ? fundingPermission()

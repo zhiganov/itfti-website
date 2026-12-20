@@ -262,7 +262,9 @@ export function accountField({
       return;
     }
     const last = list.children.length - 1;
-    if (event.key === 'Home' || event.key === 'End') {
+    // Home and End move through the options only once one is highlighted;
+    // before that, and with Shift held, they edit the typed text as usual.
+    if ((event.key === 'Home' || event.key === 'End') && active !== -1 && !event.shiftKey) {
       event.preventDefault();
       highlight(event.key === 'Home' ? 0 : last);
     } else if (event.key === 'ArrowDown' && event.altKey) {
