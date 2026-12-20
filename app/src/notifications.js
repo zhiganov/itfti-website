@@ -82,10 +82,15 @@ function eventRow(event, did) {
     }
     case 'claim': {
       const { person, project } = event;
-      const name = accountName(person);
+      // "Name (@handle)", so a display name alone can't pass for someone
+      // else; the name links to their profile (itfti-server#103).
+      const name = madeBy(person);
+      const displayName = person.displayName?.trim();
+      const handle = handleOf(person);
       const projectName = project.record.name;
       return {
-        text: [`${name} says they worked on `, link(projectPath(project.did, project.key), projectName), `: ${event.contribution.record.role}.`],
+        text: [link(profilePath(person.did), displayName && handle ? displayName : name), displayName && handle ? ` (${handle})` : '',
+          ' says they worked on ', link(projectPath(project.did, project.key), projectName), `: ${event.contribution.record.role}.`],
         step: buttonGroup(
           buttonLink(`${editorPath(project.key)}?contributor=${encodeURIComponent(person.did)}#contributors`, 'Name them as a contributor',
             { kind: 'secondary', size: 'sm', 'aria-label': `Name them as a contributor: ${name} on ${projectName}` }),
@@ -110,7 +115,9 @@ function eventRow(event, did) {
 // dismissed are left out.
 export async function notificationsFor(api, did) {
   const events = await notificationEvents(api, did, { dismissed: dismissedKeys(did) });
-  return events.map((event) => ({ ...event, ...eventRow(event, did) }));
+  const rows = events.map((event) => ({ ...event, ...eventRow(event, did) }));
+  if (events.claimsUnavailable) rows.claimsUnavailable = true;
+  return rows;
 }
 
 // How many events are new since this device last showed them, for the
@@ -172,10 +179,14 @@ export async function showNotifications(main, { api, did, ownsRoute, onSeen, sig
   const of = (name) => events.filter((event) => event.group === name);
   // replaceChildren would print a skipped part as "false", so leave those out.
   main.replaceChildren(...[top,
-    events.length === 0 && el('p', {}, 'Nothing needs you right now.'),
+    events.length === 0 && !events.claimsUnavailable && el('p', {}, 'Nothing needs you right now.'),
     group('step-title', 'Waiting for you', null, of('step'), fresh),
     group('others-title', 'Waiting for someone else', 'Nothing to do yet.', of('others'), fresh),
     group('claims-title', 'People who say they worked on your projects', 'Each person published this from their own account. Your page doesn’t name them yet.', of('claims'), fresh),
+    // A failed read isn't "nobody": say so, with a way to try again.
+    events.claimsUnavailable && el('p', { className: 'hint load-failed', role: 'status' },
+      'Couldn’t load people who say they worked on your projects.', ' ',
+      button('Try again', { kind: 'secondary', size: 'sm', onClick: () => showNotifications(main, { api, did, ownsRoute, onSeen, signOut, focusVisible: true }) })),
     group('listed-title', 'Projects that list your reconstruction', null, of('listed'), fresh),
     group('named-title', 'Projects that name you', null, of('named'), fresh, buttonLink(profilePath(did), 'Your profile', { kind: 'quiet' })),
     el('div', { className: 'notifications-note' },
