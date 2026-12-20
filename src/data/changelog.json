@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-20",
+    "title": "Shared work says it isn’t encrypted",
+    "summary": "Shared work is for members only, but it isn’t encrypted: members, their account servers and apps they allow can read it. The section now says so, and not to share secrets there.",
+    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/242", "label": "Pull request #242" }
+  },
+  {
+    "date": "2026-12-20",
     "title": "Funding from public sources",
     "summary": "Who funds what now also lists funding reported in public sources, starting with the report Before the Shape Sets: 47 awards to 21 projects. ItFtI states each one with its evidence, marked as not confirmed by the project. A project can claim its page.",
     "link": { "href": "https://app.itfti.org/funding", "label": "See who funds what" }
