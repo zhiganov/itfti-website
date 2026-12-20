@@ -248,3 +248,206 @@ test('a project’s own theory shows how it was made, folded under it (itfti-ser
   // A theory without a method has no such line.
   await expect(sectionNamed(page, 'Theory of change').getByText('How it was made', { exact: true })).toHaveCount(0);
 });
+
+// Minor findings of the review (itfti-server#103).
+// The turn under "more-sessions" is assessed; the condition beside it is too.
+const assessedCondition = {
+  ...flywheel,
+  links: flywheel.links.map((link) => (link.relation === 'condition' ? { ...link, support: 'partly-supported' } : link)),
+};
+// Every rectangle the drawing puts words in: boxes, and the paper under a link's words.
+const drawn = (diagram) => diagram.evaluate((scroller) => {
+  const frame = scroller.getBoundingClientRect();
+  const box = (element) => {
+    const { left, right, top, bottom } = element.getBoundingClientRect();
+    return { left, right, top, bottom, words: element.parentElement.textContent };
+  };
+  return {
+    frame: { left: frame.left, right: frame.right },
+    words: [...scroller.querySelectorAll('.toc-loop-label rect')].map(box),
+    boxes: [...scroller.querySelectorAll('g.node > rect')].map(box),
+  };
+});
+const meet = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+
+for (const width of [300, 350, 390]) {
+  test(`at ${width}px an assessed turn's words and a "partly supported" condition's don't cover each other`, async ({ page }) => {
+    await mockProjectRequests(page, { extraTheories: [[flywheelKey, assessedCondition]] });
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(projectUrl);
+    const diagram = page.getByRole('region', { name: 'Flywheel diagram' });
+    await expect(diagram.locator('svg.toc-loop-column')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    // The same words as before, however many lines they take.
+    const said = await diagram.locator('.toc-loop-label text').evaluateAll((texts) => texts.map((text) => (text.children.length
+      ? [...text.children].map((line) => line.textContent).join(' ') : text.textContent)));
+    expect(said).toEqual(['supported', 'partly supported', 'not enough evidence', 'condition, partly supported']);
+    const { frame, words, boxes } = await drawn(diagram);
+    const turn = words[2];
+    const condition = words[3];
+    expect(meet(turn, condition), JSON.stringify({ turn, condition })).toBe(false);
+    // And nothing else shares room either: no words on words, no words on a box.
+    const all = [...words, ...boxes];
+    for (const [at, one] of all.entries()) {
+      for (const other of all.slice(at + 1)) expect(meet(one, other), `${one.words} / ${other.words}`).toBe(false);
+    }
+    for (const one of all) {
+      expect(one.left, one.words).toBeGreaterThanOrEqual(frame.left - 0.5);
+      expect(one.right, one.words).toBeLessThanOrEqual(frame.right + 0.5);
+    }
+    // Each line of words is inside its paper.
+    const inside = await diagram.locator('.toc-loop-label').evaluateAll((labels) => labels.every((label) => {
+      const paper = label.querySelector('rect').getBoundingClientRect();
+      const text = label.querySelector('text').getBoundingClientRect();
+      return text.left >= paper.left - 0.5 && text.right <= paper.right + 0.5 && text.top >= paper.top - 0.5 && text.bottom <= paper.bottom + 0.5;
+    }));
+    expect(inside).toBe(true);
+    const sizes = await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth }));
+    expect(sizes.scrollWidth, JSON.stringify(sizes)).toBeLessThanOrEqual(sizes.width);
+    if (process.env.FLYWHEEL_SCREENSHOTS) {
+      mkdirSync(process.env.FLYWHEEL_SCREENSHOTS, { recursive: true });
+      await diagram.screenshot({ path: `${process.env.FLYWHEEL_SCREENSHOTS}/tall-loop-partly-supported-condition-${width}.png` });
+    }
+  });
+}
+
+// Short labels at the lexicon's limit of 40: one unbroken word, CJK, all capitals.
+const longLabels = ['Donaudampfschifffahrtsgesellschaftskapit', '東京都の図書館で毎週開かれる無料の相談会に参加する住民が少しずつ増えていく様子だ', 'COMMUNITY WORKSHOPS REACH MANY RESIDENTS',
+  'WWWWWWWWWWMMMMMMMMMMWWWWWWWWWWMMMMMMMMMM', 'https://example.org/maple-desk/attendanc', 'The library keeps the room'];
+const longWords = { ...flywheel, nodes: flywheel.nodes.map((node, at) => ({ ...node, shortLabel: longLabels[at] })) };
+
+for (const [width, shape] of [[350, 'column'], [390, 'column'], [640, 'TD'], [1440, 'LR']]) {
+  test(`at ${width}px a long unbroken, CJK or all-capitals label stays inside its box (${shape})`, async ({ page }) => {
+    await mockProjectRequests(page, { extraTheories: [[flywheelKey, longWords]] });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(projectUrl);
+    const diagram = page.getByRole('region', { name: 'Flywheel diagram' });
+    await expect(diagram.locator('svg.toc-loop')).toBeVisible();
+    await expect(diagram).toHaveAttribute('data-direction', shape);
+    await page.evaluate(() => document.fonts.ready);
+    const lines = await diagram.locator('g.toc-loop-node').evaluateAll((nodes) => nodes.flatMap((node) => {
+      const box = node.querySelector('rect').getBoundingClientRect();
+      return [...node.querySelectorAll('tspan')].map((line) => {
+        // The line's own extent: where its first letter starts and its last ends.
+        const from = line.getStartPositionOfChar(0).x;
+        const length = line.getComputedTextLength();
+        const matrix = line.getScreenCTM();
+        return { words: line.textContent, left: from * matrix.a + matrix.e - box.left, right: box.right - ((from + length) * matrix.a + matrix.e), squeezed: line.hasAttribute('textLength') };
+      });
+    }));
+    expect(lines.length).toBeGreaterThanOrEqual(10);
+    for (const line of lines) {
+      expect(line.left, JSON.stringify(line)).toBeGreaterThanOrEqual(4);
+      expect(line.right, JSON.stringify(line)).toBeGreaterThanOrEqual(4);
+    }
+    // The estimate is enough for these: only the row of the widest capitals may need drawing narrower.
+    expect(lines.filter(({ squeezed, words }) => squeezed && !/^[WM]+$/.test(words))).toEqual([]);
+    // Boxes still keep apart.
+    const { boxes } = await drawn(diagram);
+    for (const [at, one] of boxes.entries()) {
+      for (const other of boxes.slice(at + 1)) expect(meet(one, other), `${one.words} / ${other.words}`).toBe(false);
+    }
+    if (process.env.FLYWHEEL_SCREENSHOTS) {
+      mkdirSync(process.env.FLYWHEEL_SCREENSHOTS, { recursive: true });
+      await diagram.screenshot({ path: `${process.env.FLYWHEEL_SCREENSHOTS}/long-labels-${width}.png` });
+    }
+  });
+}
+
+test('a change of width keeps the selected box selected and the focused box focused', async ({ page }) => {
+  await mockProjectRequests(page, { extraTheories: flywheels });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(projectUrl);
+  const wheel = sectionNamed(page, heading);
+  const diagram = page.getByRole('region', { name: 'Flywheel diagram' });
+  const boxes = diagram.locator('g.node[role="button"]');
+  await expect(diagram.locator('svg.toc-loop-column')).toBeVisible();
+  const full = 'Outcome: Regulars start helping newcomers with their forms';
+  await boxes.nth(2).focus();
+  await page.keyboard.press('Enter');
+  await expect(wheel.locator('.toc-node-detail')).toHaveText(full);
+  const kept = async () => {
+    await expect(boxes).toHaveCount(6);
+    await expect(boxes.nth(2)).toBeFocused();
+    await expect(boxes.nth(2)).toHaveClass(/toc-node-selected/);
+    await expect(diagram.locator('g.node.toc-node-selected')).toHaveCount(1);
+    await expect(boxes.nth(2)).toHaveAttribute('aria-label', full);
+    await expect(wheel.locator('.toc-node-detail')).toHaveText(full);
+  };
+  const mark = () => diagram.locator('svg.toc-loop').evaluate((svg) => { svg.dataset.seen = 'yes'; });
+  const drawnWidth = () => diagram.locator('svg.toc-loop').evaluate((svg) => svg.viewBox.baseVal.width);
+  const before = await drawnWidth();
+  // A pixel either way doesn't redraw.
+  await mark();
+  await page.setViewportSize({ width: 391, height: 844 });
+  await page.waitForTimeout(150);
+  await expect(diagram.locator('svg.toc-loop')).toHaveAttribute('data-seen', 'yes');
+  await kept();
+  for (const width of [395, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.waitForTimeout(150);
+    await kept();
+  }
+  expect(await drawnWidth()).toBe(before);
+  // A wider space redraws the loop, and it is still the same box.
+  await mark();
+  await page.setViewportSize({ width: 430, height: 844 });
+  await expect(diagram.locator('svg.toc-loop:not([data-seen])')).toBeVisible();
+  expect(await drawnWidth()).toBeGreaterThan(before);
+  await kept();
+  // Tall to round and back.
+  await page.setViewportSize({ width: 700, height: 844 });
+  await expect(diagram).toHaveAttribute('data-direction', 'TD');
+  await kept();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(diagram).toHaveAttribute('data-direction', 'column');
+  await kept();
+  expect(await drawnWidth()).toBe(before);
+});
+
+test('four conditions beside one step are left to the general diagram', async ({ page }) => {
+  const extra = ['b', 'c', 'd'].map((id) => ({ id: `room-${id}`, kind: 'condition', label: `Another condition ${id}` }));
+  const crowded = {
+    ...flywheel,
+    nodes: [...flywheel.nodes, ...extra],
+    links: [...flywheel.links, ...extra.map(({ id }) => ({ from: id, to: 'more-sessions', support: 'not-assessed', relation: 'condition' }))],
+  };
+  await mockProjectRequests(page, { extraTheories: [[flywheelKey, crowded]] });
+  await page.goto(projectUrl);
+  const diagram = page.getByRole('region', { name: 'Flywheel diagram' });
+  await expect(diagram.locator('svg')).toBeVisible();
+  await expect(diagram.locator('svg.toc-loop')).toHaveCount(0);
+  await expect(diagram.locator('g.node[role="button"]')).toHaveCount(9);
+});
+
+test('a condition with two links to the same step draws one line', async ({ page }) => {
+  const twice = { ...flywheel, links: [...flywheel.links, { from: 'room', to: 'more-sessions', support: 'supported', relation: 'condition' }] };
+  await mockProjectRequests(page, { extraTheories: [[flywheelKey, twice]] });
+  await page.goto(projectUrl);
+  const diagram = page.getByRole('region', { name: 'Flywheel diagram' });
+  await expect(diagram.locator('svg.toc-loop')).toBeVisible();
+  await expect(diagram.locator('path.toc-loop-link')).toHaveCount(6);
+  await expect(diagram.locator('.toc-loop-label')).toHaveCount(4);
+});
+
+test('the general diagram keeps its selected, focused box when it turns from top-down to left-to-right', async ({ page }) => {
+  await mockProjectRequests(page);
+  await page.setViewportSize({ width: 700, height: 900 });
+  await page.goto(projectUrl);
+  const theory = sectionNamed(page, 'Theory of change');
+  const diagram = page.getByRole('region', { name: 'Theory of change diagram' });
+  await expect(diagram).toHaveAttribute('data-direction', 'TD');
+  const box = diagram.locator('g.node[role="button"]').nth(1);
+  const name = await box.getAttribute('aria-label');
+  await box.focus();
+  await page.keyboard.press('Enter');
+  const full = await theory.locator('.toc-node-detail').textContent();
+  expect(full).toBe(name);
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await expect(diagram).toHaveAttribute('data-direction', 'LR');
+  const selected = diagram.locator('g.node.toc-node-selected');
+  await expect(selected).toHaveCount(1);
+  await expect(selected).toHaveAttribute('aria-label', name);
+  await expect(selected).toBeFocused();
+  await expect(theory.locator('.toc-node-detail')).toHaveText(full);
+});

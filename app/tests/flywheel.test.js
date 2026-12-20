@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import mapleDesk from './fixtures/maple-desk.json' with { type: 'json' };
 import flywheel from './fixtures/maple-desk-flywheel.json' with { type: 'json' };
-import { boxEdge, columnLayout, flywheelLoop, linkWords, loopLayout, theoryKind, turnArc, wrapWords } from '../src/flywheel.js';
+import { boxEdge, columnLayout, flywheelLoop, linkWords, loopLayout, textUnits, theoryKind, turnArc, wordsOnLoop, wrapWords } from '../src/flywheel.js';
 import { theoryTitle } from '../src/project-view.js';
 import { THEORY, validateProjectRecord } from '../src/projects.js';
 import { shortNodeLabel } from '../src/toc-mermaid.mjs';
@@ -145,3 +145,200 @@ for (const width of [310, 350, 520]) {
     assert.ok(room.x - room.width / 2 > layout.centre);
   });
 }
+
+// Minor findings of the review (itfti-server#103).
+
+const unbroken = 'Donaudampfschifffahrtsgesellschaftskapit';
+const cjk = '東京都の図書館で毎週開かれる無料の相談会に参加する住民が少しずつ増えていく様子だ';
+const capitals = 'COMMUNITY WORKSHOPS REACH MANY RESIDENTS';
+const longLabels = [unbroken, cjk, capitals];
+
+test('the long labels are as long as a short label may be', () => {
+  for (const label of longLabels) assert.equal([...label].length, 40);
+});
+
+test('a word too long for a line is broken, and wide letters count for more', () => {
+  assert.deepEqual(wrapWords(unbroken, 15), ['Donaudampfschi', 'fffahrtsgesells', 'chaftskapit']);
+  assert.deepEqual(wrapWords(capitals, 15), ['COMMUNITY', 'WORKSHOPS', 'REACH MANY', 'RESIDENTS']);
+  assert.equal(textUnits('東京'), 4);
+  assert.ok(textUnits('ABC') > textUnits('abc'));
+  for (const label of [...longLabels, `see ${unbroken} here`, 'https://example.org/a/very/long/address/of/a/page']) {
+    for (const width of [8, 15, 21, 40]) {
+      const lines = wrapWords(label, width);
+      for (const line of lines) assert.ok(textUnits(line) <= width, `${line} in ${width}`);
+      // Nothing is lost or added but the breaks.
+      assert.equal(lines.join('').replaceAll(' ', ''), label.replaceAll(' ', ''));
+    }
+  }
+  // An accent stays with its letter.
+  assert.deepEqual(wrapWords('e\u0301e\u0301e\u0301e\u0301', 2), ['e\u0301e\u0301', 'e\u0301e\u0301']);
+});
+
+// Words on links, as rectangles; turned words are already taller than wide.
+const columnWords = (layout) => [...layout.turnWords, ...layout.conditions.map(({ words }) => words)].filter(Boolean);
+const apart = (shapes, message) => {
+  for (const [at, shape] of shapes.entries()) {
+    for (const other of shapes.slice(at + 1)) {
+      assert.equal(overlaps(shape, other), false, `${message}: ${shape.lines} / ${other.lines}`);
+    }
+  }
+};
+// Each line of a box, by the estimate the layout budgets with, fits between its sides.
+const linesFit = (layout, perUnit) => {
+  for (const box of [...layout.steps, ...layout.conditions]) {
+    for (const line of box.lines) assert.ok(textUnits(line) * perUnit <= box.width - 12, `${line} in ${box.width}`);
+  }
+};
+
+const wheelOf = (labels, conditions = []) => ({
+  nodes: [...labels.map((label, at) => ({ id: `s${at}`, kind: 'outcome', label, shortLabel: label })),
+    ...conditions.map(({ label = 'A condition' }, at) => ({ id: `c${at}`, kind: 'condition', label, shortLabel: label }))],
+  links: [...labels.map((_, at) => ({ from: `s${at}`, to: `s${(at + 1) % labels.length}`, support: 'not-assessed' })),
+    ...conditions.flatMap(({ steps, support = 'not-assessed' }, at) => steps.map((step) => ({ from: `c${at}`, to: `s${step}`, support, relation: 'condition' })))],
+});
+
+test('long unbroken, CJK and all-capitals labels stay inside their boxes in both layouts', () => {
+  const record = wheelOf(longLabels, longLabels.map((label, at) => ({ label, steps: [at] })));
+  const loop = flywheelLoop(record);
+  const labels = record.nodes.map(shortNodeLabel);
+  assert.deepEqual(labels.slice(0, 3), longLabels);
+  for (const compact of [false, true]) {
+    const layout = loopLayout(loop, labels, { compact });
+    linesFit(layout, compact ? 6.5 : 7);
+    apart([...layout.steps, ...layout.conditions], 'circle');
+  }
+  for (const width of [260, 300, 350, 390, 559]) {
+    const layout = columnLayout(loop, labels, { width });
+    linesFit(layout, 6.5);
+    apart([...layout.steps, ...layout.conditions, ...columnWords(layout)], `tall ${width}`);
+  }
+});
+
+for (const [turn, condition] of [['partly-supported', 'partly-supported'], ['insufficient', 'insufficient'], ['supported', 'conflicting']]) {
+  test(`in the tall loop a ${turn} turn's words and a ${condition} condition's never share room`, () => {
+    const record = { ...flywheel, links: flywheel.links.map((link) => (link.relation === 'condition' ? { ...link, support: condition }
+      : link.from === 'more-sessions' ? { ...link, support: turn } : link)) };
+    const loop = flywheelLoop(record);
+    for (let width = 260; width < 560; width++) {
+      const layout = columnLayout(loop, record.nodes.map(shortNodeLabel), { width });
+      const [room] = layout.conditions;
+      const words = layout.turnWords[3];
+      assert.equal(room.words.lines.join(' '), linkWords({ support: condition, relation: 'condition' }));
+      assert.equal(words.lines.join(' '), linkWords({ support: turn }));
+      // The turn's words end before the arrow; the condition's start after it, no wider than its box.
+      assert.ok(words.x + words.width / 2 <= layout.centre - 8, `turn at ${width}`);
+      assert.ok(room.words.x - room.words.width / 2 >= layout.centre + 8, `condition at ${width}`);
+      assert.ok(room.words.width <= room.width, `condition's words at ${width}`);
+      // On the condition's line, between the step and the condition's box.
+      const step = layout.steps[3];
+      assert.ok(room.words.y - room.words.height / 2 >= step.y + step.height / 2 + 10);
+      assert.ok(room.words.y + room.words.height / 2 <= room.y - room.height / 2 - 8);
+      apart([...layout.steps, ...layout.conditions, ...columnWords(layout)], `tall ${width}`);
+      for (const shape of columnWords(layout)) {
+        assert.ok(shape.x - shape.width / 2 >= 0 && shape.x + shape.width / 2 <= layout.viewBox.width, `${shape.lines} across at ${width}`);
+        assert.ok(shape.y - shape.height / 2 >= 0 && shape.y + shape.height / 2 <= layout.viewBox.height, `${shape.lines} down at ${width}`);
+      }
+    }
+  });
+}
+
+test('round the circle, the fixture’s words on links stay clear of each other and of every box', () => {
+  const record = { ...flywheel, links: flywheel.links.map((link) => (link.relation === 'condition' ? { ...link, support: 'partly-supported' } : link)) };
+  const loop = flywheelLoop(record);
+  for (const compact of [false, true]) {
+    const layout = loopLayout(loop, record.nodes.map(shortNodeLabel), { compact });
+    const words = [
+      ...loop.turns.map((link, at) => {
+        const arc = turnArc(layout, at);
+        return wordsOnLoop(linkWords(link), arc.middle, { compact, bounds: layout.viewBox, inside: { angle: arc.angle, radius: layout.radius } });
+      }),
+      ...layout.conditions.map((condition) => {
+        const target = layout.steps[condition.links[0].step];
+        const from = boxEdge(condition, target, 2);
+        const to = boxEdge(target, condition);
+        return wordsOnLoop(linkWords(condition.links[0].link), { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, { compact, bounds: layout.viewBox });
+      }),
+    ].filter(Boolean);
+    assert.equal(words.length, 4);
+    apart(words, 'words');
+    // A turn's words (less the paper round them) stay off every step.
+    apart([...layout.steps, ...words.slice(0, 3).map((shape) => ({ ...shape, width: shape.width - 12, height: shape.height - 4 }))], 'turn words and steps');
+  }
+});
+
+test('more than three conditions beside one step is left to the general diagram', () => {
+  const three = wheelOf(['One', 'Two', 'Three'], [{ steps: [1] }, { steps: [1] }, { steps: [1] }]);
+  assert.equal(flywheelLoop(three).conditions.length, 3);
+  const four = wheelOf(['One', 'Two', 'Three'], [{ steps: [1] }, { steps: [1] }, { steps: [1] }, { steps: [1] }]);
+  assert.equal(flywheelLoop(four), null);
+  // Three under each step is still a loop.
+  const full = wheelOf(['One', 'Two', 'Three'], [0, 1, 2].flatMap((step) => [{ steps: [step] }, { steps: [step] }, { steps: [step] }]));
+  assert.equal(flywheelLoop(full).conditions.length, 9);
+});
+
+test('two links from a condition to the same step are drawn as one', () => {
+  const record = wheelOf(['One', 'Two', 'Three'], [{ steps: [1, 1, 2, 1] }]);
+  const [condition] = flywheelLoop(record).conditions;
+  assert.deepEqual(condition.links.map(({ step }) => step), [1, 2]);
+  assert.equal(condition.links[0].link, record.links[3]);
+});
+
+// A small repeatable source of chance, so a failure can be found again.
+const chance = (seed) => () => {
+  seed = (seed * 1664525 + 1013904223) % 4294967296;
+  return seed / 4294967296;
+};
+const supports = ['supported', 'partly-supported', 'insufficient', 'conflicting', 'not-assessed'];
+const pool = ['Short', 'Regulars start helping newcomers with it', 'More residents hear about the desk', ...longLabels];
+
+test('no two boxes overlap for any loop of up to 40 nodes, round the circle or tall', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const random = chance(seed);
+    const pick = (list) => list[Math.floor(random() * list.length)];
+    const total = seed <= 4 ? 40 : 3 + Math.floor(random() * 38);
+    // seed 1: as many conditions as fit, three beside each step.
+    const count = seed === 1 ? 10 : Math.max(3, Math.min(total, 3 + Math.floor(random() * total)));
+    const beside = new Map();
+    const conditions = [];
+    for (let at = 0; at < total - count; at++) {
+      const free = [...Array(count).keys()].filter((step) => (beside.get(step) ?? 0) < 3);
+      if (!free.length) break;
+      // seed 2: all on as few steps as allowed, the hardest to keep apart.
+      const step = seed === 2 ? free[0] : pick(free);
+      beside.set(step, (beside.get(step) ?? 0) + 1);
+      const second = random() < 0.2 ? [Math.floor(random() * count)] : [];
+      conditions.push({ label: pick(pool), steps: [step, ...second], support: pick(supports) });
+    }
+    const record = wheelOf([...Array(count)].map(() => pick(pool)), conditions);
+    for (const link of record.links) if (!link.relation) link.support = pick(supports);
+    assert.ok(record.nodes.length <= 40);
+    const loop = flywheelLoop(record);
+    assert.ok(loop, `seed ${seed} is a loop`);
+    const labels = record.nodes.map(shortNodeLabel);
+    for (const compact of [false, true]) {
+      const layout = loopLayout(loop, labels, { compact });
+      apart([...layout.steps, ...layout.conditions], `seed ${seed} circle${compact ? ' compact' : ''}`);
+      for (const box of [...layout.steps, ...layout.conditions]) {
+        assert.ok([box.x, box.y, box.width, box.height].every(Number.isFinite));
+        assert.ok(box.y - box.height / 2 >= layout.viewBox.y && box.y + box.height / 2 <= layout.viewBox.y + layout.viewBox.height);
+      }
+    }
+    for (const width of [300, 350, 390, 480, 559]) {
+      const layout = columnLayout(loop, labels, { width });
+      assert.ok(layout.viewBox.width <= width, `seed ${seed} fits ${width}`);
+      apart([...layout.steps, ...layout.conditions, ...columnWords(layout)], `seed ${seed} tall ${width}`);
+      // A line that goes round the conditions above it stays right of the arrow and left of the boxes.
+      for (const condition of layout.conditions) {
+        if (!condition.stacked) continue;
+        assert.ok(condition.lineX >= layout.centre + 8 && condition.lineX < condition.x - condition.width / 2);
+      }
+    }
+  }
+});
+
+test('a line between two boxes on the same spot has a place to start', () => {
+  const shape = { x: 10, y: 20, width: 100, height: 40 };
+  assert.deepEqual(boxEdge(shape, { x: 10, y: 20 }), { x: 10, y: 20 });
+  const edge = boxEdge(shape, { x: 10, y: 20.5 }, 0);
+  assert.ok(Number.isFinite(edge.x) && Number.isFinite(edge.y));
+});
