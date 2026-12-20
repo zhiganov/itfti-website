@@ -166,6 +166,8 @@ export const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' };
 // project's draft keeps its funding too, until the project exists.
 // The two theories a page can show: its theory of change and its flywheel.
 const THEORY_SLOTS = ['theory', 'flywheel'];
+// Words follow the kind of the record or draft, wherever it waits.
+const isWheel = (theory) => theoryKind(theory) === 'flywheel';
 const projectDraftKey = (did, key) => `itfti.projectDraft.${did}.${key || 'new'}`;
 
 function readProjectDraft(storageKey) {
@@ -919,7 +921,8 @@ export async function editProject(main, context, key) {
   }
 
   function waitingParts(funding = fundingEditor ? fundingEditor.waiting() : stagedFunding.length) {
-    return [(stagedTheory || stagedFlywheel) && 'your theory of change',
+    const kinds = THEORY_SLOTS.map(stagedIn).filter(Boolean).map(isWheel);
+    return [kinds.includes(false) && 'your theory of change', kinds.includes(true) && 'your flywheel',
       funding > 0 && (funding === 1 ? '1 funding entry' : `${funding} funding entries`)].filter(Boolean);
   }
 
@@ -942,8 +945,8 @@ export async function editProject(main, context, key) {
   // A theory of change has its own review and approval, once the project exists.
   async function reviewTheory(slot = 'theory') {
     collect();
-    await run('Checking the theory of change…', async () => {
-      const theory = stagedIn(slot);
+    const theory = stagedIn(slot);
+    await run(isWheel(theory) ? 'Checking the flywheel…' : 'Checking the theory of change…', async () => {
       checkTheoryForProject(theory, loaded.record);
       theoryRecord(theory, loaded);
       const holder = loaded.record.unclaimed ? await projectPageHolder(api, did) : null;
@@ -977,12 +980,13 @@ export async function editProject(main, context, key) {
 
   function discardTheory(slot = 'theory') {
     collect();
+    const wheel = isWheel(stagedIn(slot));
     setStaged(slot, null);
     theoryCandidate = null;
     if (offered && !loaded) choices[slot] = 'leave';
     keepDraft();
     setStatus();
-    tabNotice = { tab: 'theory', text: 'Theory of change draft discarded.' };
+    tabNotice = { tab: 'theory', text: wheel ? 'Flywheel draft discarded.' : 'Theory of change draft discarded.' };
     draw();
     main.querySelector('.tab-notice .notice')?.focus();
   }
@@ -1264,7 +1268,7 @@ export async function editProject(main, context, key) {
       el('h2', { tabindex: '-1' }, 'Left in your account'),
       el('p', { className: 'hint' }, 'Hidden everywhere. You can remove them.'),
       el('ul', { className: 'plain-links' },
-        theories.map((entry) => row(`Theory of change: ${entry.record.title}`, () => removeLeftBehind('theories', entry))),
+        theories.map((entry) => row(`${isWheel(entry.record) ? 'Flywheel' : 'Theory of change'}: ${entry.record.title}`, () => removeLeftBehind('theories', entry))),
         funding.map((entry) => row(`Funding: ${entry.record.funder.name}${entry.record.year ? `, ${entry.record.year}` : ''}`,
           () => removeLeftBehind('funding', entry)))));
   }
@@ -1318,7 +1322,9 @@ export async function editProject(main, context, key) {
       el('ul', { className: 'import-parts' },
         importedDetails && row('Project details', 'Updated', goTo('details', '#name', 'project details'),
           quietButton(['Discard', srOnly(' the draft details')], () => { collect(); discardDetails(); })),
-        theory && row('Theory of change', 'Waiting', goTo('theory', stagedTheory ? '#theory-waiting' : '#flywheel-waiting', 'theory of change')),
+        theory && THEORY_SLOTS.filter(stagedIn).map((slot) => (isWheel(stagedIn(slot))
+          ? row('Flywheel', 'Waiting', goTo('theory', `#${slot}-waiting`, 'flywheel'))
+          : row('Theory of change', 'Waiting', goTo('theory', `#${slot}-waiting`, 'theory of change')))),
         funding > 0 && row(funding === 1 ? '1 funding entry' : `${funding} funding entries`, 'Waiting', goTo('funding', '#funding', 'funding'))));
   }
 
@@ -1356,7 +1362,7 @@ export async function editProject(main, context, key) {
       el('article', { className: 'project-preview' }, el('h2', { className: 'preview-project-name' }, loaded.record.name),
         holder && unclaimedNotice(loaded.record, holder, true, key ? projectPath(did, key) : ''),
         theorySection(theory, holder, { projectName: loaded.record.name })),
-      publicationConfirmation('Publish theory of change', publishTheory, backToEditing),
+      publicationConfirmation(isWheel(theory) ? 'Publish flywheel' : 'Publish theory of change', publishTheory, backToEditing),
     ];
   }
 
@@ -1469,7 +1475,7 @@ export async function editProject(main, context, key) {
     form = null;
     statusSlot = el('div', { className: 'editor-status project-editor-status', 'aria-live': 'polite' });
     const title = removed ? 'Project removed' : moved ? 'Page moved' : pendingTheory ? 'Finish publishing'
-      : candidate ? 'Preview your project' : theoryCandidate ? 'Preview your theory of change' : key ? 'Edit project' : 'New project';
+      : candidate ? 'Preview your project' : theoryCandidate ? (isWheel(theoryCandidate.theory) ? 'Preview your flywheel' : 'Preview your theory of change') : key ? 'Edit project' : 'New project';
     main.replaceChildren(heading(title, signOut), statusSlot);
     showStatus();
     // Signing in again: the drafts stay in view, and only that button works.
@@ -1507,9 +1513,10 @@ export async function editProject(main, context, key) {
       return;
     }
     if (pendingTheory) {
-      main.append(el('p', {}, `Theory to publish: ${pendingTheory.record.title}`),
-        actions(button('Retry theory only', retryTheory), publicLink,
-          button('Discard the pending theory', finishWithoutTheory, true)));
+      const wheel = isWheel(pendingTheory.record);
+      main.append(el('p', {}, `${wheel ? 'Flywheel' : 'Theory'} to publish: ${pendingTheory.record.title}`),
+        actions(button(wheel ? 'Retry flywheel only' : 'Retry theory only', retryTheory), publicLink,
+          button(wheel ? 'Discard the pending flywheel' : 'Discard the pending theory', finishWithoutTheory, true)));
       return;
     }
     if (candidate) {
