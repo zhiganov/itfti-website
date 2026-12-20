@@ -390,7 +390,8 @@ A theory of change reads like a short report. On an unclaimed page it is headed 
 3. "Main uncertainty:" in bold, then the count by support in words ("14 links, none checked against evidence yet."), with the hint "The author's judgement, not measurements." when any link is labelled.
 4. The diagram: a key of only the kinds and lines it uses, "It runs from what the project does to the change it hopes for. Tap a box to read it in full.", then "Where it ends:" naming the impact with a quiet "Show the end" button when the diagram scrolls. It opens at the start.
 5. "All links as text (N)", a collapsing section: one short line per link in the diagram's words; each unfolds to its full wording, how, assumptions and evidence. It is the diagram's text alternative and opens by itself if the diagram can't be drawn.
-6. On a reconstruction, "How it was reconstructed", a collapsing section: who, the record's method, the sources it cites. Asking for an unclaimed page is in the page's notice, not here (see Unclaimed page attribution).
+6. "How it was made", a collapsing section, on a project's or guild's own theory that has a `method`: the method text. Nothing is published that the page and the preview don't show. A reconstruction keeps "How it was reconstructed".
+7. On a reconstruction, "How it was reconstructed", a collapsing section: who, the record's method, the sources it cites. Asking for an unclaimed page is in the page's notice, not here (see Unclaimed page attribution).
 
 Visible support words are supported, partly supported, not enough evidence, evidence conflicts and not checked yet. Prose here keeps a 60ch measure.
 
@@ -625,7 +626,8 @@ Handover rows use the same steps as Your projects (`app/src/handovers.js`). Rows
 ##### People who say they worked on your projects
 People who published an `org.itfti.contribution` record pointing at a page you hold, which the page doesn't name yet (#202). The index serves them (`/api/contributions?holder=`); the app checks each record again and checks the live page, so a person the page now names, a moved page, a hidden contributor or a taken-down account doesn't show.
 - Hint under the h2: "Each person published this from their own account. Your page doesn't name them yet."
-- Each row: "[Name] says they worked on [project]: [role]." with the project as the link and the date under it, then a small secondary "Name them as a contributor" and a quiet small "Dismiss". Both carry the person and project in their accessible names.
+- Each row: "[Name] (@handle) says they worked on [project]: [role]." The name links to the person's profile, so a display name alone can't pass for someone else; with no display name the row starts with the @handle. The project is a link too, with the date under it, then a small secondary "Name them as a contributor" and a quiet small "Dismiss". Both carry the person and project in their accessible names.
+- A failed read of this list isn't shown as nobody: a status line says "Couldn’t load people who say they worked on your projects." with a small secondary "Try again", and "Nothing needs you right now." is left out. A person dismissed for a page stays dismissed if they publish their part again (the key is the page and the person).
 - "Name them as a contributor" opens the editor at `?contributor=[DID]#contributors`: the person is added to Contributors as choosing them from the search would, focus lands on the field, and nothing is published until the holder reviews and publishes.
 - "Dismiss" hides the row on this device only (kept by event, like seen events) and leaves "Dismissed. You can still name them from the editor." in its place, which takes focus. A dismissed record never shows as confirmed and doesn't come back here.
 - New rows count toward the navigation's number. If the index can't be read, the group doesn't show and nothing says so.

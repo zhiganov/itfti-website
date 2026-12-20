@@ -120,6 +120,9 @@ function theoryContent(record, { holder = null, projectName = '', subject = 'pro
     links.length > 0 && theoryDiagram(record, { subject }),
     links.length > 0 && collapse(`All links as text (${links.length})`, { className: 'toc-words' },
       el('ol', { className: 'toc-claims', 'aria-label': theoryKind(record) === 'flywheel' ? 'Flywheel in words' : 'Theory of change in words' }, links.map((entry) => linkItem(entry, sameSupport)))),
+    // The project's or guild's own theory says how it was made too, so
+    // nothing is published that the preview didn't show (itfti-server#103).
+    !holder && record.method && collapse('How it was made', { className: 'toc-method' }, el('p', {}, record.method)),
     holder && el('section', { className: 'toc-about', 'aria-label': 'About this reconstruction' },
       collapse('How it was reconstructed',
         el('p', {}, `${holder.name} wrote it from outside the project.`),

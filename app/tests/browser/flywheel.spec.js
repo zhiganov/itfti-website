@@ -235,3 +235,16 @@ test('in forced colours the loop is drawn in system colours', async ({ page }) =
   });
   expect(colours.stroke).toBe(colours.text);
 });
+
+test('a project’s own theory shows how it was made, folded under it (itfti-server#103)', async ({ page }) => {
+  const method = 'Drafted with ItF from our meeting notes. Checked by two volunteers.';
+  await mockProjectRequests(page, { extraTheories: [[flywheelKey, { ...flywheel, method }]] });
+  await page.goto(projectUrl);
+  const wheel = sectionNamed(page, heading);
+  const made = wheel.locator('details').filter({ has: page.getByText('How it was made', { exact: true }) });
+  await expect(made).toHaveCount(1);
+  await made.locator('summary').click();
+  await expect(made).toContainText(method);
+  // A theory without a method has no such line.
+  await expect(sectionNamed(page, 'Theory of change').getByText('How it was made', { exact: true })).toHaveCount(0);
+});

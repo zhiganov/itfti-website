@@ -50,11 +50,13 @@ test('a holder sees who says they worked on their page, and naming them opens th
   await expect(group.getByRole('heading', { level: 2 })).toHaveText('People who say they worked on your projects');
   await expect(group.locator('.hint').first()).toHaveText('Each person published this from their own account. Your page doesn’t name them yet.');
   await expect(group.getByRole('listitem')).toHaveCount(1);
-  await expect(group.locator('.notification > p').first()).toHaveText(`New Fictional Reader says they worked on ${name}: One editing pass on the meeting guide.`);
+  await expect(group.locator('.notification > p').first()).toHaveText(`New Fictional Reader (@reader.example) says they worked on ${name}: One editing pass on the meeting guide.`);
+  // The name links to their profile, so a display name alone can't pass for someone else (itfti-server#103).
+  await expect(group.getByRole('link', { name: 'Fictional Reader', exact: true })).toHaveAttribute('href', /^\/profile\//);
   await expect(group.getByRole('link', { name, exact: true })).toHaveAttribute('href', new RegExp(`^/project/[^/]+/${projectKey}$`));
   await expect(group.locator('time')).toHaveText('12 December 2026');
   await expect(page.getByText('Nothing needs you right now.')).toHaveCount(0);
-  const nameThem = group.getByRole('link', { name: `Name them as a contributor: Fictional Reader on ${name}`, exact: true });
+  const nameThem = group.getByRole('link', { name: `Name them as a contributor: Fictional Reader (@reader.example) on ${name}`, exact: true });
   await expect(nameThem).toHaveText('Name them as a contributor');
   await nameThem.click();
 
@@ -105,11 +107,11 @@ test('Dismiss hides a row on this device, says so, and it stays hidden after a r
   await page.goto('/notifications');
   const group = claims(page);
   await expect(group.getByRole('listitem')).toHaveCount(2);
-  await group.getByRole('button', { name: `Dismiss Fictional Reader on ${name}`, exact: true }).click();
+  await group.getByRole('button', { name: `Dismiss Fictional Reader (@reader.example) on ${name}`, exact: true }).click();
   const said = group.getByRole('status');
   await expect(said).toHaveText('Dismissed. You can still name them from the editor.');
   await expect(said).toBeFocused();
-  await expect(group).not.toContainText('Fictional Reader says');
+  await expect(group).not.toContainText('Fictional Reader (@reader.example) says');
   await page.reload();
   await expect(claims(page).getByRole('listitem')).toHaveCount(1);
   await expect(claims(page)).toContainText(`@mira.example says they worked on ${name}: Ran the spring repair day.`);
@@ -154,11 +156,18 @@ test('with nobody to suggest, the editor shows no list', async ({ page, mockAcco
   await expect(page.getByText('Say they worked on this', { exact: true })).toBeHidden();
 });
 
-test('an unreadable index shows nothing: no group, no list and no error', async ({ page, mockAccount }) => {
+test('an unreadable index says it couldn’t load on Notifications, with Try again, and the editor shows no list', async ({ page, mockAccount }) => {
   const account = await claimed(mockAccount, { contributionsIndex: 'fail' });
   await page.goto('/notifications');
-  await expect(page.getByText('Nothing needs you right now.')).toBeVisible();
+  // A failed read isn't "nobody" (itfti-server#103).
+  await expect(page.getByText('Nothing needs you right now.')).toHaveCount(0);
   await expect(claims(page)).toHaveCount(0);
+  const failed = page.getByRole('status').filter({ hasText: 'Couldn’t load people who say they worked on your projects.' });
+  await expect(failed).toBeVisible();
+  const reads = account.contributionReads.length;
+  await failed.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect.poll(() => account.contributionReads.length).toBeGreaterThan(reads);
+  await expect(failed).toBeVisible();
   await page.goto(editorProjectUrl);
   await expect(page.getByRole('combobox', { name: 'Add a contributor', exact: true })).toBeVisible();
   await expect.poll(() => account.contributionReads.length).toBeGreaterThan(1);
@@ -181,4 +190,16 @@ test('a link can pre-add only someone who says they worked on the page, and only
   await expect(page.locator('input[name="contributors"]')).toHaveValue('');
   await expect(page).toHaveURL(`${editorProjectUrl}#funding`);
   expect(account.writes).toEqual([]);
+});
+
+test('someone you dismissed doesn’t come back by publishing their part again (itfti-server#103)', async ({ page, mockAccount }) => {
+  const account = await claimed(mockAccount);
+  await page.goto('/notifications');
+  await claims(page).getByRole('button', { name: `Dismiss Fictional Reader (@reader.example) on ${name}`, exact: true }).click();
+  // The same person publishes a new record for the same page.
+  const [part] = account.listRecords(contributionCollection, reader);
+  account.store(contributionCollection, '3mwcj3b6uak9z', { ...part.value, role: 'Back again', createdAt: '2026-12-19T10:00:00Z' }, reader);
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeFocused();
+  await expect(claims(page)).toHaveCount(0);
 });

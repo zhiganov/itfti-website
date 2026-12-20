@@ -107,14 +107,14 @@ test('notificationEvents lists people who say they worked on a page you hold, as
   const events = await notificationEvents(api, HOLDER);
   assert.deepEqual(api.asked, [HOLDER]);
   assert.deepEqual(events, [{
-    type: 'claim', group: 'claims', key: `claim:${entry(1).uri}`, at: Date.parse('2026-12-01T10:00:00.000Z'),
+    type: 'claim', group: 'claims', key: `claim:${projectUri}:${person(1)}`, at: Date.parse('2026-12-01T10:00:00.000Z'),
     person: { did: person(1), handle: 'person1.example', displayName: 'Person 1' },
     project: { did: HOLDER, key: pageKey, uri: projectUri, record: { name: 'Maple Desk' } },
     contribution: { uri: entry(1).uri, record: record() },
   }]);
   // Plain data only, so the server can read the same list.
   assert.doesNotThrow(() => JSON.stringify(events));
-  assert.equal(claimKey(entry(1).uri), events[0].key);
+  assert.equal(claimKey(projectUri, person(1)), events[0].key);
 });
 
 test('notificationEvents re-checks the live page and leaves out what it names, moved pages and dismissed rows', async () => {
@@ -123,7 +123,7 @@ test('notificationEvents re-checks the live page and leaves out what it names, m
   assert.deepEqual(named.map(({ person: { did } }) => did), [person(2)]);
   const moved = await notificationEvents(fakeApi({ claims, pages: [{ key: pageKey, record: { name: 'Maple Desk', movedTo: `at://${person(0)}/${PROJECT}/${pageKey}` } }] }), HOLDER);
   assert.deepEqual(moved, []);
-  const dismissed = await notificationEvents(fakeApi({ claims }), HOLDER, { dismissed: new Set([claimKey(entry(2).uri)]) });
+  const dismissed = await notificationEvents(fakeApi({ claims }), HOLDER, { dismissed: new Set([claimKey(projectUri, person(2))]) });
   assert.deepEqual(dismissed.map(({ person: { did } }) => did), [person(1)]);
 });
 
@@ -131,7 +131,11 @@ test('notificationEvents doesn’t ask the index without a page, and an index fa
   const none = fakeApi({ pages: [], claims: [entry(1)] });
   assert.deepEqual(await notificationEvents(none, HOLDER), []);
   assert.deepEqual(none.asked, []);
-  assert.deepEqual(await notificationEvents(fakeApi({ failing: true }), HOLDER), []);
+  const failed = await notificationEvents(fakeApi({ failing: true }), HOLDER);
+  assert.deepEqual([...failed], []);
+  // A failed read isn't "nobody": the caller can say so.
+  assert.equal(failed.claimsUnavailable, true);
+  assert.equal((await notificationEvents(fakeApi({ claims: [entry(1)] }), HOLDER)).claimsUnavailable, undefined);
 });
 
 test('notificationEvents keeps the keys and groups of the other events', async () => {
