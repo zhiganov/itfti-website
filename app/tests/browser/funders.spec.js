@@ -137,7 +137,7 @@ test('who funds what lists awarded funding with amounts as stated, downloads and
   await page.goto('/funding');
   await expect(page).toHaveTitle('Who funds what · ItFtI');
   await expect(page.getByRole('heading', { level: 1, name: 'Who funds what' })).toBeVisible();
-  await expect(page.locator('.lede')).toHaveText('Awarded funding, as projects say. Not written by funders.');
+  await expect(page.locator('.lede')).toHaveText('Awarded funding, as projects or public sources say. Not written by funders.');
   await expect(page.getByRole('link', { name: 'Download CSV' })).toHaveAttribute('href', `${index}/api/funding/download.csv`);
   await expect(page.getByRole('link', { name: 'Download JSON' })).toHaveAttribute('href', `${index}/api/funding/download.json`);
   const rows = page.locator('.ledger-list > li');
