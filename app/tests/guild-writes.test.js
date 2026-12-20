@@ -243,6 +243,21 @@ test('a guild theory is written only for the current guild record, as the guildâ
   await api.deleteGuildTheory(session, KEY, NEW_CID);
   assert.deepEqual(posts[1], ['deleteRecord', { repo: DID, collection: 'org.itfti.theoryOfChange', rkey: KEY, swapRecord: NEW_CID }]);
 
+  // Deleting through the guild call: a project theory's key, a record that
+  // changed since it was loaded, or a key with nothing at it is refused
+  // before anything is sent.
+  const stale = (error) => error instanceof ProjectWriteError && error.code === 'InvalidSwap' && error.mustReload;
+  const projectTheoryKey = '3mwcj3b6uak3n';
+  records.set(uriFor('org.itfti.theoryOfChange', projectTheoryKey), { cid: CID, value: mapleDesk.theory });
+  await assert.rejects(api.deleteGuildTheory(session, projectTheoryKey, CID), stale);
+  records.set(uriFor('org.itfti.theoryOfChange', KEY), { cid: NEW_CID, value: theory });
+  await assert.rejects(api.deleteGuildTheory(session, KEY, CID), stale);
+  records.set(uriFor('org.itfti.theoryOfChange', KEY), { cid: CID, value: { ...theory, project: { uri: `at://${HOLDER}/${GROUP}/self`, cid: CID } } });
+  await assert.rejects(api.deleteGuildTheory(session, KEY, CID), stale);
+  await assert.rejects(api.deleteGuildTheory(session, '3mwcj3b6uak3p', CID), stale);
+  assert.equal(posts.length, 2);
+  assert.equal(records.has(uriFor('org.itfti.theoryOfChange', projectTheoryKey)), true);
+
   // Without the theory collection in the approval, it asks for a new one.
   const noTheory = account({ scope: `atproto repo:${GROUP} repo:${SUPPORTS}` });
   noTheory.records.set(uriFor(GROUP, 'self'), { cid: CID, value: group });

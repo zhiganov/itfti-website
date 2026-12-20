@@ -526,6 +526,43 @@ test('only a reconstruction on a page the account runs offers to import without 
   await expect(namedButton(page, 'Import without the theory')).toHaveCount(0);
 });
 
+test('a draft with only a reconstruction offers nothing to import without it', async ({ page, mockAccount }) => {
+  const account = await mockAccount({ existing: true });
+  const project = account.getRecord(projectCollection, projectKey);
+  await page.goto(editorProjectUrl);
+  await pasteDraft(page, { format: alderDraft.format, projectUri: project.uri, theoryOfChange: alderDraft.theoryOfChange });
+  await expect(importForm(page).getByRole('alert')).toHaveText(`Couldn’t import. ${INFERRED_IN_IMPORT}`);
+  await expect(namedButton(page, 'Import without the theory')).toHaveCount(0);
+  expect(account.writes).toEqual([]);
+});
+
+test('an import problem and its retry go once the draft source changes or another action starts', async ({ page, mockAccount }) => {
+  const account = await mockAccount();
+  await page.goto(newEditorUrl);
+  const alert = importForm(page).getByRole('alert');
+  const retry = namedButton(importForm(page), 'Import without the theory');
+  const refused = { ...alderDraft, project: { ...alderDraft.project, unclaimed: false } };
+  // Editing the pasted text.
+  await pasteDraft(page, refused);
+  await expect(retry).toBeVisible();
+  await page.getByLabel('Project draft JSON', { exact: true }).fill('');
+  await expect(alert).toHaveCount(0);
+  await expect(retry).toHaveCount(0);
+  // Choosing a file.
+  await pasteDraft(page, refused);
+  await expect(retry).toBeVisible();
+  await page.getByLabel('Choose a project draft', { exact: true }).setInputFiles(draftFile);
+  await expect(alert).toHaveCount(0);
+  await expect(retry).toHaveCount(0);
+  // The next import says only its own problem.
+  await namedButton(page, 'Import draft').click();
+  await expect(alert).toHaveText('Couldn’t import. Paste a draft or choose a file. Use one at a time.');
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await expect(retry).toHaveCount(0);
+  await expect(projectName(page)).toHaveValue('');
+  expect(account.writes).toEqual([]);
+});
+
 test('a theory-only import opens an existing unclaimed project and its versions can be removed', async ({ page, mockAccount }) => {
   const account = await mockAccount({ existing: true, withTheories: true });
   const previous = account.getRecord(projectCollection, projectKey);
@@ -1230,6 +1267,28 @@ test('a flywheel draft previews with a Flywheel badge and publishes a flywheel',
   expectWrites(account, ['createRecord', theoryCollection]);
   expect(account.writes[0].body.record.focus).toBe('flywheel');
   await expect(page.getByRole('heading', { name: 'Flywheel versions', exact: true })).toBeVisible();
+});
+
+test('the details preview shows the theory of change and the flywheel, as the public page does', async ({ page, mockAccount }) => {
+  await mockAccount({ existing: true, withTheories: true, withFlywheel: true });
+  await page.goto(editorProjectUrl);
+  await summary(page).fill('A new summary.');
+  await review(page);
+  const preview = page.locator('.project-preview');
+  await expect(preview.locator('.toc-section > h2')).toHaveText(['Theory of change', 'Flywheel: how each turn reinforces the next']);
+  await expect(preview.getByRole('heading', { level: 3 }).filter({ hasText: mapleFlywheel.title })).toBeVisible();
+  await expect(preview.getByRole('region', { name: 'Flywheel diagram' }).locator('svg.toc-loop')).toBeVisible();
+});
+
+test('the details preview of a page with only a flywheel shows it', async ({ page, mockAccount }) => {
+  await mockAccount({ existing: true, withFlywheel: true });
+  await page.goto(editorProjectUrl);
+  await summary(page).fill('A new summary.');
+  await review(page);
+  const preview = page.locator('.project-preview');
+  await expect(preview.locator('.toc-section > h2')).toHaveText(['Flywheel: how each turn reinforces the next']);
+  await expect(preview.getByRole('heading', { level: 3, name: mapleFlywheel.title, exact: true })).toBeVisible();
+  await expect(preview.getByRole('region', { name: 'Flywheel diagram' }).locator('svg.toc-loop')).toBeVisible();
 });
 
 test('a theory of change draft previews without a Flywheel badge', async ({ page, mockAccount }) => {

@@ -127,6 +127,9 @@ export async function editGuildTheory(main, context) {
     setWorking(true);
     setStatus(progress);
     showStatus();
+    // An earlier import problem doesn't describe this action.
+    importError = null;
+    main.querySelector('.project-import-problem')?.replaceChildren();
     const controls = [...main.querySelectorAll('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled)')];
     for (const control of controls) control.disabled = true;
     let failed = false;
@@ -340,6 +343,7 @@ export async function editGuildTheory(main, context) {
         intro: '', textLabel: 'Guild draft JSON', fileLabel: 'Choose a guild draft',
         onToggle: (event) => { if (event.target.isConnected) importOpen = event.target.open; },
         onPasteChange: (value) => { pasted = value; },
+        onSourceChange: () => { importError = null; },
       }),
       ...[importResult(), waiting(), ...versionList()].filter(Boolean),
       el('footer', { className: 'editor-account' }, el('p', {}, 'Public once published.'), accountLine));

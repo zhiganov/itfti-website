@@ -225,9 +225,16 @@ export function importProblem({ message, withoutTheory }) {
 
 // A guild's theory editor uses the same import, with its own first line (#178).
 export function draftImport({
-  pasted, open, onToggle, onImport, onPasteChange, error, intro = 'Each part goes to its own tab. You review each before publishing.',
+  pasted, open, onToggle, onImport, onPasteChange, onSourceChange = null, error, intro = 'Each part goes to its own tab. You review each before publishing.',
   textLabel = 'Project draft JSON', fileLabel = 'Choose a project draft',
 }) {
+  // An import problem is about the source it was read from: once the pasted
+  // text or the chosen file changes, it and its retry no longer apply.
+  const problem = el('div', { className: 'project-import-problem' }, error && importProblem(error));
+  const sourceChanged = () => {
+    problem.replaceChildren();
+    onSourceChange?.();
+  };
   const file = field(fileLabel, 'project-draft-file', '', {
     type: 'file', accept: '.json,application/json',
   });
@@ -238,11 +245,12 @@ export function draftImport({
   intro && el('p', {}, intro),
   el('p', {}, buttonLink(`${ITF_INSTALL_URL}#install`, ['Get ItF', srOnly(' (opens in a new tab)')], { kind: 'quiet', size: 'sm', ...NEW_TAB })),
   field(textLabel, 'project-draft-json', pasted, {
-    multiline: true, rows: '4', spellcheck: 'false', onInput: (event) => onPasteChange(event.target.value),
+    multiline: true, rows: '4', spellcheck: 'false', onInput: (event) => { sourceChanged(); onPasteChange(event.target.value); },
   }),
   file,
   uiButton('Import draft', { type: 'submit' }),
-  el('div', { className: 'project-import-problem' }, error && importProblem(error)));
+  problem);
+  file.querySelector('input').addEventListener('change', sourceChanged);
   return collapse(el('h2', {}, 'Import a draft from ItF'), { className: 'draft-import project-draft-import', open, onToggle }, form);
 }
 
@@ -661,6 +669,8 @@ export async function editProject(main, context, key) {
     setWorking(true);
     setStatus(progress);
     showStatus();
+    // setStatus dropped any import problem; take it off the page too.
+    main.querySelector('.project-import-problem')?.replaceChildren();
     const disabled = [...main.querySelectorAll('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled)')];
     for (const control of disabled) control.disabled = true;
     let handled = false;
@@ -708,6 +718,8 @@ export async function editProject(main, context, key) {
     collect();
     if (!retry) pasted = text;
     let source = retry?.source;
+    // Whether the draft holds anything besides its theory of change.
+    let hasRest = false;
     await run('Checking the draft…', async () => {
       if (!retry) {
         if (file && text.trim()) throw new Error('Paste a draft or choose a file. Use one at a time.');
@@ -716,6 +728,7 @@ export async function editProject(main, context, key) {
       }
       const draft = parseProjectDraft(source);
       if (draft.guildUri) throw new Error(GUILD_DRAFT);
+      hasRest = Boolean(draft.project || draft.funding);
       if (retry) delete draft.theoryOfChange;
       if (draft.project?.movedFrom) {
         if (key) throw new Error('A draft that starts from an offered page makes a new project. Open “New project” to import it.');
@@ -786,7 +799,7 @@ export async function editProject(main, context, key) {
       redraw: false, focus: '.project-import-result',
       onError: (error) => {
         importError = error.code === INFERRED_THEORY
-          ? { message: IMPORT_INFERRED, withoutTheory: () => importDraft('', null, { source }) }
+          ? { message: IMPORT_INFERRED, ...(hasRest && { withoutTheory: () => importDraft('', null, { source }) }) }
           : { message: error.message || 'The change could not be completed.' };
         return true;
       },
@@ -1330,7 +1343,9 @@ export async function editProject(main, context, key) {
 
   function preview() {
     const { project, holder, contributors } = candidate;
-    const theory = loaded ? projectTheories(loaded.theories, loaded.uri, project).find(({ record }) => theoryKind(record) === 'impact')?.record : undefined;
+    // What the public page shows: the newest theory of change, then the newest flywheel.
+    const theories = loaded ? projectTheories(loaded.theories, loaded.uri, project) : [];
+    const shown = ['impact', 'flywheel'].map((kind) => theories.find(({ record }) => theoryKind(record) === kind)?.record).filter(Boolean);
     const backToEditing = () => {
       candidate = null;
       draw();
@@ -1343,8 +1358,9 @@ export async function editProject(main, context, key) {
         candidate.hidden > 0 && el('p', {}, `This hides ${candidate.hidden === 1 ? '1 theory version' : `${candidate.hidden} theory versions`}.`),
         offered && !loaded && el('p', {}, `It starts from ${offered.record.name} by ${offered.holderName}. After you publish, they mark that page moved.`)),
       el('article', { className: 'project-preview' }, el('h2', { className: 'preview-project-name' }, project.name),
-        holder && unclaimedNotice(project, holder, !!theory, key ? projectPath(did, key) : ''),
-        projectDetails(project, holder), contributors, theorySection(theory, holder, { projectName: project.name })),
+        holder && unclaimedNotice(project, holder, shown.length > 0, key ? projectPath(did, key) : ''),
+        projectDetails(project, holder), contributors,
+        shown.map((record) => theorySection(record, holder, { projectName: project.name }))),
       publicationConfirmation(key ? 'Publish changes' : 'Publish project', publish, backToEditing),
     ];
   }
@@ -1560,6 +1576,7 @@ export async function editProject(main, context, key) {
           pasted, open: importOpen, onImport: importDraft, error: importError,
           onToggle: (event) => { if (event.target.isConnected) importOpen = event.target.open; },
           onPasteChange: (value) => { pasted = value; setDirty(true); },
+          onSourceChange: () => { importError = null; },
         }), importResult()),
         tabbed({
           details: form,
