@@ -1,8 +1,8 @@
 [
   {
     "date": "2026-12-20",
-    "title": "Shared work says it isn’t encrypted",
-    "summary": "Shared work is for members only, but it isn’t encrypted: members, their account servers and apps they allow can read it. The section now says so, and not to share secrets there.",
+    "title": "Before it goes public",
+    "summary": "On a project held by a group, members now get ready together before anything goes public: what each did and what the project needs. Members only, but not encrypted, so the section says not to share secrets.",
     "link": { "href": "https://github.com/zhiganov/itfti-website/pull/242", "label": "Pull request #242" }
   },
   {

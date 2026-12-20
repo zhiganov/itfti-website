@@ -7,7 +7,7 @@ import {
   needRecord, readSharedWork, SharedWorkError, updateSharedItem,
 } from './spaces.js';
 
-// "Shared work" on a project page held by an Atmosphere group (#117): the
+// "Before it goes public" (once "Shared work") on a project page held by an Atmosphere group (#117): the
 // contributions and needs its members keep in the group's org.itfti.work
 // space. Only members can read them, so the section asks the signed-in
 // account's own server for access, and says plainly when it can't.
@@ -37,13 +37,13 @@ export function sharedItem(item, now = Date.now()) {
     const role = text(value.role, 300);
     if (!role) return null;
     const details = [capital(text(value.kind, 32)), text(value.status, 32)].filter(Boolean).join(', ');
-    return { repo: item.repo, uri: item.uri, item, label: 'Contribution by', date: dateOf(value.createdAt), body: role, details };
+    return { repo: item.repo, uri: item.uri, item, label: 'What we did ·', date: dateOf(value.createdAt), body: role, details };
   }
   if (item.collection === 'org.itfti.need') {
     const summary = text(value.summary, 300);
     if (!summary) return null;
     const status = text(value.status, 32);
-    return { repo: item.repo, uri: item.uri, item, open: status === 'open', label: 'Need by', date: dateOf(value.createdAt), body: summary, details: status && status !== 'open' ? status : '' };
+    return { repo: item.repo, uri: item.uri, item, open: status === 'open', label: 'What we need ·', date: dateOf(value.createdAt), body: summary, details: status && status !== 'open' ? status : '' };
   }
   return null;
 }
@@ -63,7 +63,7 @@ function privacyNote() {
 }
 
 function heading() {
-  return el('h2', {}, 'Shared work');
+  return el('h2', {}, 'Before it goes public');
 }
 
 function signInLink(path) {
@@ -202,8 +202,8 @@ export async function showSharedWork(slot, api, groupDid, {
       failure && el('p', { role: 'alert', tabindex: '-1' }, failure),
       failure && formNode && el('div', { className: 'actions' }, button('Try again', () => formNode.requestSubmit())),
       formNode || el('div', { className: 'actions shared-work-add' },
-        button('Add contribution', () => { form = 'contribution'; typed = {}; failure = ''; render(); slot.querySelector('.shared-work-form input')?.focus(); }),
-        button('Add need', () => { form = 'need'; typed = {}; failure = ''; render(); slot.querySelector('.shared-work-form input')?.focus(); })));
+        button('Add what you did', () => { form = 'contribution'; typed = {}; failure = ''; render(); slot.querySelector('.shared-work-form input')?.focus(); }),
+        button('Add what’s needed', () => { form = 'need'; typed = {}; failure = ''; render(); slot.querySelector('.shared-work-form input')?.focus(); })));
   };
 
   const load = async () => {
