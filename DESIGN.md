@@ -236,7 +236,13 @@ The seal and headline lead into copy for builders. **Use ItF in your app** is th
 filled slab and links to the app picker. **Funders: publish with FtI** is a text
 link beside it on desktop and below it on phones. The free and open source note
 follows both actions. Funding to Impact gets its own course at the end, with its
-publishing and format links.
+publishing and format links and a Who funds what button (app.itfti.org/funding).
+It speaks to both sides (tag "For builders and funders. Format draft 0.1."): one big
+line, "Find funding that fits, or say what you fund."; a paragraph for each side, led
+by a bold "Builders." or "Funders."; the example file under the funder part; Who funds
+what, which serves both; and, in fine print, "Planned: funders confirm on ATProto what
+they funded." (approved 2026-12-20, after a funder-only version dropped builders, who
+use FtI's MCP too).
 
 ### Links
 Red, 2px underline, 0.2em offset. Hover is deep red. Focus is a 3px red outline with a 4px offset.
