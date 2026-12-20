@@ -58,7 +58,8 @@ test('a holder sees who says they worked on their page, and naming them opens th
   await expect(nameThem).toHaveText('Name them as a contributor');
   await nameThem.click();
 
-  await expect(page).toHaveURL(`${editorProjectUrl}?contributor=${encodeURIComponent(reader)}#contributors`);
+  // The one-time query is dropped once the person is added, so a reload doesn't add them again.
+  await expect(page).toHaveURL(`${editorProjectUrl}#contributors`);
   const listed = page.getByRole('list', { name: 'Contributors' });
   await expect(listed.getByRole('listitem')).toHaveCount(1);
   await expect(listed).toContainText('@reader.example');
@@ -163,4 +164,21 @@ test('an unreadable index shows nothing: no group, no list and no error', async 
   await expect.poll(() => account.contributionReads.length).toBeGreaterThan(1);
   await expect(page.getByText('Say they worked on this', { exact: true })).toBeHidden();
   await expect(page.locator('.notice-error, [role="alert"]')).toHaveCount(0);
+});
+
+test('a link can pre-add only someone who says they worked on the page, and only on the Details tab (itfti-server#103)', async ({ page, mockAccount }) => {
+  const account = await claimed(mockAccount);
+  const stranger = 'did:plc:zzzzzzzzzzzzzzzzzzzzzzzz';
+  // Someone who never said they worked on this page is not added.
+  await page.goto(`${editorProjectUrl}?contributor=${encodeURIComponent(stranger)}#contributors`);
+  await expect(page.locator('#contributors')).toBeFocused();
+  await expect(page.locator('input[name="contributors"]')).toHaveValue('');
+  await expect(page).toHaveURL(`${editorProjectUrl}#contributors`);
+  expect(await page.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; })).toBe(false);
+  // A real claimant is not added behind another tab.
+  await page.goto(`${editorProjectUrl}?contributor=${encodeURIComponent(reader)}#funding`);
+  await expect(page.locator('#funding')).toBeFocused();
+  await expect(page.locator('input[name="contributors"]')).toHaveValue('');
+  await expect(page).toHaveURL(`${editorProjectUrl}#funding`);
+  expect(account.writes).toEqual([]);
 });

@@ -306,6 +306,29 @@ test('a profile’s Projects and Named as a contributor appear together, behind 
   await expect(loading).toHaveCount(0);
 });
 
+test('a slow index doesn’t hold back a profile’s own Projects list (itfti-server#103)', async ({ page }) => {
+  await mockProjectRequests(page, { theories: false });
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route('https://mcp.itfti.org/api/projects?*', async (route) => {
+    await held;
+    await route.fulfill({ json: { cursor: null, projects: [{
+      uri: `at://${contributor}/${projectCollection}/3mwcj3b6uaaaa`, did: contributor, key: '3mwcj3b6uaaaa', handle: 'mira.example', displayName: '',
+      record: { ...mapleDesk.project, name: 'Mira’s Garden', contributors: [owner], movedTo: undefined, movedFrom: undefined },
+    }] } });
+  });
+  await page.goto(`/profile/${encodeURIComponent(owner)}`);
+  const projectsHeading = page.getByRole('heading', { name: 'Projects', exact: true });
+  const namedHeading = page.getByRole('heading', { name: 'Named as a contributor', exact: true });
+  // The index never answers, but Projects shows after a short wait.
+  await expect(projectsHeading).toBeVisible({ timeout: 6000 });
+  await expect(page.getByRole('status').filter({ hasText: 'Loading…' })).toHaveCount(0);
+  await expect(namedHeading).toBeHidden();
+  // When the index does answer, its section fills in.
+  release();
+  await expect(namedHeading).toBeVisible();
+});
+
 test('a long Named as a contributor list shows 12 at a time, and More moves focus to the first new row', async ({ page }) => {
   await mockProjectRequests(page, { theories: false });
   const keys = Array.from({ length: 15 }, (_, i) => `3mwcj3b6uab${String.fromCharCode(97 + Math.floor(i / 10))}${String.fromCharCode(97 + (i % 10))}`);

@@ -277,7 +277,7 @@ export async function readDraftFile(file) {
 }
 
 export async function editProject(main, context, key) {
-  const { api, signedIn, ownsRoute, loginAgain, reload, replaceEditorKey, setWorking, signOut } = context;
+  const { api, signedIn, ownsRoute, loginAgain, reload, replaceEditorKey, dropQuery, setWorking, signOut } = context;
   // The project form and the funding form each track their own unsaved work.
   let projectDirty = false;
   let fundingDirty = false;
@@ -1583,12 +1583,18 @@ export async function editProject(main, context, key) {
     if (!ownsRoute()) return;
   }
   draw();
-  if (contributorToAdd && !loaded?.record.movedTo && form?.isConnected) {
-    // Named as the index names them until their account's own details load.
-    const person = (await suggestedContributors).find((entry) => entry.did === contributorToAdd);
+  if (contributorToAdd) {
+    // Only someone who says they worked on this page is added, and only on the
+    // Details tab, where the list is in view: a link can't slip in any other
+    // account (itfti-server#103). Named as the index names them until their
+    // account's own details load.
+    const person = !loaded?.record.movedTo && tab === 'details' && form?.isConnected
+      ? (await suggestedContributors).find((entry) => entry.did === contributorToAdd) : null;
     if (!ownsRoute()) return;
-    main.querySelector('.contributor-picker')?.addContributor(contributorToAdd, person);
+    if (person) main.querySelector('.contributor-picker')?.addContributor(contributorToAdd, person);
     contributorToAdd = null;
+    // Used once: a reload doesn't add them again after they were removed.
+    dropQuery?.();
   }
   // Your projects links straight to a page's handover step, in its tab.
   if (key && window.location.hash === '#contributors') main.querySelector('#contributors')?.focus();
