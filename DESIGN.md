@@ -268,9 +268,13 @@ homepage release label and pinned commands share a version value.
 ### Status Lane
 A heading link over a short line, topped by an 8px rule: solid for ItF, dashed for FtI.
 
-### Homepage: Together and Your Data
-Together lists profiles, projects, guilds and mentors under solid rules, and
-groups and matchmaking under dashed rules. **Your data, open to other apps**
+### Homepage: What You Can Publish and Your Data
+**What you can publish** (id `together`, renamed from Together on 2026-12-20:
+a solo builder gets project pages too) lists profiles, projects, guilds,
+groups and mentors under solid rules, and matchmaking under a dashed rule.
+Its tagline says each record stays in its owner's account; the items say
+whose account holds a project, and that Atmosphere groups, hosted by the
+Citizen Infra Builders Club, let several people run a project or guild. **Your data, open to other apps**
 pairs an ownership list with a list of what other apps can add. Hypercerts and
 Bluesky have solid rules. Tangled and other ATProto apps have a dashed rule.
 The lists stack on phones and are followed by the account creation link.

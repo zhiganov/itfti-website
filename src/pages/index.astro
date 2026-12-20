@@ -15,10 +15,10 @@ const makes = [
 ];
 const together = [
   { rule: "rule-solid", title: "Profiles", text: "Your impact profile, in your own account. Publishing, editing and removal are tested in the app." },
-  { rule: "rule-solid", title: "Projects", text: "A page for each project, with its theory of change, funding and who it involves." },
+  { rule: "rule-solid", title: "Projects", text: "A page for each project, with its theory of change, funding and who it involves. It lives in your account, or in a group’s if you run it with others." },
   { rule: "rule-solid", title: "Guilds", text: "A guild publishes the projects it supports; their pages show who supports them." },
+  { rule: "rule-solid", title: "Groups", text: "Atmosphere groups let several people run a project or guild from one account. Members of a project’s group share work only they can see.", link: ["https://citizeninfra.org/", "Hosted by the Citizen Infra Builders Club"] },
   { rule: "rule-solid", title: "Mentors", text: "ItF helps you find mentors, including people you don't know yet, and draft a request you send. A shared pool is planned." },
-  { rule: "rule-dash", title: "Groups", text: "Projects with several members. Being tested." },
   { rule: "rule-dash", title: "Matchmaking", text: "Organisations post needs; builders find work. Format public, matching planned.", link: ["/fti/needs", "Contribution opportunities"] },
 ];
 const manifest = `{
@@ -94,8 +94,8 @@ const faq = [
 
   <section class="course together grid" id="together" aria-labelledby="together-title">
     <div class="head">
-      <h2 id="together-title">Together</h2>
-      <p class="tag rule-solid">Built on ATProto. Your records stay in your own account.</p>
+      <h2 id="together-title">What you can publish</h2>
+      <p class="tag rule-solid">Built on ATProto. Each record stays in its owner’s account.</p>
     </div>
     <div class="body">
       <ul class="ledger">
@@ -113,7 +113,7 @@ const faq = [
       <p class="tag rule-solid">Only to publish. Using ItF and reading pages need no account.</p>
     </div>
     <div class="body">
-      <p class="big">A record anyone can check of who did what, why it matters and who backs it. It lives in people’s own accounts, so no app owns it, ours included.</p>
+      <p class="big">A record anyone can check of who did what, why it matters and who backs it. It lives in its owners’ own accounts, so no app owns it, ours included.</p>
       <div class="ecosystem">
         <section aria-labelledby="own-title">
           <h3 id="own-title">You own it</h3>
