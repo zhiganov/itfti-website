@@ -17,6 +17,14 @@ change are Artem's steps, not an agent's.
 
 Source: https://atproto.com/guides/publishing-lexicons
 
+## Funding seed
+
+`data/funding-seed.json` is published as itfti.org on merge (README,
+"Seeding funding from public sources"). Add a row only from a public source,
+with an evidence link and the source's page and quote. Never estimate an
+amount or use a round's total as one funder's amount. Never add a row from
+private material or someone's say-so.
+
 ## OAuth lifecycle
 
 The pinned SDK cleans up an old session during a successful OAuth callback,

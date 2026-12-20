@@ -1,0 +1,78 @@
+# Publishes the funding rows in app/data/funding-seed.json as itfti.org, so
+# "Who funds what" shows funding that public sources report (app/README.md,
+# "Seeding funding from public sources").
+#
+# - On a pull request that touches them: checks every row makes a valid
+#   record and says what would change. Writes nothing.
+# - On merge to main: publishes what changed, then checks nothing is left
+#   to publish. It never deletes; rows taken out of the file are listed.
+#
+# It signs in with the itfti.org app password, the repository secret
+# ITFTI_LEXICON_APP_PASSWORD (the same account publishes the lexicons).
+
+name: Funding seed
+
+on:
+  pull_request:
+    paths:
+      - "app/data/funding-seed.json"
+      - "app/scripts/seed-funding.mjs"
+  push:
+    branches: [main]
+    paths:
+      - "app/data/funding-seed.json"
+      - "app/scripts/seed-funding.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: funding-seed-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: What would be published
+        run: npm run seed:funding
+
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Publish
+        env:
+          ITFTI_ACCOUNT_APP_PASSWORD: ${{ secrets.ITFTI_LEXICON_APP_PASSWORD }}
+        run: npm run seed:funding -- --publish
+      - name: Check nothing is left to publish
+        run: |
+          npm run seed:funding | tee plan.txt
+          if grep -E '^- (new|changed):' plan.txt; then
+            echo "::error::Some rows still differ from the published records."
+            exit 1
+          fi

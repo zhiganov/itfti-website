@@ -1,0 +1,1098 @@
+{
+  "statedAt": "2026-12-20T00:00:00.000Z",
+  "sources": [
+    {
+      "title": "Before the Shape Sets: Funding the Open Social Web",
+      "author": "Jen van der Meer, Reason Street, for the Modal Foundation",
+      "published": "2026-12-04",
+      "url": "https://reasonstreet.co/before-the-shape-sets/",
+      "sections": "Appendix A: Table 10 (roster) and Table 11 (Where the money comes from), with the endnotes"
+    }
+  ],
+  "projects": [
+    {
+      "id": "bluesky",
+      "name": "Bluesky",
+      "website": "https://bsky.social",
+      "summary": "Public benefit corporation that runs the main Bluesky app, the main relay and index and, for now, the identity registry of the AT Protocol."
+    },
+    {
+      "id": "tangled",
+      "name": "Tangled",
+      "website": "https://tangled.org",
+      "summary": "Social coding built on the AT Protocol: git repositories hosted on your own infrastructure, by Tangled Labs Oy in Finland."
+    },
+    {
+      "id": "graze",
+      "name": "Graze",
+      "website": "https://graze.social",
+      "summary": "Custom feed builder for Bluesky with an ad marketplace; a public benefit corporation acquired by Flipboard in August 2026."
+    },
+    {
+      "id": "germ",
+      "name": "Germ",
+      "website": "https://www.germnetwork.com",
+      "summary": "End-to-end encrypted messaging through your Bluesky handle, now the native direct messaging inside the Bluesky app."
+    },
+    {
+      "id": "openvibe",
+      "name": "Openvibe",
+      "website": "https://openvibe.social",
+      "summary": "One timeline and one composer across five open social networks, by Tweetoshi s.r.o. in Prague."
+    },
+    {
+      "id": "streamplace",
+      "name": "Streamplace",
+      "summary": "Live video on the AT Protocol, with transcoding and delivery across the Livepeer network."
+    },
+    {
+      "id": "semble",
+      "name": "Semble / Cosmik",
+      "summary": "A social knowledge tool for research trails built on the AT Protocol, fiscally sponsored by Homeworld Collective."
+    },
+    {
+      "id": "blacksky",
+      "name": "Blacksky",
+      "website": "https://blackskyweb.xyz",
+      "summary": "Moderation, governance and an independent relay for Black communities, run by Blacksky Algorithms in the US."
+    },
+    {
+      "id": "a-new-social",
+      "name": "Bridgy Fed / Bounce (A New Social)",
+      "website": "https://anew.social",
+      "summary": "Nonprofit running Bridgy Fed, a bridge to the fediverse, and Bounce, cross-protocol account migration."
+    },
+    {
+      "id": "eurosky",
+      "name": "Eurosky",
+      "website": "https://portal.eurosky.tech",
+      "summary": "European hosting and governance for the AT Protocol, with the mu microblog platform; a project of the Modal Foundation."
+    },
+    {
+      "id": "plc-directory",
+      "name": "Public Ledger of Credentials Organization",
+      "website": "https://plcred.org",
+      "summary": "Swiss association formed in September 2026 to take over the did:plc directory, the identity registry every account resolves through."
+    },
+    {
+      "id": "hubble",
+      "name": "Hubble",
+      "summary": "Public mirror of the whole AT Protocol network and exit backstop, run by the independent operator fig."
+    },
+    {
+      "id": "offprint",
+      "name": "Offprint",
+      "website": "https://offprint.app",
+      "summary": "Writing and publishing on the writer's own data server, run by a sole operator; a co-author of Standard.site."
+    },
+    {
+      "id": "leaflet",
+      "name": "Leaflet",
+      "website": "https://leaflet.pub",
+      "summary": "Social publishing platform built on the shared Standard.site lexicons; a project of Hyperlink Academy."
+    },
+    {
+      "id": "pckt",
+      "name": "pckt",
+      "website": "https://pckt.blog",
+      "summary": "Distraction-free writing and publishing, built by a sole operator; one of the three Standard.site implementers."
+    },
+    {
+      "id": "atmosphereconf",
+      "name": "ATmosphereConf",
+      "summary": "The annual AT Protocol community conference, run through the AT Protocol Community Fund."
+    },
+    {
+      "id": "at-protocol-community-fund",
+      "name": "AT Protocol Community Fund",
+      "website": "https://atprotocol.dev",
+      "summary": "Ecosystem grants and convening for the AT Protocol, fiscally hosted by the Raft Foundation, with public accounts on Open Collective."
+    },
+    {
+      "id": "northsky",
+      "name": "Northsky",
+      "website": "https://northskysocial.com",
+      "summary": "Community service co-op in British Columbia building a space around active moderation and safety for 2SLGBTQIA+ communities."
+    },
+    {
+      "id": "atmosphere-community-coop",
+      "name": "Atmosphere Community Co-Op",
+      "summary": "A co-operative in formation after two years of the AT Community Fund running the annual conference and small grants."
+    },
+    {
+      "id": "gander",
+      "name": "Gander",
+      "website": "https://gandersocial.ca",
+      "summary": "Canadian-made AT Protocol social network with verified users, data kept in Canada and community moderation."
+    },
+    {
+      "id": "roundabout",
+      "name": "Roundabout",
+      "summary": "New_ Public's town-scale project for private, place-based local conversation, with five US pilots."
+    }
+  ],
+  "entries": [
+    {
+      "project": "bluesky",
+      "funder": {
+        "name": "Neo",
+        "website": "https://neo.com"
+      },
+      "outcome": "awarded",
+      "programme": "Seed ($8m round, led)",
+      "year": 2023,
+      "kind": "equity",
+      "evidence": "https://bsky.social/about/blog/7-05-2023-business-plan",
+      "source": {
+        "page": 71,
+        "line": 2993,
+        "quote": "In Bluesky’s $8m seed, July 2023; Neo led."
+      }
+    },
+    {
+      "project": "bluesky",
+      "funder": {
+        "name": "Protocol Labs",
+        "website": "https://protocol.ai"
+      },
+      "outcome": "awarded",
+      "programme": "Seed ($8m round)",
+      "year": 2023,
+      "kind": "equity",
+      "evidence": "https://bsky.social/about/blog/7-05-2023-business-plan",
+      "source": {
+        "page": 71,
+        "line": 2997,
+        "quote": "Bluesky’s seed, July 2023; angels from Protocol Labs in Graze’s pre-seed."
+      },
+      "notes": "Strategic equity per Table 11."
+    },
+    {
+      "project": "bluesky",
+      "funder": {
+        "name": "Automattic",
+        "website": "https://automattic.com"
+      },
+      "outcome": "awarded",
+      "programme": "Seed ($8m round)",
+      "year": 2023,
+      "kind": "equity",
+      "evidence": "https://bsky.social/about/blog/7-05-2023-business-plan",
+      "source": {
+        "page": 72,
+        "line": 3026,
+        "quote": "In Bluesky’s seed, July 2023, and Openvibe’s seed"
+      },
+      "notes": "Strategic equity per Table 11."
+    },
+    {
+      "project": "bluesky",
+      "funder": {
+        "name": "Blockchain Capital",
+        "website": "https://blockchain.capital"
+      },
+      "outcome": "awarded",
+      "programme": "Series A ($15m round, led)",
+      "year": 2024,
+      "kind": "equity",
+      "evidence": "https://bsky.social/about/blog/10-24-2024-series-a",
+      "source": {
+        "page": 71,
+        "line": 2984,
+        "quote": "Led Bluesky’s Series A."
+      },
+      "notes": "Round size $15m from report note 60."
+    },
+    {
+      "project": "bluesky",
+      "funder": {
+        "name": "True Ventures",
+        "website": "https://trueventures.com"
+      },
+      "outcome": "awarded",
+      "programme": "Series A ($15m round)",
+      "year": 2024,
+      "kind": "equity",
+      "evidence": "https://bsky.social/about/blog/10-24-2024-series-a",
+      "source": {
+        "page": 71,
+        "line": 2987,
+        "quote": "Bluesky’s Series A and B."
+      }
+    },
+    {
+      "project": "bluesky",
+      "funder": {
+        "name": "Alumni Ventures",
+        "website": "https://www.av.vc"
+      },
+      "outcome": "awarded",
+      "programme": "Series A ($15m round)",
+      "year": 2024,
+      "kind": "equity",
+      "evidence": "https://bsky.social/about/blog/10-24-2024-series-a",
+      "source": {
+        "page": 71,
+        "line": 2992,
+        "quote": "Bluesky’s Series A, and a follow-on in the Series B."
+      }
+    },
+    {
+      "project": "bluesky",
+      "funder": {
+        "name": "SevenX Ventures",
+        "website": "https://www.7xvc.com"
+      },
+      "outcome": "awarded",
+      "programme": "Series A ($15m round)",
+      "year": 2024,
+      "kind": "equity",
+      "evidence": "https://bsky.social/about/blog/10-24-2024-series-a",
+      "source": {
+        "page": 71,
+        "line": 2996,
+        "quote": "In Bluesky’s Series A."
+      },
+      "notes": "The report names the funder 'SevenX'; website https://www.7xvc.com is from general knowledge, please verify."
+    },
+    {
+      "project": "bluesky",
+      "funder": {
+        "name": "Bain Capital Crypto",
+        "website": "https://baincapitalcrypto.com"
+      },
+      "outcome": "awarded",
+      "programme": "Series B ($100m round, led)",
+      "year": 2025,
+      "kind": "equity",
+      "evidence": "https://bsky.social/about/blog/03-19-2026-series-b",
+      "source": {
+        "page": 71,
+        "line": 2986,
+        "quote": "Led Bluesky’s $100m Series B."
+      },
+      "notes": "Series B closed April 2025 and was disclosed March 19, 2026 (report note 60)."
+    },
+    {
+      "project": "bluesky",
+      "funder": {
+        "name": "True Ventures",
+        "website": "https://trueventures.com"
+      },
+      "outcome": "awarded",
+      "programme": "Series B ($100m round)",
+      "year": 2025,
+      "kind": "equity",
+      "evidence": "https://bsky.social/about/blog/03-19-2026-series-b",
+      "source": {
+        "page": 71,
+        "line": 2987,
+        "quote": "Bluesky’s Series A and B."
+      },
+      "notes": "Series B closed April 2025 and was disclosed March 19, 2026 (report note 60)."
+    },
+    {
+      "project": "bluesky",
+      "funder": {
+        "name": "Alumni Ventures",
+        "website": "https://www.av.vc"
+      },
+      "outcome": "awarded",
+      "programme": "Series B ($100m round, follow-on)",
+      "year": 2025,
+      "kind": "equity",
+      "evidence": "https://bsky.social/about/blog/03-19-2026-series-b",
+      "source": {
+        "page": 71,
+        "line": 2992,
+        "quote": "Bluesky’s Series A, and a follow-on in the Series B."
+      },
+      "notes": "Series B closed April 2025 and was disclosed March 19, 2026 (report note 60)."
+    },
+    {
+      "project": "bluesky",
+      "funder": {
+        "name": "Anthos Capital",
+        "website": "https://anthoscapital.com"
+      },
+      "outcome": "awarded",
+      "programme": "Series B ($100m round)",
+      "year": 2025,
+      "kind": "equity",
+      "evidence": "https://bsky.social/about/blog/03-19-2026-series-b",
+      "source": {
+        "page": 71,
+        "line": 2988,
+        "quote": "New investor in Bluesky’s Series B."
+      },
+      "notes": "Series B closed April 2025 and was disclosed March 19, 2026 (report note 60). Funder website from general knowledge, please verify."
+    },
+    {
+      "project": "bluesky",
+      "funder": {
+        "name": "Bloomberg Beta",
+        "website": "https://www.bloombergbeta.com"
+      },
+      "outcome": "awarded",
+      "programme": "Series B ($100m round)",
+      "year": 2025,
+      "kind": "equity",
+      "evidence": "https://bsky.social/about/blog/03-19-2026-series-b",
+      "source": {
+        "page": 71,
+        "line": 2989,
+        "quote": "New investor in Bluesky’s Series B."
+      },
+      "notes": "Series B closed April 2025 and was disclosed March 19, 2026 (report note 60)."
+    },
+    {
+      "project": "bluesky",
+      "funder": {
+        "name": "Knight Foundation",
+        "website": "https://knightfoundation.org"
+      },
+      "outcome": "awarded",
+      "programme": "Series B ($100m round)",
+      "year": 2025,
+      "kind": "equity",
+      "evidence": "https://knightfoundation.org/articles/why-did-knight-foundation-invest-in-bluesky/",
+      "source": {
+        "page": 71,
+        "line": 2990,
+        "quote": "New investor in Bluesky’s Series B: a foundation taking equity rather than"
+      },
+      "notes": "Series B closed April 2025 and was disclosed March 19, 2026 (report note 60)."
+    },
+    {
+      "project": "tangled",
+      "funder": {
+        "name": "byFounders",
+        "website": "https://byfounders.vc"
+      },
+      "outcome": "awarded",
+      "programme": "Seed (€3.8m round, led)",
+      "year": 2026,
+      "kind": "equity",
+      "evidence": "https://thenextweb.com/news/europes-tangled-raises-e3-8m-from-byfounders-and-githubs-ex-ceo",
+      "source": {
+        "page": 71,
+        "line": 3010,
+        "quote": "Led Tangled’s €3.8m (about $4.5m) seed, 2026."
+      }
+    },
+    {
+      "project": "tangled",
+      "funder": {
+        "name": "Antler",
+        "website": "https://www.antler.co"
+      },
+      "outcome": "awarded",
+      "programme": "Seed (€3.8m round)",
+      "year": 2026,
+      "kind": "equity",
+      "evidence": "https://thenextweb.com/news/europes-tangled-raises-e3-8m-from-byfounders-and-githubs-ex-ceo",
+      "source": {
+        "page": 71,
+        "line": 2999,
+        "quote": "Existing investor; in Tangled’s seed, 2026."
+      }
+    },
+    {
+      "project": "tangled",
+      "funder": {
+        "name": "Bain Capital Crypto",
+        "website": "https://baincapitalcrypto.com"
+      },
+      "outcome": "awarded",
+      "programme": "Seed (€3.8m round)",
+      "year": 2026,
+      "kind": "equity",
+      "evidence": "https://thenextweb.com/news/europes-tangled-raises-e3-8m-from-byfounders-and-githubs-ex-ceo",
+      "source": {
+        "page": 71,
+        "line": 3000,
+        "quote": "In Tangled’s seed."
+      }
+    },
+    {
+      "project": "graze",
+      "funder": {
+        "name": "Betaworks",
+        "website": "https://betaworks.com"
+      },
+      "outcome": "awarded",
+      "programme": "Pre-seed ($1m round)",
+      "year": 2025,
+      "kind": "equity",
+      "evidence": "https://techcrunch.com/2025/04/16/bluesky-feed-builder-graze-raises-1m-rolls-out-ads/",
+      "source": {
+        "page": 71,
+        "line": 3001,
+        "quote": "In Graze’s $1m pre-seed, April 2025."
+      }
+    },
+    {
+      "project": "graze",
+      "funder": {
+        "name": "Salesforce Ventures",
+        "website": "https://salesforceventures.com"
+      },
+      "outcome": "awarded",
+      "programme": "Pre-seed ($1m round)",
+      "year": 2025,
+      "kind": "equity",
+      "evidence": "https://techcrunch.com/2025/04/16/bluesky-feed-builder-graze-raises-1m-rolls-out-ads/",
+      "source": {
+        "page": 71,
+        "line": 3003,
+        "quote": "In Graze’s pre-seed."
+      }
+    },
+    {
+      "project": "germ",
+      "funder": {
+        "name": "K5 Global",
+        "website": "https://k5global.com"
+      },
+      "outcome": "awarded",
+      "programme": "Pre-seed",
+      "year": 2024,
+      "kind": "equity",
+      "evidence": "https://germnetwork.com/blog/germ-announces-pre-seed-funding",
+      "source": {
+        "page": 71,
+        "line": 3012,
+        "quote": "In Germ’s pre-seed, with Mozilla Ventures and Gaingels."
+      },
+      "notes": "Year from Mozilla Ventures' announcement dated November 7, 2024 (report note 136c)."
+    },
+    {
+      "project": "germ",
+      "funder": {
+        "name": "Mozilla Ventures",
+        "website": "https://mozilla.vc"
+      },
+      "outcome": "awarded",
+      "programme": "Pre-seed",
+      "year": 2024,
+      "kind": "equity",
+      "evidence": "https://germnetwork.com/blog/germ-announces-pre-seed-funding",
+      "source": {
+        "page": 71,
+        "line": 3013,
+        "quote": "In Germ’s pre-seed."
+      },
+      "notes": "Year from Mozilla Ventures' announcement dated November 7, 2024 (report note 136c)."
+    },
+    {
+      "project": "germ",
+      "funder": {
+        "name": "Gaingels",
+        "website": "https://gaingels.com"
+      },
+      "outcome": "awarded",
+      "programme": "Pre-seed",
+      "year": 2024,
+      "kind": "equity",
+      "evidence": "https://germnetwork.com/blog/germ-announces-pre-seed-funding",
+      "source": {
+        "page": 71,
+        "line": 3012,
+        "quote": "In Germ’s pre-seed, with Mozilla Ventures and Gaingels."
+      },
+      "notes": "Gaingels appears only inside K5 Global's Table 11 row, not as its own row; the roster (Table 10) names only K5 Global and Mozilla Ventures. Check the Germ announcement lists Gaingels."
+    },
+    {
+      "project": "openvibe",
+      "funder": {
+        "name": "Automattic",
+        "website": "https://automattic.com"
+      },
+      "outcome": "awarded",
+      "programme": "Seed ($800k round)",
+      "year": 2025,
+      "kind": "equity",
+      "evidence": "https://techcrunch.com/2025/01/28/automattic-and-others-back-openvibe-an-app-thats-unifying-the-open-social-web/",
+      "source": {
+        "page": 72,
+        "line": 3026,
+        "quote": "In Bluesky’s seed, July 2023, and Openvibe’s seed"
+      },
+      "notes": "Strategic equity per Table 11. Round dated January 2025 in the roster."
+    },
+    {
+      "project": "streamplace",
+      "funder": {
+        "name": "Livepeer treasury",
+        "website": "https://livepeer.org"
+      },
+      "outcome": "awarded",
+      "programme": "Livepeer treasury proposal: Streamplace 2.0",
+      "evidence": "https://forum.livepeer.org/t/streamplace-2-0-solving-video-for-everybody-forever/2847",
+      "source": {
+        "page": 72,
+        "line": 3031,
+        "quote": "100,000 LPT to Streamplace, by community vote."
+      },
+      "notes": "Token allocation of 100,000 LPT, so no kind; amount left out because LPT is a token, not a currency. The report excludes it from its equity count."
+    },
+    {
+      "project": "semble",
+      "funder": {
+        "name": "Coefficient Giving (grants made as Open Philanthropy)",
+        "website": "https://coefficientgiving.org"
+      },
+      "outcome": "awarded",
+      "programme": "Two-year grant",
+      "year": 2025,
+      "kind": "grant",
+      "amount": {
+        "value": 500000,
+        "currency": "USD"
+      },
+      "evidence": "https://blog.cosmik.network/cosmik-grant-open-phil-astera",
+      "source": {
+        "page": 72,
+        "line": 3044,
+        "quote": "Half of Semble/Cosmik’s $1m, a two-year grant."
+      },
+      "notes": "Amount is the report's split: half of $1m. Announced August 15, 2025 as from Open Philanthropy (renamed Coefficient Giving, November 2025). Paid through fiscal sponsor Homeworld Collective."
+    },
+    {
+      "project": "semble",
+      "funder": {
+        "name": "Astera Institute",
+        "website": "https://astera.org"
+      },
+      "outcome": "awarded",
+      "programme": "Two-year grant",
+      "year": 2025,
+      "kind": "grant",
+      "amount": {
+        "value": 500000,
+        "currency": "USD"
+      },
+      "evidence": "https://blog.cosmik.network/cosmik-grant-open-phil-astera",
+      "source": {
+        "page": 72,
+        "line": 3047,
+        "quote": "The other Semble/Cosmik two-year grant."
+      },
+      "notes": "Amount is the report's split: the other half of $1m. Paid through fiscal sponsor Homeworld Collective."
+    },
+    {
+      "project": "blacksky",
+      "funder": {
+        "name": "AmbitioUS, an initiative of the Center for Cultural Innovation",
+        "website": "https://www.cciarts.org"
+      },
+      "outcome": "awarded",
+      "kind": "grant",
+      "evidence": "https://blackskyweb.xyz/anniversary/",
+      "source": {
+        "page": 72,
+        "line": 3049,
+        "quote": "Support to Blacksky, amount undisclosed."
+      },
+      "notes": "Evidence is Blacksky's anniversary post (report note 146h), which mentions support from the Center for Cultural Innovation. Funder website is CCI's, from general knowledge; please verify."
+    },
+    {
+      "project": "blacksky",
+      "funder": {
+        "name": "IPFS Foundation",
+        "website": "https://ipfsfoundation.org"
+      },
+      "outcome": "awarded",
+      "programme": "IPFS Utility Grants, spring 2025",
+      "year": 2025,
+      "kind": "grant",
+      "evidence": "https://blog.ipfs.tech/2025-05-grants/",
+      "source": {
+        "page": 72,
+        "line": 3053,
+        "quote": "Utility Grant to Blacksky’s Rudy Fraser."
+      },
+      "notes": "Recipient is Blacksky's founder, Rudy Fraser. The report's 'about $125,000' is IPFS Foundation's total across AT Protocol projects, not this grant. Funder website from general knowledge; please verify."
+    },
+    {
+      "project": "blacksky",
+      "funder": {
+        "name": "Protocol Labs",
+        "website": "https://protocol.ai"
+      },
+      "outcome": "awarded",
+      "programme": "Cypherpunk Fellowship (with Web3 Privacy Now)",
+      "kind": "grant",
+      "evidence": "https://blackskyweb.xyz/anniversary/",
+      "source": {
+        "page": 72,
+        "line": 3054,
+        "quote": "About $70,000 in fellowships to AT Protocol builders, including Blacksky and"
+      },
+      "notes": "The $70,000 is the programme's total across builders, not this award. Evidence is Blacksky's anniversary post (report note 146h)."
+    },
+    {
+      "project": "germ",
+      "funder": {
+        "name": "Protocol Labs",
+        "website": "https://protocol.ai"
+      },
+      "outcome": "awarded",
+      "programme": "Cypherpunk Fellowship (with Web3 Privacy Now)",
+      "year": 2025,
+      "kind": "grant",
+      "evidence": "https://www.germnetwork.com/blog/germ-cypherpunk-fellowship-open-source-mls",
+      "source": {
+        "page": 72,
+        "line": 3054,
+        "quote": "About $70,000 in fellowships to AT Protocol builders, including Blacksky and"
+      },
+      "notes": "The $70,000 is the programme's total across builders, not this award. Germ's post is dated December 12, 2025."
+    },
+    {
+      "project": "blacksky",
+      "funder": {
+        "name": "Interledger Foundation",
+        "website": "https://interledger.org"
+      },
+      "outcome": "awarded",
+      "programme": "Open Payments Accelerator 2026",
+      "year": 2026,
+      "kind": "grant",
+      "amount": {
+        "value": 50000,
+        "currency": "USD"
+      },
+      "evidence": "https://interledger.org/blog/open-payments-accelerator-2026-cohort/",
+      "source": {
+        "page": 72,
+        "line": 3058,
+        "quote": "Accelerator grant to Blacksky, 2026."
+      },
+      "notes": "Quote continues the previous line: 'a $50,000 Open Payments Accelerator grant to Blacksky, 2026.' The roster says the programme 'provides $50,000 in funding'."
+    },
+    {
+      "project": "blacksky",
+      "funder": {
+        "name": "Mozilla Foundation",
+        "website": "https://www.mozillafoundation.org"
+      },
+      "outcome": "awarded",
+      "programme": "Mozilla Fellowship 2026",
+      "year": 2026,
+      "kind": "grant",
+      "evidence": "https://reasonstreet.co/before-the-shape-sets/",
+      "source": {
+        "page": 72,
+        "line": 3059,
+        "quote": "2026 Mozilla Fellowship to Blacksky’s founder, Rudy Fraser."
+      },
+      "notes": "Recipient is Blacksky's founder, Rudy Fraser. Primary source is Blacksky's post '2026 Mozilla Fellows' (August 13, 2026) on blackskyweb.xyz, whose exact URL the report does not give; report used as evidence."
+    },
+    {
+      "project": "a-new-social",
+      "funder": {
+        "name": "Interledger Foundation",
+        "website": "https://interledger.org"
+      },
+      "outcome": "awarded",
+      "kind": "grant",
+      "evidence": "https://reasonstreet.co/before-the-shape-sets/",
+      "source": {
+        "page": 72,
+        "line": 3057,
+        "quote": "Supports Bridgy Fed / Bounce at A New Social"
+      },
+      "notes": "The report is the only source cited for this row. No amount or year given. Project website from general knowledge; please verify."
+    },
+    {
+      "project": "eurosky",
+      "funder": {
+        "name": "SPRIND (SPRIND.Society)",
+        "website": "https://www.sprind.org"
+      },
+      "outcome": "awarded",
+      "programme": "BridgEU validation project",
+      "year": 2026,
+      "evidence": "https://reasonstreet.co/before-the-shape-sets/",
+      "source": {
+        "page": 72,
+        "line": 3069,
+        "quote": "BridgEU, announced July 16, 2026: a validation project deploying bridging-"
+      },
+      "notes": "The report is the only source cited for this row. Sum undisclosed; with TU Dresden's Computational Social Science group. No kind fits a validation project. The report's commissioner (Modal Foundation) runs Eurosky."
+    },
+    {
+      "project": "plc-directory",
+      "funder": {
+        "name": "Bluesky PBC",
+        "website": "https://bsky.social"
+      },
+      "outcome": "awarded",
+      "programme": "Core funding (bootstrap payment)",
+      "year": 2026,
+      "kind": "grant",
+      "evidence": "https://blog.plcred.org/3mwlphq42d227",
+      "source": {
+        "page": 73,
+        "line": 3083,
+        "quote": "“a relatively small bootstrap payment from Bluesky Social PBC,” September 28,"
+      },
+      "notes": "Amount undisclosed; described as multi-year core funding."
+    },
+    {
+      "project": "hubble",
+      "funder": {
+        "name": "Bluesky PBC",
+        "website": "https://bsky.social"
+      },
+      "outcome": "awarded",
+      "programme": "One-year grant",
+      "kind": "grant",
+      "amount": {
+        "value": 20000,
+        "currency": "USD"
+      },
+      "evidence": "https://reasonstreet.co/before-the-shape-sets/",
+      "source": {
+        "page": 73,
+        "line": 3085,
+        "quote": "$20K Hubble grant, one year, with a takeover backstop"
+      },
+      "notes": "The report is the only source cited for this row. Recipient is Hubble's operator, fig. Year not stated."
+    },
+    {
+      "project": "offprint",
+      "funder": {
+        "name": "Bluesky PBC",
+        "website": "https://bsky.social"
+      },
+      "outcome": "awarded",
+      "programme": "Summer of Standard.site",
+      "year": 2026,
+      "evidence": "https://reasonstreet.co/before-the-shape-sets/",
+      "source": {
+        "page": 73,
+        "line": 3086,
+        "quote": "Standard.site Pro subsidies across Offprint, Leaflet and pckt.blog"
+      },
+      "notes": "The report is the only source cited for this row. Bluesky paid the first three months of every new annual Pro plan, June to July 2026 (roster, Offprint row); amount undisclosed. A subsidy, so no kind."
+    },
+    {
+      "project": "leaflet",
+      "funder": {
+        "name": "Bluesky PBC",
+        "website": "https://bsky.social"
+      },
+      "outcome": "awarded",
+      "programme": "Summer of Standard.site",
+      "year": 2026,
+      "evidence": "https://reasonstreet.co/before-the-shape-sets/",
+      "source": {
+        "page": 73,
+        "line": 3086,
+        "quote": "Standard.site Pro subsidies across Offprint, Leaflet and pckt.blog"
+      },
+      "notes": "The report is the only source cited for this row. Bluesky paid the first three months of every new annual Pro plan, June to July 2026 (roster, Offprint row); amount undisclosed. A subsidy, so no kind."
+    },
+    {
+      "project": "pckt",
+      "funder": {
+        "name": "Bluesky PBC",
+        "website": "https://bsky.social"
+      },
+      "outcome": "awarded",
+      "programme": "Summer of Standard.site",
+      "year": 2026,
+      "evidence": "https://reasonstreet.co/before-the-shape-sets/",
+      "source": {
+        "page": 73,
+        "line": 3086,
+        "quote": "Standard.site Pro subsidies across Offprint, Leaflet and pckt.blog"
+      },
+      "notes": "The report is the only source cited for this row. Bluesky paid the first three months of every new annual Pro plan, June to July 2026 (roster, Offprint row); amount undisclosed. A subsidy, so no kind."
+    },
+    {
+      "project": "atmosphereconf",
+      "funder": {
+        "name": "Bluesky PBC",
+        "website": "https://bsky.social"
+      },
+      "outcome": "awarded",
+      "programme": "ATmosphereConf 2025 to 2027",
+      "evidence": "https://reasonstreet.co/before-the-shape-sets/",
+      "source": {
+        "page": 73,
+        "line": 3090,
+        "quote": "Bluesky, Google and others fund the ATmosphere conference and will again for"
+      },
+      "notes": "The report is the only source cited for this row. The 'approaches $1m' is the three-year total across all funders. Instrument 'grant or service contract', so no kind."
+    },
+    {
+      "project": "atmosphereconf",
+      "funder": {
+        "name": "Google",
+        "website": "https://www.google.com"
+      },
+      "outcome": "awarded",
+      "programme": "ATmosphereConf 2025 to 2027",
+      "evidence": "https://reasonstreet.co/before-the-shape-sets/",
+      "source": {
+        "page": 73,
+        "line": 3090,
+        "quote": "Bluesky, Google and others fund the ATmosphere conference and will again for"
+      },
+      "notes": "The report is the only source cited for this row. The 'approaches $1m' is the three-year total across all funders. Instrument 'grant or service contract', so no kind."
+    },
+    {
+      "project": "atmosphere-community-coop",
+      "funder": {
+        "name": "Bluesky PBC",
+        "website": "https://bsky.social"
+      },
+      "outcome": "awarded",
+      "evidence": "https://reasonstreet.co/before-the-shape-sets/",
+      "source": {
+        "page": 70,
+        "line": 2967,
+        "quote": "Seed funding from Bluesky"
+      },
+      "notes": "The report is the only source cited for this row. From the roster (Table 10), not Table 11; amount and instrument not stated."
+    },
+    {
+      "project": "northsky",
+      "funder": {
+        "name": "AT Protocol Community Fund",
+        "website": "https://atprotocol.dev"
+      },
+      "outcome": "awarded",
+      "programme": "IndieSky grant",
+      "year": 2025,
+      "kind": "grant",
+      "amount": {
+        "value": 5000,
+        "currency": "USD"
+      },
+      "evidence": "https://web.archive.org/web/20260711050440/https://atprotocol.dev/the-first-indiesky-grant-northsky/",
+      "source": {
+        "page": 73,
+        "line": 3093,
+        "quote": "First IndieSky grant, $5,000 to Northsky, September 2025."
+      },
+      "notes": "Funder website is the AT Protocol Community site where the fund is announced; please verify. The fund was seeded by the report's commissioner. Evidence is the Wayback Machine copy: the page cited in the report was gone by 2026-12-20."
+    },
+    {
+      "project": "gander",
+      "funder": {
+        "name": "Crowd investors on FrontFundr",
+        "website": "https://www.frontfundr.com"
+      },
+      "outcome": "awarded",
+      "programme": "Equity crowdfunding (about C$2m from nearly 2,500 investors)",
+      "year": 2025,
+      "kind": "equity",
+      "evidence": "https://betakit.com/frontfundr-posts-breakout-quarter-following-gander-socials-success-on-its-crowdfunding-platform/",
+      "source": {
+        "page": 73,
+        "line": 3108,
+        "quote": "Raised Gander’s C$2m from nearly 2,500 investors"
+      },
+      "notes": "Funder is a crowd of about 2,500 investors on the FrontFundr platform; website is the platform's. Amount left out because the roster and notes give it as 'about C$2m'. Campaign October to November 2025."
+    },
+    {
+      "project": "at-protocol-community-fund",
+      "funder": {
+        "name": "Modal Foundation (Stichting Modal)",
+        "website": "https://www.modalfoundation.org"
+      },
+      "outcome": "awarded",
+      "programme": "Free Our Feeds",
+      "kind": "donation",
+      "amount": {
+        "value": 50000,
+        "currency": "USD"
+      },
+      "evidence": "https://web.archive.org/web/20260816101811/https://atprotocol.dev/indiesky-working-group-50k-donation-from-free-our-feeds/",
+      "source": {
+        "page": 70,
+        "line": 2962,
+        "quote": "$50,000 from the Modal Foundation’s Free Our"
+      },
+      "notes": "Roster quote continues 'Feeds campaign'. The source page calls it a donation; recorded as a donation, the source's word. The Modal Foundation commissioned the report. Evidence is the Wayback Machine copy: the page cited in the report was gone by 2026-12-20."
+    },
+    {
+      "project": "eurosky",
+      "funder": {
+        "name": "Modal Foundation (Stichting Modal)",
+        "website": "https://www.modalfoundation.org"
+      },
+      "outcome": "awarded",
+      "kind": "incubation",
+      "amount": {
+        "value": 120000,
+        "currency": "USD"
+      },
+      "evidence": "https://reasonstreet.co/before-the-shape-sets/",
+      "source": {
+        "page": 69,
+        "line": 2918,
+        "quote": "Modal Foundation incubation, $120,000 to date"
+      },
+      "notes": "The report is the only source cited for this row. From the roster's Eurosky shared-infrastructure row (PDS, relay, index, appview). Eurosky is a Modal Foundation project, and Modal commissioned the report."
+    },
+    {
+      "project": "roundabout",
+      "funder": {
+        "name": "New_ Public",
+        "website": "https://newpublic.org"
+      },
+      "outcome": "awarded",
+      "kind": "incubation",
+      "evidence": "https://reasonstreet.co/before-the-shape-sets/",
+      "source": {
+        "page": 73,
+        "line": 3128,
+        "quote": "Roundabout is built inside the organization: program, staff and services, with"
+      },
+      "notes": "The report is the only source cited for this row. Table 3 puts it at 'several million', not a disclosed figure."
+    },
+    {
+      "project": "leaflet",
+      "funder": {
+        "name": "Hyperlink Academy",
+        "website": "https://hyperlink.academy"
+      },
+      "outcome": "awarded",
+      "kind": "incubation",
+      "evidence": "https://reasonstreet.co/before-the-shape-sets/",
+      "source": {
+        "page": 73,
+        "line": 3133,
+        "quote": "Leaflet is a project of the parent company."
+      },
+      "notes": "The report is the only source cited for this row. Parent-company incubation; no amount."
+    }
+  ],
+  "excluded": [
+    {
+      "row": "Mana Industries: in Bluesky's $8m seed, July 2023 (with Neo).",
+      "page": 71,
+      "reason": "no funder website"
+    },
+    {
+      "row": "Protocol Labs: angels from Protocol Labs in Graze's pre-seed.",
+      "page": 71,
+      "reason": "individual"
+    },
+    {
+      "row": "Skyseed: in Graze's pre-seed; the $10k Roomy micro-grant, January 2025.",
+      "page": 71,
+      "reason": "no funder website"
+    },
+    {
+      "row": "Apertu Capital, Factorial Capital: in Graze's pre-seed.",
+      "page": 71,
+      "reason": "no funder website"
+    },
+    {
+      "row": "Graham & Walker: in Skylight's pre-seed, April 2025, amount undisclosed.",
+      "page": 71,
+      "reason": "no funder website"
+    },
+    {
+      "row": "Czech Founders VC: in Openvibe's $800k seed.",
+      "page": 71,
+      "reason": "no funder website"
+    },
+    {
+      "row": "Tensor Ventures: in Openvibe's seed.",
+      "page": 71,
+      "reason": "no funder website"
+    },
+    {
+      "row": "Bluesky: planned investment in Germ, per Toni Schneider.",
+      "page": 72,
+      "reason": "planned, not awarded"
+    },
+    {
+      "row": "Angels across the field: Bluesky's seed and Series A angels, Tangled's and Openvibe's angels, Mark Cuban in Skylight; Roomy's $100k from Jeff Atwood and $10k from Peter Wang on profit-rights terms.",
+      "page": 72,
+      "reason": "individual"
+    },
+    {
+      "row": "IPFS Foundation: about $125,000 in grants to AT Protocol projects (aggregate).",
+      "page": 72,
+      "reason": "aggregate across projects; only the named Blacksky Utility Grant is an entry, without amount"
+    },
+    {
+      "row": "Protocol Labs / Web3 Privacy Now Cypherpunk Fellowship: about $70,000 across builders (aggregate).",
+      "page": 72,
+      "reason": "aggregate; the named Blacksky and Germ fellowships are entries, without amount"
+    },
+    {
+      "row": "FOTI, Future of Technology Institute: co-organised and co-funded Eurosky Live with cash and staff labour.",
+      "page": 72,
+      "reason": "no funder website; no amount"
+    },
+    {
+      "row": "NLnet / NGI Zero: historic funder of this class of work; open calls paused.",
+      "page": 72,
+      "reason": "no named recipient or award in this field"
+    },
+    {
+      "row": "Bluesky PBC ecosystem money: around twenty single-developer grants of $10,000 to $20,000, including the browser login standard; $100,000 to $500,000 over two years in total.",
+      "page": 73,
+      "reason": "recipients not named; ranges and totals are aggregates"
+    },
+    {
+      "row": "Bluesky PBC: conference and meetup sponsorship.",
+      "page": 73,
+      "reason": "conference sponsorship recorded via the ATmosphereConf entry; meetup recipients not named"
+    },
+    {
+      "row": "Conference funders: 'others' funding ATmosphereConf; three-year total approaching $1m.",
+      "page": 73,
+      "reason": "funders not named; total is an aggregate across funders"
+    },
+    {
+      "row": "Protocols for Publishers: two events, $20k to $30k each, a mix of corporate giving and philanthropic grants.",
+      "page": 73,
+      "reason": "funders not named"
+    },
+    {
+      "row": "Eurosky Live: about $80,000, Berlin, November 2025; organised by the Modal Foundation with FOTI.",
+      "page": 73,
+      "reason": "no per-funder amount; organiser rather than funder split not stated"
+    },
+    {
+      "row": "Meetup and standards labour: unpriced corporate labour and expenses.",
+      "page": 73,
+      "reason": "no funder or amount named"
+    },
+    {
+      "row": "Open Collective, GitHub Sponsors, Ko-fi, Patreon, Whydonate: fund fig/Microcosm, SkyFeed, Bridgy Fed, Blacksky's crowdfunding, Eurosky and the community SDKs.",
+      "page": 73,
+      "reason": "patronage rails, not funders; many individual donors with no per-project amounts in Table 11"
+    },
+    {
+      "row": "Modal Foundation: Free Our Feeds campaign, about $335,500 from roughly 2,460 donations; $800,000 to $1m total raised.",
+      "page": 73,
+      "reason": "donations to the Modal Foundation itself from many individuals; Modal's grants to projects are entries"
+    },
+    {
+      "row": "Homeworld Collective: receives Semble/Cosmik's grants as pass-through fiscal sponsor.",
+      "page": 73,
+      "reason": "fiscal sponsor, not a funder"
+    },
+    {
+      "row": "Raft Foundation: hosts the AT Protocol Community Fund.",
+      "page": 73,
+      "reason": "fiscal host, not a funder"
+    },
+    {
+      "row": "Waag Futurelab: runs an incubator program for public-interest internet initiatives.",
+      "page": 74,
+      "reason": "no named recipient in this field"
+    }
+  ]
+}
