@@ -54,8 +54,10 @@ test('public project and profile show support links and route old tags to their 
   await expect(profileLink).toHaveAttribute('href', profilePath(owner));
   expect(state.searchRequests).toEqual([{ area: repairArea, cursor: null }]);
   await profileLink.click();
-  await expect(page).toHaveURL(profilePath(owner));
   await expect(page.getByRole('link', { name: 'How to support my work', exact: true })).toHaveAttribute('href', profileSupport);
+  // The link goes by DID; once the account is read, the page shows its handle
+  // address (#163). Checking the DID address raced that switch.
+  await expect(page).toHaveURL('/profile/maple-desk.example');
   await expect(tags(page).getByRole('link', { name: /^repair & reuse$/i })).toHaveAttribute('href', areaPath(repairArea));
 });
 
