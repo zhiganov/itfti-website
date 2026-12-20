@@ -67,12 +67,12 @@ async function pasteDraft(page, draft = mapleDraft) {
 }
 
 // A waiting theory has its own preview and approval, in its own tab.
-async function reviewTheory(page, title) {
+async function reviewTheory(page, title, heading = 'Preview your theory of change') {
   await openTab(page, 'Theory of change');
   const waiting = page.locator('#theory-waiting');
   await expect(waiting).toContainText(`Waiting: ${title}, from your draft`);
   await namedButton(waiting, 'Review and publish').click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Preview your theory of change' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
 }
 
 async function publishWaitingTheory(page, title) {
@@ -1216,12 +1216,16 @@ test('a flywheel draft previews with a Flywheel badge and publishes a flywheel',
   const { $type, project: _project, createdAt, updatedAt, ...theoryOfChange } = mapleFlywheel;
   await page.goto(editorProjectUrl);
   await pasteDraft(page, { format: mapleDraft.format, projectUri: project.uri, theoryOfChange });
-  await reviewTheory(page, mapleFlywheel.title);
+  // What waits is named as a flywheel wherever it shows.
+  await expect(page.locator('.import-parts')).toContainText('Flywheel');
+  await expect(page.locator('.import-parts').getByRole('button', { name: 'Review flywheel', exact: true })).toBeVisible();
+  await expect(page.locator('.import-parts')).not.toContainText('Theory of change');
+  await reviewTheory(page, mapleFlywheel.title, 'Preview your flywheel');
   await expect(page.locator('.project-preview-intro .badge')).toHaveText(['Preview', 'Flywheel']);
   const preview = page.locator('.project-preview');
   await expect(preview.getByRole('heading', { level: 2, name: 'Flywheel: how each turn reinforces the next', exact: true })).toBeVisible();
   await expect(preview.getByRole('region', { name: 'Flywheel diagram' }).locator('svg.toc-loop')).toBeVisible();
-  await approveAndPublish(page, 'Publish theory of change');
+  await approveAndPublish(page, 'Publish flywheel');
   await expect(page.getByText('Published to your account.', { exact: true })).toBeVisible();
   expectWrites(account, ['createRecord', theoryCollection]);
   expect(account.writes[0].body.record.focus).toBe('flywheel');

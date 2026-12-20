@@ -144,8 +144,9 @@ async function loadOffered(api, did, uri) {
   const offeredTheories = projectTheories(theories, offeredUri, record);
   return {
     uri: offeredUri, did: holderDid, key: ref.key, record, holderName: holder.name, holderHandle: holder.handle, readings,
-    // The theory of change comes first; a flywheel only when it's all there is.
-    theory: offeredTheories.find(({ record: theory }) => theoryKind(theory) === 'impact') || offeredTheories[0] || null,
+    // The newest of each kind: the new owner chooses for each on its own.
+    theory: offeredTheories.find(({ record: theory }) => theoryKind(theory) === 'impact') || null,
+    flywheel: offeredTheories.find(({ record: theory }) => theoryKind(theory) === 'flywheel') || null,
     funding: sortFunding(fundingForProject(funding, offeredUri)).map(({ record: entry }) => withoutManaged(entry)),
     started: started || null,
   };
@@ -163,6 +164,10 @@ export const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' };
 // An imported draft's project details and theory of change are kept on this
 // device until each is published or discarded, as funding drafts are. A new
 // project's draft keeps its funding too, until the project exists.
+// The two theories a page can show: its theory of change and its flywheel.
+const THEORY_SLOTS = ['theory', 'flywheel'];
+// Words follow the kind of the record or draft, wherever it waits.
+const isWheel = (theory) => theoryKind(theory) === 'flywheel';
 const projectDraftKey = (did, key) => `itfti.projectDraft.${did}.${key || 'new'}`;
 
 function readProjectDraft(storageKey) {
@@ -329,6 +334,14 @@ export async function editProject(main, context, key) {
   if (offered && !offered.started) fields.unclaimed = false;
   const suggestions = api.listAreas().catch(() => []);
   let stagedTheory = null;
+  // A second waiting theory: the flywheel adopted from an offered page. It has
+  // its own review and approval, as the first has.
+  let stagedFlywheel = null;
+  const stagedIn = (slot) => (slot === 'flywheel' ? stagedFlywheel : stagedTheory);
+  function setStaged(slot, theory) {
+    if (slot === 'flywheel') stagedFlywheel = theory;
+    else stagedTheory = theory;
+  }
   let candidate = null;
   let pendingTheory = null;
   let removal = null;
@@ -385,7 +398,8 @@ export async function editProject(main, context, key) {
   let confirmWithdraw = false;
   let leftBehind = { theories: [], funding: [] };
   let moved = null;
-  let theoryChoice = null;
+  // What the new owner chose for the offered theory of change and flywheel.
+  const choices = { theory: null, flywheel: null };
   let draftReadings = null;
   let offeredFocused = false;
 
@@ -414,6 +428,7 @@ export async function editProject(main, context, key) {
     const draft = {
       ...(importedDetails && { fields, readings: draftReadings }),
       ...(stagedTheory && { theory: stagedTheory }),
+      ...(stagedFlywheel && { flywheel: stagedFlywheel }),
       ...(!loaded && stagedFunding.length && { funding: stagedFunding }),
     };
     try {
@@ -432,21 +447,24 @@ export async function editProject(main, context, key) {
     keepDraft();
   }
 
-  // The offered page's theory comes across only as the new owner chooses.
-  // On a page the new holder doesn't run either, the theory stays a reconstruction.
-  function applyTheoryChoice() {
-    const theory = offered?.theory?.record;
-    stagedTheory = theory && theoryChoice === 'adopt' ? { ...withoutManaged(theory), view: fields.unclaimed ? 'inferred' : 'stated' } : null;
+  // The offered page's theory of change and flywheel each come across only as
+  // the new owner chooses. On a page the new holder doesn't run either, an
+  // adopted one stays a reconstruction.
+  function applyTheoryChoice(slot) {
+    const theory = offered?.[slot]?.record;
+    setStaged(slot, theory && choices[slot] === 'adopt' ? { ...withoutManaged(theory), view: fields.unclaimed ? 'inferred' : 'stated' } : null);
   }
 
-  function defaultTheoryChoice() {
-    if (!offered?.theory) return null;
-    return offered.theory.record.view === 'inferred' && !fields.unclaimed ? 'reading' : 'adopt';
+  function defaultTheoryChoice(slot) {
+    if (!offered?.[slot]) return null;
+    return offered[slot].record.view === 'inferred' && !fields.unclaimed ? 'reading' : 'adopt';
   }
 
   function offeredReadings() {
     const readings = [...(offered.record.readings || [])];
-    if (theoryChoice === 'reading') readings.push({ uri: `at://${offered.did}/${THEORY}/${offered.theory.key}`, cid: offered.theory.cid });
+    for (const slot of THEORY_SLOTS) {
+      if (choices[slot] === 'reading') readings.push({ uri: `at://${offered.did}/${THEORY}/${offered[slot].key}`, cid: offered[slot].cid });
+    }
     return [...new Map(readings.map((reading) => [reading.uri, reading])).values()].slice(0, 10);
   }
 
@@ -728,6 +746,7 @@ export async function editProject(main, context, key) {
         loaded = target;
         fields = targetFields;
         stagedTheory = null;
+        stagedFlywheel = null;
         fundingEditor = null;
         stagedFunding = [];
         moveDraftTo(targetKey);
@@ -747,8 +766,11 @@ export async function editProject(main, context, key) {
         if (Object.hasOwn(draft.project, 'readings')) draftReadings = draft.project.readings;
       }
       if (draft.theoryOfChange) {
-        stagedTheory = draft.theoryOfChange;
-        if (offered) theoryChoice = null;
+        // On a page started from an offer, a draft's theory takes the place
+        // of the offered one of its kind, and the other choice stands.
+        const slot = offered && !loaded && theoryKind(draft.theoryOfChange) === 'flywheel' ? 'flywheel' : 'theory';
+        setStaged(slot, draft.theoryOfChange);
+        if (offered) choices[slot] = null;
       }
       candidate = null;
       theoryCandidate = null;
@@ -838,7 +860,7 @@ export async function editProject(main, context, key) {
   }
 
   async function savePendingTheory({ retry = false } = {}) {
-    const { key: theoryKey, record } = pendingTheory;
+    const { key: theoryKey, record, slot } = pendingTheory;
     let result;
     if (retry) {
       // If a reply was lost, the same TID lets us find the approved version
@@ -867,7 +889,7 @@ export async function editProject(main, context, key) {
     if (!ownsRoute()) return;
     loaded.theories.push({ key: theoryKey, record, cid: result.cid });
     pendingTheory = null;
-    stagedTheory = null;
+    setStaged(slot, null);
   }
 
   // The details publish on their own. A waiting theory of change stays in its tab.
@@ -899,7 +921,8 @@ export async function editProject(main, context, key) {
   }
 
   function waitingParts(funding = fundingEditor ? fundingEditor.waiting() : stagedFunding.length) {
-    return [stagedTheory && 'your theory of change',
+    const kinds = THEORY_SLOTS.map(stagedIn).filter(Boolean).map(isWheel);
+    return [kinds.includes(false) && 'your theory of change', kinds.includes(true) && 'your flywheel',
       funding > 0 && (funding === 1 ? '1 funding entry' : `${funding} funding entries`)].filter(Boolean);
   }
 
@@ -916,18 +939,19 @@ export async function editProject(main, context, key) {
     statusBadges = stillWaiting() ? waitingParts().map((part) => `Waiting: ${part}`) : [];
     offered = null;
     keepDraft();
-    setDirty(!!stagedTheory);
+    setDirty(!!(stagedTheory || stagedFlywheel));
   }
 
   // A theory of change has its own review and approval, once the project exists.
-  async function reviewTheory() {
+  async function reviewTheory(slot = 'theory') {
     collect();
-    await run('Checking the theory of change…', async () => {
-      checkTheoryForProject(stagedTheory, loaded.record);
-      theoryRecord(stagedTheory, loaded);
+    const theory = stagedIn(slot);
+    await run(isWheel(theory) ? 'Checking the flywheel…' : 'Checking the theory of change…', async () => {
+      checkTheoryForProject(theory, loaded.record);
+      theoryRecord(theory, loaded);
       const holder = loaded.record.unclaimed ? await projectPageHolder(api, did) : null;
       if (!ownsRoute()) return;
-      theoryCandidate = { theory: stagedTheory, holder };
+      theoryCandidate = { theory, holder, slot };
       removal = null;
       setStatus();
     }, { focus: 'h1' });
@@ -938,29 +962,31 @@ export async function editProject(main, context, key) {
     await run('Publishing the approved content…', async () => {
       await verifyProjectVersion();
       if (!ownsRoute()) return;
-      pendingTheory = { key: newProjectKey(), record: theoryRecord(theoryCandidate.theory, loaded) };
+      pendingTheory = { key: newProjectKey(), record: theoryRecord(theoryCandidate.theory, loaded), slot: theoryCandidate.slot };
       await savePendingTheory();
       if (!pendingTheory && ownsRoute()) finishTheory();
     });
   }
 
+  // savePendingTheory has cleared the published one's slot. Another theory
+  // that still waits keeps its place in the tab and in the kept draft.
   function finishTheory() {
     theoryCandidate = null;
-    stagedTheory = null;
     tab = 'theory';
     keepDraft();
-    setDirty(importedDetails);
+    setDirty(importedDetails || !!(stagedTheory || stagedFlywheel));
     setStatus('Published to your account.');
   }
 
-  function discardTheory() {
+  function discardTheory(slot = 'theory') {
     collect();
-    stagedTheory = null;
+    const wheel = isWheel(stagedIn(slot));
+    setStaged(slot, null);
     theoryCandidate = null;
-    if (offered && !loaded) theoryChoice = 'leave';
+    if (offered && !loaded) choices[slot] = 'leave';
     keepDraft();
     setStatus();
-    tabNotice = { tab: 'theory', text: 'Theory of change draft discarded.' };
+    tabNotice = { tab: 'theory', text: wheel ? 'Flywheel draft discarded.' : 'Theory of change draft discarded.' };
     draw();
     main.querySelector('.tab-notice .notice')?.focus();
   }
@@ -970,7 +996,7 @@ export async function editProject(main, context, key) {
     draftReadings = null;
     fields = fieldsFromProject(loaded?.record);
     keepDraft();
-    setDirty(!!stagedTheory);
+    setDirty(!!(stagedTheory || stagedFlywheel));
     setStatus();
     importNote = 'Draft details discarded.';
     draw();
@@ -1084,18 +1110,42 @@ export async function editProject(main, context, key) {
       ]);
   }
 
-  function theoryOption(value, label, hint) {
+  function theoryOption(slot, value, label, hint) {
     return el('label', { className: 'choice-label' },
-      el('input', { type: 'radio', name: 'offered-theory', value, checked: theoryChoice === value, onChange: () => {
-        theoryChoice = value;
-        applyTheoryChoice();
+      el('input', { type: 'radio', name: `offered-${slot}`, value, checked: choices[slot] === value, onChange: () => {
+        choices[slot] = value;
+        applyTheoryChoice(slot);
+        // The Theory of change tab shows what now waits.
+        updateMarks();
+        main.querySelector('#panel-theory')?.replaceChildren(...el('div', {}, theoryPanel()).childNodes);
         setDirty(true);
       } }),
       el('span', {}, label, el('span', { className: 'hint' }, hint)));
   }
 
+  // One choice group for the offered theory of change, one for its flywheel.
+  function offeredTheoryChoice(slot) {
+    const theory = offered[slot];
+    if (!theory || offered.fromDraft) return null;
+    const { holderName } = offered;
+    const wheel = slot === 'flywheel';
+    // A theory on an unclaimed page was written from outside the project,
+    // whatever its record says.
+    const view = theory.record.view === 'inferred';
+    const outside = view || offered.record.unclaimed === true;
+    return el('fieldset', { className: 'offered-theory' },
+      el('legend', {}, `${wheel ? 'Flywheel' : 'Theory of change'}: ${theory.record.title}`),
+      el('p', { className: 'hint' }, outside ? `${holderName} wrote it from outside the project, as their view of how it works. ` : '',
+        link(projectPath(offered.did, offered.key, theory.key), 'Read it (opens in a new tab)', NEW_TAB)),
+      fields.unclaimed
+        ? theoryOption(slot, 'adopt', 'Publish it as your reconstruction', 'Shows as your reconstruction.')
+        : theoryOption(slot, 'adopt', `Publish it as your project’s ${wheel ? 'flywheel' : 'theory of change'}`, 'Shows as the project’s own.'),
+      view && !fields.unclaimed && theoryOption(slot, 'reading', `Keep it as ${holderName}’s reconstruction`, `Stays in ${holderName}’s account.`),
+      theoryOption(slot, 'leave', 'Leave it out', `You can add a ${wheel ? 'flywheel' : 'theory of change'} later.`));
+  }
+
   function offeredPanel() {
-    const { record, holderName, theory, funding, readings, started } = offered;
+    const { record, holderName, funding, readings, started } = offered;
     const title = el('h2', { id: 'offered-title' }, `Starting from ${record.name}`);
     const attrs = { className: 'offered-panel', id: 'offered', tabindex: '-1', 'aria-labelledby': 'offered-title' };
     if (started) {
@@ -1103,22 +1153,9 @@ export async function editProject(main, context, key) {
         el('p', {}, 'You already started your page from this one: ', link(projectEditorPath(started.key), started.record.name), '.'),
         el('p', {}, `${holderName} still needs to mark the old page moved. It shows on their Notifications and Your projects pages.`));
     }
-    // A theory on an unclaimed page was written from outside the project,
-    // whatever its record says.
-    const view = theory?.record.view === 'inferred';
-    const outside = view || record.unclaimed === true;
     return el('section', attrs, title,
       el('p', {}, `${holderName}${offered.holderHandle !== holderName ? ` (${offered.holderHandle})` : ''} offered you this page. Edit the copy below, then publish.`),
-      theory && !offered.fromDraft && el('fieldset', { className: 'offered-theory' },
-        el('legend', {}, `Theory of change: ${theory.record.title}`),
-        el('p', { className: 'hint' }, outside ? `${holderName} wrote it from outside the project, as their view of how it works. ` : '',
-          link(projectPath(offered.did, offered.key, theory.key), 'Read it (opens in a new tab)', NEW_TAB)),
-        fields.unclaimed
-          ? theoryOption('adopt', 'Publish it as your reconstruction', 'Shows as your reconstruction.')
-          : theoryOption('adopt', 'Publish it as your project’s theory of change', 'Shows as the project’s own.'),
-        view && !fields.unclaimed && theoryOption('reading', `Keep it as ${holderName}’s reconstruction`, `Stays in ${holderName}’s account.`),
-        theoryOption('leave', 'Leave it out', 'You can add a theory of change later.'),
-      ),
+      THEORY_SLOTS.map(offeredTheoryChoice),
       funding.length > 0 && el('p', {}, funding.length === 1
         ? '1 funding draft: review it under Funding after publishing.'
         : `${funding.length} funding drafts: review them under Funding after publishing.`),
@@ -1231,7 +1268,7 @@ export async function editProject(main, context, key) {
       el('h2', { tabindex: '-1' }, 'Left in your account'),
       el('p', { className: 'hint' }, 'Hidden everywhere. You can remove them.'),
       el('ul', { className: 'plain-links' },
-        theories.map((entry) => row(`Theory of change: ${entry.record.title}`, () => removeLeftBehind('theories', entry))),
+        theories.map((entry) => row(`${isWheel(entry.record) ? 'Flywheel' : 'Theory of change'}: ${entry.record.title}`, () => removeLeftBehind('theories', entry))),
         funding.map((entry) => row(`Funding: ${entry.record.funder.name}${entry.record.year ? `, ${entry.record.year}` : ''}`,
           () => removeLeftBehind('funding', entry)))));
   }
@@ -1269,7 +1306,7 @@ export async function editProject(main, context, key) {
   // What a draft brought in and where each part is reviewed. Buttons, not
   // hash links, so the page doesn't navigate and drop the draft.
   function importResult() {
-    const theory = stagedTheory && !(offered && !loaded);
+    const theory = (stagedTheory || stagedFlywheel) && !(offered && !loaded);
     const funding = waitingFunding();
     if (!importedDetails && !theory && !funding) return importNote ? el('div', { className: 'project-import-result', tabindex: '-1' }, notice(importNote)) : null;
     const goTo = (id, selector, part) => quietButton(['Review', srOnly(` ${part}`)], () => {
@@ -1285,7 +1322,9 @@ export async function editProject(main, context, key) {
       el('ul', { className: 'import-parts' },
         importedDetails && row('Project details', 'Updated', goTo('details', '#name', 'project details'),
           quietButton(['Discard', srOnly(' the draft details')], () => { collect(); discardDetails(); })),
-        theory && row('Theory of change', 'Waiting', goTo('theory', '#theory-waiting', 'theory of change')),
+        theory && THEORY_SLOTS.filter(stagedIn).map((slot) => (isWheel(stagedIn(slot))
+          ? row('Flywheel', 'Waiting', goTo('theory', `#${slot}-waiting`, 'flywheel'))
+          : row('Theory of change', 'Waiting', goTo('theory', `#${slot}-waiting`, 'theory of change')))),
         funding > 0 && row(funding === 1 ? '1 funding entry' : `${funding} funding entries`, 'Waiting', goTo('funding', '#funding', 'funding'))));
   }
 
@@ -1323,7 +1362,7 @@ export async function editProject(main, context, key) {
       el('article', { className: 'project-preview' }, el('h2', { className: 'preview-project-name' }, loaded.record.name),
         holder && unclaimedNotice(loaded.record, holder, true, key ? projectPath(did, key) : ''),
         theorySection(theory, holder, { projectName: loaded.record.name })),
-      publicationConfirmation('Publish theory of change', publishTheory, backToEditing),
+      publicationConfirmation(isWheel(theory) ? 'Publish flywheel' : 'Publish theory of change', publishTheory, backToEditing),
     ];
   }
 
@@ -1331,16 +1370,20 @@ export async function editProject(main, context, key) {
   function theoryPanel() {
     const unclaimed = (loaded?.record ?? fields).unclaimed === true;
     // A theory that doesn't fit the page as it stands says so here, before review.
-    let mismatch = '';
-    try { checkTheoryForProject(stagedTheory, loaded?.record ?? fields); } catch (error) { mismatch = error.message; }
-    const waiting = stagedTheory && el('div', { className: 'theory-waiting', id: 'theory-waiting', tabindex: '-1' },
-      el('p', {}, el('strong', {}, 'Waiting: '), `${stagedTheory.title}, from your draft`),
-      mismatch && el('p', { className: 'hint' }, mismatch),
-      loaded ? actions(button('Review and publish', reviewTheory), button('Discard', discardTheory, true))
-        : [el('p', { className: 'hint' }, 'Publish the details first.'),
-          actions(button('Discard', discardTheory, true))]);
+    const waiting = THEORY_SLOTS.map((slot) => {
+      const theory = stagedIn(slot);
+      if (!theory) return null;
+      let mismatch = '';
+      try { checkTheoryForProject(theory, loaded?.record ?? fields); } catch (error) { mismatch = error.message; }
+      return el('div', { className: 'theory-waiting', id: `${slot}-waiting`, tabindex: '-1' },
+        el('p', {}, el('strong', {}, 'Waiting: '), `${theory.title}, from your draft`),
+        mismatch && el('p', { className: 'hint' }, mismatch),
+        loaded ? actions(button('Review and publish', () => reviewTheory(slot)), button('Discard', () => discardTheory(slot), true))
+          : [el('p', { className: 'hint' }, 'Publish the details first.'),
+            actions(button('Discard', () => discardTheory(slot), true))]);
+    });
     return [waiting, loaded ? versionList()
-      : !stagedTheory && el('p', {}, unclaimed ? 'No reconstruction has been published.' : 'No stated theory of change has been published.')];
+      : !stagedTheory && !stagedFlywheel && el('p', {}, unclaimed ? 'No reconstruction has been published.' : 'No stated theory of change has been published.')];
   }
 
   // A new project's funding drafts wait here until the project exists.
@@ -1367,7 +1410,7 @@ export async function editProject(main, context, key) {
     const funding = waitingFunding();
     return {
       details: importedDetails ? 'from your draft' : '',
-      theory: stagedTheory ? '1 draft' : '',
+      theory: stagedTheory && stagedFlywheel ? '2 drafts' : stagedTheory || stagedFlywheel ? '1 draft' : '',
       funding: funding ? `${funding} ${funding === 1 ? 'draft' : 'drafts'}` : '',
     };
   }
@@ -1432,14 +1475,14 @@ export async function editProject(main, context, key) {
     form = null;
     statusSlot = el('div', { className: 'editor-status project-editor-status', 'aria-live': 'polite' });
     const title = removed ? 'Project removed' : moved ? 'Page moved' : pendingTheory ? 'Finish publishing'
-      : candidate ? 'Preview your project' : theoryCandidate ? 'Preview your theory of change' : key ? 'Edit project' : 'New project';
+      : candidate ? 'Preview your project' : theoryCandidate ? (isWheel(theoryCandidate.theory) ? 'Preview your flywheel' : 'Preview your theory of change') : key ? 'Edit project' : 'New project';
     main.replaceChildren(heading(title, signOut), statusSlot);
     showStatus();
     // Signing in again: the drafts stay in view, and only that button works.
     if (needsApproval) {
       const signIn = button('Sign in again', loginAgain);
       signIn.dataset.approval = '';
-      main.append(el('div', { className: 'editor-approval' }, el('p', {}, draftKept && (importedDetails || stagedTheory) ? 'Your draft is kept on this device while you sign in again.'
+      main.append(el('div', { className: 'editor-approval' }, el('p', {}, draftKept && (importedDetails || stagedTheory || stagedFlywheel) ? 'Your draft is kept on this device while you sign in again.'
         : 'Signing in again closes the draft in this tab.'), actions(signIn)));
     }
     if (mustReload) {
@@ -1470,9 +1513,10 @@ export async function editProject(main, context, key) {
       return;
     }
     if (pendingTheory) {
-      main.append(el('p', {}, `Theory to publish: ${pendingTheory.record.title}`),
-        actions(button('Retry theory only', retryTheory), publicLink,
-          button('Discard the pending theory', finishWithoutTheory, true)));
+      const wheel = isWheel(pendingTheory.record);
+      main.append(el('p', {}, `${wheel ? 'Flywheel' : 'Theory'} to publish: ${pendingTheory.record.title}`),
+        actions(button(wheel ? 'Retry flywheel only' : 'Retry theory only', retryTheory), publicLink,
+          button(wheel ? 'Discard the pending flywheel' : 'Discard the pending theory', finishWithoutTheory, true)));
       return;
     }
     if (candidate) {
@@ -1496,8 +1540,10 @@ export async function editProject(main, context, key) {
         // Whether the new holder runs the project changes the theory choices.
         if (offered && !loaded && event.target.name === 'unclaimed') {
           collect();
-          if (theoryChoice !== 'leave') theoryChoice = defaultTheoryChoice();
-          applyTheoryChoice();
+          for (const slot of THEORY_SLOTS) {
+            if (choices[slot] !== 'leave') choices[slot] = defaultTheoryChoice(slot);
+            applyTheoryChoice(slot);
+          }
           draw();
           main.querySelector('[name="unclaimed"]')?.focus();
         }
@@ -1509,7 +1555,7 @@ export async function editProject(main, context, key) {
         publicLink && el('li', {}, publicLink)),
       el('div', { className: 'editor-body project-editor-body' },
         offered && !loaded && offeredPanel(), loaded?.origin && originNote(),
-        addMode && loaded && !stagedTheory && theoryGuide(addMode, loaded),
+        addMode && loaded && !stagedTheory && !stagedFlywheel && theoryGuide(addMode, loaded),
         el('div', { className: 'project-import' }, draftImport({
           pasted, open: importOpen, onImport: importDraft, error: importError,
           onToggle: (event) => { if (event.target.isConnected) importOpen = event.target.open; },
@@ -1536,11 +1582,11 @@ export async function editProject(main, context, key) {
   }
 
   function finishWithoutTheory() {
+    setStaged(pendingTheory.slot, null);
     pendingTheory = null;
-    stagedTheory = null;
     theoryCandidate = null;
     keepDraft();
-    setDirty(importedDetails);
+    setDirty(importedDetails || !!(stagedTheory || stagedFlywheel));
     setStatus('Pending theory discarded.');
     draw();
   }
@@ -1554,12 +1600,15 @@ export async function editProject(main, context, key) {
       importedDetails = true;
     }
     if (kept.theory && typeof kept.theory === 'object') stagedTheory = kept.theory;
+    if (kept.flywheel && typeof kept.flywheel === 'object') stagedFlywheel = kept.flywheel;
     if (!loaded && Array.isArray(kept.funding)) stagedFunding = kept.funding.filter((entry) => entry && typeof entry === 'object');
-    if (importedDetails || stagedTheory || stagedFunding.length) setDirty(true);
+    if (importedDetails || stagedTheory || stagedFlywheel || stagedFunding.length) setDirty(true);
   }
   if (offered && !offered.started) {
-    theoryChoice = defaultTheoryChoice();
-    applyTheoryChoice();
+    for (const slot of THEORY_SLOTS) {
+      choices[slot] = defaultTheoryChoice(slot);
+      applyTheoryChoice(slot);
+    }
     stagedFunding = [...offered.funding];
     importOpen = false;
     setDirty(true);
