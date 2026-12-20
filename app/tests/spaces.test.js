@@ -117,7 +117,7 @@ test('a non-member is told so, a missing scope asks for approval, anything else 
 test('shared items read as lines; incomplete records are left out', () => {
   const base = { repo: ALICE, uri: 'u' };
   const { item, ...line } = sharedItem({ ...base, collection: 'org.itfti.contribution', value: { role: 'one editing pass', kind: 'docs', status: 'done', createdAt: '2026-12-13T10:00:00.000Z' } });
-  assert.deepEqual(line, { repo: ALICE, uri: 'u', label: 'Contribution by', date: '2026-12-13T10:00:00.000Z', body: 'one editing pass', details: 'Docs, done' });
+  assert.deepEqual(line, { repo: ALICE, uri: 'u', label: 'What we did ·', date: '2026-12-13T10:00:00.000Z', body: 'one editing pass', details: 'Docs, done' });
   assert.equal(item.uri, 'u');
   assert.equal(sharedItem({ ...base, collection: 'org.itfti.need', value: { summary: 'a venue', status: 'open' } }).details, '', 'open needs carry no status');
   assert.equal(sharedItem({ ...base, collection: 'org.itfti.need', value: { summary: 'a venue', status: 'met' } }).details, 'met');

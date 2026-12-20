@@ -727,7 +727,7 @@ test.describe('shared work on a group’s project page', () => {
     await mockSession(page, { signedIn: false });
     await mockProjectRequests(page, { group: { member: true, items } });
     await page.goto(projectUrl);
-    await expect(section(page).getByRole('heading', { name: 'Shared work' })).toBeVisible();
+    await expect(section(page).getByRole('heading', { name: 'Before it goes public' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'For members only' })).toBeVisible();
     await expect(section(page).locator('p')).toHaveText('Members only.');
     await expect(section(page).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', `/edit?return=${encodeURIComponent(handleProjectUrl)}`);
@@ -740,12 +740,12 @@ test.describe('shared work on a group’s project page', () => {
     await mockSession(page, { scope: SCOPE });
     await mockProjectRequests(page, { group: { member: true, items, requests } });
     await page.goto(projectUrl);
-    await expect(section(page).locator('.hint')).toHaveText('Members only\u00a0· each item stays in its author’s account');
+    await expect(section(page).locator('.hint')).toHaveText('Members only\u00a0· each item stays in its author’s account · not encrypted, so don’t share secrets');
     const lines = section(page).locator('.shared-work-line');
     await expect(lines).toHaveText([
-      'Contribution by @mira.example · 13 Dec 2026: one editing pass on the meeting guide (Docs, done)',
-      'Need by @reader.example · 12 Dec 2026: someone to test the booking form',
-      'Need by @reader.example · 2 Dec 2026: a venue for the January meeting (met)',
+      'What we did · @mira.example · 13 Dec 2026: one editing pass on the meeting guide (Docs, done)',
+      'What we need · @reader.example · 12 Dec 2026: someone to test the booking form',
+      'What we need · @reader.example · 2 Dec 2026: a venue for the January meeting (met)',
     ].map((line) => line.replaceAll(' · ', ' · ')));
     const credential = requests.find((entry) => entry.method === 'authorizeSpaceSync');
     expect(credential.body.delegationToken).toBe('fixture-delegation');
@@ -787,19 +787,19 @@ test.describe('shared work on a group’s project page', () => {
     await mockProjectRequests(page, { group: { member: true, items } });
     const writes = await mockSpaceWrites(page);
     await page.goto(projectUrl);
-    await section(page).getByRole('button', { name: 'Add contribution' }).click();
+    await section(page).getByRole('button', { name: 'Add what you did' }).click();
     await expect(section(page).getByLabel('What you did')).toBeFocused();
     await section(page).getByLabel('What you did').fill('fixed the booking form');
     await section(page).getByLabel('Kind').selectOption('code');
     await section(page).getByLabel('Status').selectOption('ongoing');
     await section(page).getByRole('button', { name: 'Share' }).click();
-    await expect(section(page).locator('.shared-work-line').first()).toContainText('Contribution by @mira.example');
+    await expect(section(page).locator('.shared-work-line').first()).toContainText('What we did · @mira.example');
     await expect(section(page).locator('.shared-work-line').first()).toContainText('fixed the booking form (Code, ongoing)');
     expect(writes[0]).toMatchObject({ method: 'createRecord', repo: 'did:web:mira.example', collection: 'org.itfti.contribution',
       space: 'at:space/did:web:maple-desk.example/org.itfti.work/self',
       record: { $type: 'org.itfti.contribution', role: 'fixed the booking form', kind: 'code', status: 'ongoing' } });
 
-    await section(page).getByRole('button', { name: 'Add need' }).click();
+    await section(page).getByRole('button', { name: 'Add what’s needed' }).click();
     await section(page).getByLabel('What’s needed').fill('a projector for Friday');
     await expect(section(page).getByLabel('Until')).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
     await section(page).getByLabel('Until').fill('2027-01-31');
@@ -842,7 +842,7 @@ test.describe('shared work on a group’s project page', () => {
     await page.goto(projectUrl);
     await expect(section(page).locator('.shared-work-line')).toHaveCount(3);
     await expect(section(page).getByText('an old request')).toHaveCount(0);
-    await section(page).getByRole('button', { name: 'Add need' }).click();
+    await section(page).getByRole('button', { name: 'Add what’s needed' }).click();
     await section(page).getByLabel('What’s needed').fill('a projector');
     await section(page).getByRole('button', { name: 'Share' }).click();
     await expect(section(page).getByRole('alert')).toHaveText('Couldn’t share.');

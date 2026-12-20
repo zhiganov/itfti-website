@@ -1,6 +1,12 @@
 [
   {
     "date": "2026-12-20",
+    "title": "Before it goes public",
+    "summary": "On a project held by a group, members now get ready together before anything goes public: what each did and what the project needs. Members only, but not encrypted, so the section says not to share secrets.",
+    "link": { "href": "https://github.com/zhiganov/itfti-website/pull/242", "label": "Pull request #242" }
+  },
+  {
+    "date": "2026-12-20",
     "title": "Funding from public sources",
     "summary": "Who funds what now also lists funding reported in public sources, starting with the report Before the Shape Sets: 47 awards to 21 projects. ItFtI states each one with its evidence, marked as not confirmed by the project. A project can claim its page.",
     "link": { "href": "https://app.itfti.org/funding", "label": "See who funds what" }

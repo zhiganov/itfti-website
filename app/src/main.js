@@ -66,7 +66,7 @@ const relaxedStyles = (path) => path.startsWith('/project/') || path.startsWith(
 const AUTH_RETURN_KEY = 'itfti:oauth-project-return';
 
 // A project page (/project/<handle or did>/<key>) to come back to after
-// signing in, as from its Shared work section (#117).
+// signing in, as from its members-only section (#117).
 function projectPageReturn(path) {
   const match = typeof path === 'string' && /^\/project\/([A-Za-z0-9%._:-]+)\/([A-Za-z0-9._:~-]{1,512})$/.exec(path);
   if (!match) return null;
@@ -921,7 +921,7 @@ function render() {
   else if (path === `${CONTRIBUTIONS_PATH}/new`) void contributionPage(main, version);
   else if (projectRoute) void projectEditor(main, path, projectRoute, version);
   else if (path.startsWith('/project/')) void publicProject(main, api, path, {
-    // Shared work asks for a new approval in place, coming back to the page.
+    // The members-only section asks for a new approval in place, coming back to the page.
     signInAgain: (signedIn) => loginView(main, '', { returnTo: location.pathname, account: signedIn?.sub || '' }),
     showAddress: (canonical) => showAddress(canonical, version),
   });
