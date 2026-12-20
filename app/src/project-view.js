@@ -670,7 +670,12 @@ export async function showProfileProjects(main, api, did, { hasProfile = true, r
         })].filter(Boolean));
     }
   };
-  await Promise.all([draw(), contributionsRead]);
+  // The person's own projects come from their account's server; "Named as a
+  // contributor" also needs the index. Wait for both so the page moves once,
+  // but only briefly: a slow index must not hold back the Projects list
+  // (itfti-server#103). The contributions section then appears when it's ready.
+  const drawn = draw();
+  await Promise.all([drawn, quickly(contributionsRead, 2500)]);
   loading.remove();
   slot.hidden = false;
   contributions.hidden = false;

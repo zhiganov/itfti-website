@@ -756,6 +756,8 @@ async function projectEditor(main, path, route, version) {
     api, signedIn, navigate, ownsRoute, loginAgain,
     reload: () => { dirty = false; render(); },
     replaceEditorKey: (key) => replacePath(projectEditorPath(key)),
+    // Drops a one-time query from the address, keeping the page and its hash.
+    dropQuery: () => replacePath(window.location.pathname + window.location.hash),
     replacePath,
     setDirty: (value) => { dirty = value; },
     // A finished write can change what needs you, so count again next time.
