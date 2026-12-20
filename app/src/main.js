@@ -59,7 +59,10 @@ let writing = false;
 let currentMain;
 let activeUrl = window.location.pathname + window.location.search + window.location.hash;
 
-const relaxedStyles = (path) => path.startsWith('/project/') || path.startsWith('/projects/');
+// Paths served with inline styles allowed, for the theory diagram: project and
+// guild pages and the editors. Keep in step with netlify.toml and
+// netlify/lib/share-metadata.js.
+const relaxedStyles = (path) => path.startsWith('/project/') || path.startsWith('/projects/') || path.startsWith('/guild/');
 const AUTH_RETURN_KEY = 'itfti:oauth-project-return';
 
 // A project page (/project/<handle or did>/<key>) to come back to after

@@ -169,7 +169,8 @@ test('guild HTML names the guild, gives its summary’s first line and a canonic
     assert.ok(result.includes('<title>Lantern &lt;Guild&gt; · Guild · ItFtI</title>'));
     assert.match(result, /property="og:description" content="Keeps open methods going\."/);
     assert.ok(result.includes(`<link rel="canonical" href="${origin}/guild/maple-desk.example">`));
-    assert.doesNotMatch(response.headers.get('content-security-policy'), /unsafe-inline/);
+    // A guild page draws its theory of change, so it gets the project page's style rule (#178).
+    assert.match(response.headers.get('content-security-policy'), /style-src 'self' 'unsafe-inline';/);
   }
   assert.deepEqual(resolved, ['maple-desk.example']);
 
@@ -332,4 +333,18 @@ test('a cached card rechecks eligibility; hidden or failed reads and failed draw
   mode = 'draw-failure';
   assert.deepEqual(await readPng(get, newUrl), fallback);
   assert.equal(renders, 3);
+});
+
+test('every path that draws a theory diagram allows inline styles in all three places', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { drawsDiagrams } = await import('../netlify/lib/share-metadata.js');
+  const toml = await readFile(new URL('../netlify.toml', import.meta.url), 'utf8');
+  const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  for (const prefix of ['/project/', '/guild/']) {
+    assert.equal(drawsDiagrams(`${prefix}maple-desk.example`), true);
+    const block = toml.split('[[headers]]').find((part) => part.includes(`for = "${prefix}*"`));
+    assert.match(block ?? '', /style-src 'self' 'unsafe-inline'/, `netlify.toml relaxes ${prefix}*`);
+    assert.ok(main.includes(`path.startsWith('${prefix}')`), `main.js relaxedStyles covers ${prefix}`);
+  }
+  assert.equal(drawsDiagrams('/profile/maple-desk.example'), false);
 });
