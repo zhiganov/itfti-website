@@ -85,8 +85,11 @@ ItF is a tool for builders, not for mature institutions with grant applications 
   separate from this profile service.
 - **Monitoring:** Netlify uses hosting logs for page views and referral sources.
   Its Real User Monitoring script measures loading, responsiveness and layout
-  stability. Both are disclosed in the site footer and app privacy page.
-  Neither uses cookies.
+  stability. PostHog counts page views on both sites and four steps in the app
+  (editor opened, sign-in started, sign-in finished, published), without
+  cookies, recordings, names, handles or draft text; `app/src/analytics.js`
+  lists every property sent. All three are disclosed in the site footer and app
+  privacy page. None uses cookies.
 
 ## Brand Commitments
 

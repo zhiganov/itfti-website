@@ -4,6 +4,7 @@ import '@fontsource/libre-franklin/400.css';
 import '@fontsource/libre-franklin/400-italic.css';
 import '@fontsource/libre-franklin/600.css';
 import './app.css';
+import { appPage, countPublishing, createAnalytics } from './analytics.js';
 import { auth } from './auth.js';
 import { createApi, HandleNotFoundError, hasContributionScope, hasProjectScope } from './api.js';
 import { APP_ORIGIN, ITF_INSTALL_URL } from './config.js';
@@ -50,7 +51,8 @@ function noteInput(keyboard) {
 document.addEventListener('keydown', () => noteInput(true), true);
 document.addEventListener('pointerdown', () => noteInput(false), true);
 
-const api = createApi();
+const analytics = createAnalytics({ page: appPage });
+const api = countPublishing(createApi(), analytics);
 const root = document.querySelector('#app');
 let routeVersion = 0;
 let session = null;
@@ -388,6 +390,7 @@ function loginView(main, message = '', { returnTo, account = '', signedOut = fal
         if (returnTo) sessionStorage.setItem(AUTH_RETURN_KEY, returnTo);
         else sessionStorage.removeItem(AUTH_RETURN_KEY);
       } catch { /* The profile remains the default destination. */ }
+      analytics.step('sign-in started');
       await auth.signIn(typed);
     } catch {
       status.replaceChildren(button('Try again', { kind: 'secondary', size: 'sm', onClick: () => form.requestSubmit() }));
@@ -440,6 +443,7 @@ async function editor(main, version) {
   }
   if (version !== routeVersion) return;
   if (window.location.pathname === '/oauth/callback') {
+    if (session) analytics.step('sign-in finished');
     let returnTo;
     try {
       returnTo = sessionStorage.getItem(AUTH_RETURN_KEY);
@@ -450,6 +454,7 @@ async function editor(main, version) {
       return;
     }
     replacePath('/edit');
+    analytics.pageView('/edit');
   }
   if (!session) {
     let asked = null;
@@ -471,6 +476,7 @@ async function editor(main, version) {
       buttonGroup(button('Try again', { onClick: () => render() }), signOutButton()));
     return;
   }
+  analytics.step('editor opened');
   const loaded = recordResult.value;
   const identity = identityResult.status === 'fulfilled' ? identityResult.value : null;
   const suggestions = api.listAreas().catch(() => []);
@@ -775,6 +781,7 @@ async function projectEditor(main, path, route, version) {
       }
     },
   };
+  if (!route.list) analytics.step('editor opened');
   if (route.list) await listEditableProjects(main, context);
   else if (route.guild) await editGuild(main, context);
   else if (route.guildTheory) await editGuildTheory(main, context);
@@ -809,6 +816,7 @@ async function contributionPage(main, version) {
       el('div', { className: 'actions' }, button('Allow access', { onClick: loginAgain })));
     return;
   }
+  analytics.step('editor opened');
   await confirmPart(main, {
     api, signedIn, ownsRoute, loginAgain,
     projectUri: new URLSearchParams(location.search).get('project') || '',
@@ -896,6 +904,8 @@ function privacy(main) {
     el('p', {}, 'If you create an account, you do so on the account provider’s own site. Its terms and privacy policy cover that sign-up. Public profile responses are requested fresh rather than saved in this app.'),
     el('h2', {}, 'Analytics and performance'),
     el('p', {}, 'Netlify hosts this app and uses its hosting logs to report page views and referral sources. Its Real User Monitoring script sends measurements of loading speed, responsiveness and layout stability from your browser to Netlify. Neither tool uses cookies. The app does not show ads. See ', link('https://www.netlify.com/privacy/', 'Netlify’s privacy notice'), '.'),
+    el('p', {}, 'PostHog counts page views and four steps: opening the editor, starting sign-in, finishing sign-in and publishing. It receives the type of page, such as “a profile”, the site that linked you here, and your browser, type of device and time zone. It doesn’t receive your name, handle, searches or anything you write.'),
+    el('p', {}, 'PostHog uses your IP address and browser details to count visitors, then discards the address. The count starts fresh every day, so it can’t tell if you come back. It uses no cookies and saves nothing in your browser. The data is stored in the United States. To opt out, turn on Do Not Track or Global Privacy Control in your browser. See ', link('https://posthog.com/privacy', 'PostHog’s privacy notice'), '.'),
     el('h2', {}, 'What publication means'),
     el('p', {}, 'Preview and approve the impact content before it is written. Browser confirmation is the default for agent writes: you confirm the exact action on mcp.itfti.org, signed in as the same account.'),
     el('p', {}, 'At sign-in, Allow this app to publish or remove text-only ItFtI records lets that client publish, edit and remove your profile, projects and theory text after you approve each exact change in chat. New theory-of-change diagrams still need your browser. The client must show the account and the exact change and wait for your approval. The server checks the grant, the change and the record revision; it relies on the client for the approval itself. Some apps run tools without asking unless you change their settings, so set this connection’s write tools to ask every time. Existing connections keep browser confirmation until you opt in.'),
@@ -913,6 +923,7 @@ function render() {
   activeUrl = window.location.pathname + window.location.search + window.location.hash;
   const main = shell();
   const path = window.location.pathname;
+  analytics.pageView(path);
   const projectRoute = projectEditRoute(path);
   if (path === '/') home(main, version);
   else if (['/edit', '/oauth/callback'].includes(path)) editor(main, version);

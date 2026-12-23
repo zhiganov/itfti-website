@@ -190,6 +190,13 @@ The app requests records without a persistent application cache, so a refresh
 reads the current source. Other services may retain copies of public records.
 The privacy page lists the third-party requests this browser makes.
 
+`src/analytics.js` sends page views and four steps to the ItFtI project in
+PostHog (US), for this app and the landing site. It runs only on `app.itfti.org`
+and `itfti.org`, never on previews or localhost, and stays off when the browser
+sends Do Not Track or Global Privacy Control. Pages are sent by type, such as
+`/profile/:profile`, and only the properties listed in `SENT` leave the browser.
+To collect anything else, get the privacy page and footer wording approved first.
+
 Untrusted text is rendered as text nodes. Links must use HTTPS without embedded
 credentials. Public response bodies and SDK fetch responses are bounded to
 512 KiB and 15 seconds. Records are capped at 48,000 JSON characters before

@@ -45,6 +45,10 @@ const imageOrigin = process.env.CONTEXT === "deploy-preview" && process.env.DEPL
       <main id="main"><slot /></main>
     </div>
     <SiteFooter formatLicence={formatLicence} />
+    <script>
+      import { createAnalytics, sitePage } from "../../app/src/analytics.js";
+      createAnalytics({ page: sitePage }).pageView(location.pathname);
+    </script>
   </body>
 </html>
 
