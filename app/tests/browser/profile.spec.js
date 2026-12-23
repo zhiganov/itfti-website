@@ -693,6 +693,9 @@ test('policy links and distributed app licence are available without signing in'
   await expect(page.getByRole('heading', { level: 2, name: 'Analytics and performance', exact: true })).toBeVisible();
   await expect(page.getByText(/hosting logs to report page views and referral sources/)).toContainText('Real User Monitoring');
   await expect(page.getByRole('link', { name: 'Netlify’s privacy notice', exact: true })).toHaveAttribute('href', 'https://www.netlify.com/privacy/');
+  await expect(page.getByText(/PostHog counts page views and four steps/)).toContainText('It doesn’t receive your name, handle, searches or anything you write.');
+  await expect(page.getByText(/PostHog uses your IP address/)).toContainText('To opt out, turn on Do Not Track or Global Privacy Control');
+  await expect(page.getByRole('link', { name: 'PostHog’s privacy notice', exact: true })).toHaveAttribute('href', 'https://posthog.com/privacy');
   await expect(page.getByText(/ItFtI adds no analytics/)).toHaveCount(0);
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 720 }]) {
     await page.setViewportSize(viewport);
