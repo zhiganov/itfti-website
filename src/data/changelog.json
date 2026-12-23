@@ -1,5 +1,11 @@
 [
   {
+    "date": "2026-12-23",
+    "title": "Counting visits, without cookies",
+    "summary": "ItFtI now counts page views and four steps in the app: opening the editor, starting and finishing sign-in, and publishing. It uses PostHog, without cookies. Your name, handle and drafts aren’t sent.",
+    "link": { "href": "https://app.itfti.org/privacy", "label": "Read the privacy page" }
+  },
+  {
     "date": "2026-12-20",
     "title": "Before it goes public",
     "summary": "On a project held by a group, members now get ready together before anything goes public: what each did and what the project needs. Members only, but not encrypted, so the section says not to share secrets.",
