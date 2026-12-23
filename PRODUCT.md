@@ -90,6 +90,9 @@ ItF is a tool for builders, not for mature institutions with grant applications 
   cookies, recordings, names, handles or draft text; `app/src/analytics.js`
   lists every property sent. All three are disclosed in the site footer and app
   privacy page. None uses cookies.
+  Requests to mcp.itfti.org are traced in Axiom (EU), without account names or
+  content; `src/telemetry.js` in itfti-server lists what is sent, and the app
+  privacy page discloses it.
 
 ## Brand Commitments
 

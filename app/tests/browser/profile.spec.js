@@ -696,6 +696,8 @@ test('policy links and distributed app licence are available without signing in'
   await expect(page.getByText(/PostHog counts page views and four steps/)).toContainText('It doesn’t receive your name, handle, searches or anything you write.');
   await expect(page.getByText(/PostHog uses your IP address/)).toContainText('To opt out, turn on Do Not Track or Global Privacy Control');
   await expect(page.getByRole('link', { name: 'PostHog’s privacy notice', exact: true })).toHaveAttribute('href', 'https://posthog.com/privacy');
+  await expect(page.getByText(/We use Axiom to see how often each tool is used/)).toContainText('It doesn’t receive your name, handle, DID, IP address, or anything you send or get back.');
+  await expect(page.getByRole('link', { name: 'Axiom’s privacy notice', exact: true })).toHaveAttribute('href', 'https://axiom.co/privacy');
   await expect(page.getByText(/ItFtI adds no analytics/)).toHaveCount(0);
   for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 720 }]) {
     await page.setViewportSize(viewport);
